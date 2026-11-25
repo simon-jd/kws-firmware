@@ -6,7 +6,7 @@ import math
 import re
 from dataclasses import dataclass, field
 
-_LINE = re.compile(r"^KWS ([A-Z]) (.*)$")
+_LINE = re.compile(r"(?:^|\s|\x1b\[[0-9;]*m)KWS ([A-Z]) (.*)$")  # may follow a shell prompt
 _REQUIRED = {
     "V": {"fw", "git", "slot", "img", "clk", "model"},
     "R": {"w", "seq", "top", "lbl", "score", "t_last", "t_res", "inf_us", "gap", "miss"},
@@ -26,7 +26,7 @@ class ResultLog:
 
 def parse_line(line: str):
     """Return (type, dict) or None if the line is not a KWS line; raise ValueError if malformed."""
-    m = _LINE.match(line.strip())
+    m = _LINE.search(line.strip())
     if not m:
         return None
     typ, rest = m.groups()

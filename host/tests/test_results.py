@@ -24,6 +24,13 @@ def test_results_parse():
     assert log.other == 2
 
 
+def test_results_parse_after_shell_prompt():
+    # The shell prompt (and ANSI codes) can precede a printk line on the same console line.
+    log = parse_lines(["kws> KWS R w=4 seq=139 top=1 lbl=x score=5 t_last=1 t_res=2 inf_us=3 gap=0 miss=0",
+                       "\x1b[1;32mkws:~$ \x1b[mKWS S rx=1 proc=1 drop=0 lost=0 hwm=1 run=0 skip=0 miss=0"])
+    assert [r["w"] for r in log.r] == [4] and log.s[0]["rx"] == 1 and log.malformed == 0
+
+
 def test_percentile_nearest_rank():
     xs = list(range(1, 101))
     assert percentile(xs, 50) == 50

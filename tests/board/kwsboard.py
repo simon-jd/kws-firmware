@@ -1,0 +1,252 @@
+"""Board test harness core: one console API over the FRDM-MCXN947 (serial) or a QEMU build (self-test).
+
+A Target boots an image and yields a Console. Every console line is kept and written to the test's log
+file (docs/results/<milestone>/<date>-<test>.log on the board, build/board-selftest/... on QEMU).
+"""
+from __future__ import annotations
+
+import glob
+import os
+import queue
+import re
+import signal
+import subprocess
+import threading
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+S_RE = re.compile(r"KWS S (.*)")
+V_RE = re.compile(r"KWS V (.*)")
+F_RE = re.compile(r"KWS F w=(\d+)((?: -?\d+)+)")
+KV_RE = re.compile(r"(\w+)=(\S+)")
+PTY_RE = re.compile(r"char device redirected to (/dev/pts/\d+) \(label hostS0\)")
+NXP_VID = "1fc9"
+
+
+def kv(text: str) -> dict:
+    out = {}
+    for k, v in KV_RE.findall(text):
+        try:
+            out[k] = int(v, 0)
+        except ValueError:
+            out[k] = v
+    return out
+
+
+def lsusb_nxp() -> str:
+    """`lsusb -d 1fc9:` output ('' when no NXP device is attached or lsusb is missing)."""
+    try:
+        return subprocess.run(["lsusb", "-d", f"{NXP_VID}:"], capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def find_port(pattern: str) -> str | None:
+    """First /dev/serial/by-id entry matching a glob (see scripts/board-detect.sh)."""
+    hits = sorted(glob.glob(f"/dev/serial/by-id/{pattern}"))
+    return os.path.realpath(hits[0]) if hits else None
+
+
+class Console:
+    """Lines from a target, with helpers. `source` is a queue of decoded lines filled by a reader thread."""
+
+    def __init__(self, source: "queue.Queue[str]", write, log_path: Path):
+        self.q = source
+        self._back: list[str] = []
+        self._write = write
+        self.lines: list[str] = []
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        self.log_path = log_path
+        self.log = open(log_path, "a", buffering=1)
+
+    def close(self) -> None:
+        self.log.close()
+
+    def note(self, text: str) -> None:
+        """A harness annotation in the log (prefixed '#', ignored by the parsers)."""
+        self.log.write(f"# {time.strftime('%H:%M:%S')} {text}\n")
+
+    def unread(self, line: str) -> None:
+        """Give a line back: the next readline returns it again (not logged twice)."""
+        self._back.append(line)
+
+    def readline(self, timeout: float) -> str | None:
+        if self._back:
+            return self._back.pop()
+        try:
+            line = self.q.get(timeout=max(0.01, timeout))
+        except queue.Empty:
+            return None
+        self.lines.append(line)
+        self.log.write(line + "\n")
+        return line
+
+    def read_until(self, pred, timeout: float) -> list[str]:
+        got: list[str] = []
+        end = time.monotonic() + timeout
+        while time.monotonic() < end:
+            line = self.readline(end - time.monotonic())
+            if line is None:
+                continue
+            got.append(line)
+            if pred(line):
+                return got
+        raise TimeoutError(f"no matching line within {timeout:.0f}s (last: {got[-3:]})")
+
+    def collect(self, seconds: float) -> list[str]:
+        """Every line for the next `seconds`."""
+        got: list[str] = []
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            line = self.readline(end - time.monotonic())
+            if line is not None:
+                got.append(line)
+        return got
+
+    def command(self, cmd: str) -> None:
+        self.note(f"> {cmd}")
+        self._write(f"{cmd}\r".encode())
+
+    def banner(self, timeout: float = 30.0) -> dict:
+        line = self.read_until(lambda l: V_RE.search(l) is not None, timeout)[-1]
+        return kv(V_RE.search(line).group(1))
+
+    def stats(self, timeout: float = 30.0) -> dict:
+        """Request an S line and return the first S line that follows (requested or periodic)."""
+        self.command("kws stats")
+        line = self.read_until(lambda l: S_RE.search(l) is not None, timeout)[-1]
+        return kv(S_RE.search(line).group(1))
+
+    def features(self, timeout: float = 30.0) -> tuple[int, list[int]]:
+        self.command("kws features")
+        line = self.read_until(lambda l: F_RE.search(l) is not None, timeout)[-1]
+        m = F_RE.search(line)
+        return int(m.group(1)), [int(x) for x in m.group(2).split()]
+
+
+def _pump(read_line, q: "queue.Queue[str]", stop: threading.Event) -> None:
+    buf = b""
+    while not stop.is_set():
+        try:
+            chunk = read_line()
+        except (OSError, ValueError):
+            break
+        if not chunk:
+            continue
+        buf += chunk
+        while b"\n" in buf:
+            raw, buf = buf.split(b"\n", 1)
+            q.put(raw.decode(errors="replace").rstrip("\r"))
+
+
+class QemuTarget:
+    """`west build -d <dir> -t run`: console on stdio; uart1 is a host pty (stream_port)."""
+
+    kind = "qemu"
+
+    def __init__(self, build_dir: Path):
+        self.default_dir = self.build_dir = Path(build_dir)
+        self.proc: subprocess.Popen | None = None
+        self.stream_port: str | None = None
+        self._stop = threading.Event()
+
+    def boot(self, log_path: Path, build_dir: Path | None = None, timeout: float = 120.0) -> Console:
+        self.close()
+        self.build_dir = Path(build_dir) if build_dir is not None else self.default_dir
+        if not (self.build_dir / "zephyr/zephyr.elf").exists():
+            raise FileNotFoundError(f"{self.build_dir}: not built")
+        self._stop = threading.Event()
+        q: "queue.Queue[str]" = queue.Queue()
+        self.proc = subprocess.Popen(["west", "build", "-d", str(self.build_dir), "-t", "run"], cwd=ROOT,
+                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        threading.Thread(target=_pump, args=(self.proc.stdout.readline, q, self._stop), daemon=True).start()
+
+        def write(data: bytes) -> None:
+            self.proc.stdin.write(data)
+            self.proc.stdin.flush()
+
+        con = Console(q, write, log_path)
+        con.note(f"qemu {self.build_dir}")
+        for line in con.read_until(lambda l: PTY_RE.search(l) is not None or "KWS V " in l, timeout):
+            m = PTY_RE.search(line)
+            if m:
+                self.stream_port = m.group(1)
+            elif "KWS V " in line:
+                con.unread(line)
+        return con
+
+    def close(self) -> None:
+        self._stop.set()
+        pidfile = self.build_dir / "qemu.pid"
+        if pidfile.exists() and pidfile.read_text().strip():
+            try:
+                os.kill(int(pidfile.read_text()), signal.SIGTERM)
+            except (ProcessLookupError, ValueError):
+                pass
+            pidfile.unlink(missing_ok=True)
+        if self.proc is not None:
+            try:
+                self.proc.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+            self.proc = None
+
+
+class BoardTarget:
+    """FRDM-MCXN947 over the MCU-Link probe: flash (or reset) with scripts/flash.sh, console on `port`."""
+
+    kind = "board"
+
+    def __init__(self, port: str, runner: str, build_dir: Path, baud: int = 115200, flash: bool = True,
+                 clip: bool = False):
+        self.port, self.runner, self.baud, self.do_flash = port, runner, baud, flash
+        self.clip_pending = clip  # program the audio partition together with the first image
+        self.build_dir = Path(build_dir)
+        self.flashed: Path | None = None
+        self.serial = None
+        self.stream_port: str | None = None
+        self._stop = threading.Event()
+
+    def flash(self, build_dir: Path, clip: bool = False) -> None:
+        args = ["bash", "scripts/flash.sh", "-r", self.runner]
+        if clip:
+            args.append("--clip")
+        args.append(str(build_dir))
+        r = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=600)
+        if r.returncode != 0:
+            raise RuntimeError(f"flash failed ({' '.join(args)}):\n{r.stdout[-2000:]}{r.stderr[-2000:]}")
+        self.flashed = Path(build_dir)
+
+    def reset(self) -> None:
+        r = subprocess.run(["bash", "scripts/flash.sh", "-r", self.runner, "--reset"], cwd=ROOT,
+                           capture_output=True, text=True, timeout=120)
+        if r.returncode != 0:
+            raise RuntimeError(f"reset failed:\n{r.stdout[-1000:]}{r.stderr[-1000:]}")
+
+    def boot(self, log_path: Path, build_dir: Path | None = None, timeout: float = 30.0) -> Console:
+        import serial
+
+        self.close()
+        want = Path(build_dir) if build_dir is not None else self.build_dir
+        self._stop = threading.Event()
+        self.serial = serial.Serial(self.port, self.baud, timeout=0.1)
+        self.serial.reset_input_buffer()
+        q: "queue.Queue[str]" = queue.Queue()
+        threading.Thread(target=_pump, args=(self.serial.readline, q, self._stop), daemon=True).start()
+        con = Console(q, self.serial.write, log_path)
+        if self.do_flash and self.flashed != want:
+            con.note(f"flash {want} ({self.runner})")
+            self.flash(want, clip=self.clip_pending)  # the runner resets the target after programming
+            self.clip_pending = False
+        else:
+            con.note(f"reset ({self.runner}), image {self.flashed or 'as flashed'}")
+            self.reset()
+        return con
+
+    def close(self) -> None:
+        self._stop.set()
+        if self.serial is not None:
+            self.serial.close()
+            self.serial = None

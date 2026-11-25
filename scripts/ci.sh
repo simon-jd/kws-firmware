@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Host-side CI: unit tests that need no board.
-#   bash scripts/ci.sh [twister|host|ml|all]   (default: all)
+#   bash scripts/ci.sh [twister|host|ml|board-selftest|all]   (default: all)
 # Logs go to build/logs/ci-<step>.log; only summaries are printed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -37,10 +37,17 @@ step_ml() {
 	fi
 }
 
+step_board_selftest() {
+	# tests/board against QEMU builds (no board): harness, parsers, milestone checks that QEMU can run
+	bash scripts/build.sh qemu-m33 >/dev/null && bash scripts/build.sh qemu-m33-stream >/dev/null
+	bash scripts/board-test.sh ci-selftest --qemu build/app-qemu-m33 --duration 20 | tail -n 1
+}
+
 case "${1:-all}" in
 twister) step_twister ;;
 host) step_host ;;
 ml) step_ml ;;
-all) step_twister; step_host; step_ml ;;
-*) echo "usage: $0 [twister|host|ml|all]"; exit 2 ;;
+board-selftest) step_board_selftest ;;
+all) step_twister; step_host; step_ml; step_board_selftest ;;
+*) echo "usage: $0 [twister|host|ml|board-selftest|all]"; exit 2 ;;
 esac
