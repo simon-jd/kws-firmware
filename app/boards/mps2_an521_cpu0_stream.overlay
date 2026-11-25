@@ -1,0 +1,6 @@
+/* QEMU: the stream arrives on uart1, which the mps2 board connects to a host pty (-chardev pty). */
+/ {
+	chosen {
+		kws,stream-uart = &uart1;
+	};
+};

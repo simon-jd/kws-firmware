@@ -1,0 +1,10 @@
+/* Fallback: stream over the MCU-Link VCOM (flexcomm4 LPUART, also the console) at 921600 Bd. */
+&flexcomm4_lpuart4 {
+	current-speed = <921600>;
+};
+
+/ {
+	chosen {
+		kws,stream-uart = &flexcomm4_lpuart4;
+	};
+};

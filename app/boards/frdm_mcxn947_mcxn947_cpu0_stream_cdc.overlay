@@ -1,0 +1,12 @@
+/* Stream over USB CDC ACM on the high-speed USB1 port (zephyr_udc0); console and shell stay on the VCOM. */
+&zephyr_udc0 {
+	cdc_acm_uart0: cdc_acm_uart0 {
+		compatible = "zephyr,cdc-acm-uart";
+	};
+};
+
+/ {
+	chosen {
+		kws,stream-uart = &cdc_acm_uart0;
+	};
+};

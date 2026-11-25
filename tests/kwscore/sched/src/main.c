@@ -59,6 +59,43 @@ ZTEST(kws_sched, test_gap_counts)
 	zassert_equal(s.st.gaps, 2);
 }
 
+ZTEST(kws_sched, test_phase_follows_first_seq)
+{
+	/* A stream that starts mid-stride keeps boundaries at seq % stride == stride - 1. */
+	zassert_equal(feed(5, 9), 0);
+	zassert_equal(kws_sched_on_frame(&s, 9).boundaries, 1, "seq 9 closes a stride");
+	zassert_equal(feed(10, 19), 0);
+	zassert_equal(kws_sched_on_frame(&s, 19).boundaries, 1);
+}
+
+ZTEST(kws_sched, test_restart_on_backward_jump)
+{
+	/* A new host session restarts at seq 0: more than a window behind is a restart, not 'old'. */
+	feed(0, 250);
+	struct kws_frame_verdict v = kws_sched_on_frame(&s, 0);
+
+	zassert_false(v.discard);
+	zassert_equal(v.missing, 0);
+	zassert_equal(s.st.restarts, 1);
+	zassert_equal(s.st.seq_old, 0);
+	zassert_equal(s.st.proc, 251);
+	zassert_false(kws_sched_window_has_gap(&s, 0));
+
+	/* The window has to refill with frames of the new session before anything runs. */
+	for (uint32_t q = 1; q < 99; q++) {
+		v = kws_sched_on_frame(&s, q);
+		zassert_equal(kws_sched_decide(&s, v.boundaries, 0, q), KWS_INGEST, "seq %u", q);
+	}
+	v = kws_sched_on_frame(&s, 99);
+	zassert_equal(v.boundaries, 1);
+	zassert_equal(kws_sched_decide(&s, v.boundaries, 0, 99), KWS_RUN);
+
+	/* Within one window behind is still a late/duplicate frame. */
+	v = kws_sched_on_frame(&s, 99 - WINDOW + 1);
+	zassert_true(v.discard);
+	zassert_equal(s.st.restarts, 1);
+}
+
 ZTEST(kws_sched, test_seq_wrap)
 {
 	uint32_t start = UINT32_MAX - 4;

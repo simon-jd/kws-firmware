@@ -22,6 +22,8 @@ extern struct k_sem kws_frame_sem;
 
 /* Producer (timer path or stream path). */
 int kws_producer_start(void);
+/* Input-path errors: frames rejected by the wire decoder, bytes lost before it (0 on the timer path). */
+void kws_producer_counters(uint32_t *rx_bad, uint32_t *rx_ovr);
 
 /* Known clip (timer path). */
 const int16_t *kws_clip_samples(uint32_t *n);
@@ -59,6 +61,7 @@ struct kws_msg {
 		} r;
 		struct {
 			uint32_t rx, proc, drop, lvl, lost, hwm, run, skip, miss, arena, stack_min;
+			uint32_t rx_bad, rx_ovr, old, rst;
 		} s;
 	};
 };

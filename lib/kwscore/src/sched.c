@@ -16,22 +16,29 @@ void kws_sched_init(struct kws_sched *s, uint32_t stride, uint32_t window, uint3
 struct kws_frame_verdict kws_sched_on_frame(struct kws_sched *s, uint32_t seq)
 {
 	struct kws_frame_verdict v = {0};
+	int32_t d = s->have_seq ? (int32_t)(seq - s->next_seq) : 0; /* wrap-safe */
 
-	if (s->have_seq) {
-		int32_t d = (int32_t)(seq - s->next_seq); /* wrap-safe */
-
-		if (d < 0) {
-			s->st.seq_old++;
-			v.discard = true;
-			return v;
-		}
-		if (d > 0) {
-			v.missing = (uint32_t)d;
-			s->st.lost_seq += v.missing;
-			s->st.gaps++;
-			s->gap_seen = true;
-			s->last_gap_seq = seq - 1;
-		}
+	if (d < -(int32_t)s->window) {
+		/* New stream (e.g. a new host session from seq 0): forget the old one, keep the counters. */
+		s->st.restarts++;
+		s->have_seq = false;
+		s->clock = 0U;
+		s->gap_seen = false;
+		d = 0;
+	} else if (d < 0) {
+		s->st.seq_old++;
+		v.discard = true;
+		return v;
+	}
+	if (!s->have_seq) {
+		/* Align boundaries to seq % stride == stride - 1 so window numbering follows seq. */
+		s->phase = seq % s->stride;
+	} else if (d > 0) {
+		v.missing = (uint32_t)d;
+		s->st.lost_seq += v.missing;
+		s->st.gaps++;
+		s->gap_seen = true;
+		s->last_gap_seq = seq - 1;
 	}
 	s->have_seq = true;
 	s->next_seq = seq + 1;

@@ -17,6 +17,7 @@ target_sources(app PRIVATE
 )
 target_sources_ifdef(CONFIG_SHELL app PRIVATE src/shell_cmds.c)
 target_sources_ifdef(CONFIG_KWS_INPUT_TIMER app PRIVATE src/producer_timer.c src/clip.c)
+target_sources_ifdef(CONFIG_KWS_INPUT_STREAM app PRIVATE src/producer_stream.c)
 target_include_directories(app PRIVATE src model)
 
 if(CONFIG_KWS_CLIP_EMBEDDED)

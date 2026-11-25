@@ -31,6 +31,24 @@ tests:
       - frdm_mcxn947/mcxn947/cpu0
     integration_platforms:
       - frdm_mcxn947/mcxn947/cpu0
+  kws.app.build.frdm_stream_cdc:
+    build_only: true
+    extra_args:
+      - EXTRA_CONF_FILE="stream.conf;boards/frdm_mcxn947_mcxn947_cpu0_stream.conf"
+      - EXTRA_DTC_OVERLAY_FILE=boards/frdm_mcxn947_mcxn947_cpu0_stream_cdc.overlay
+    platform_allow:
+      - frdm_mcxn947/mcxn947/cpu0
+    integration_platforms:
+      - frdm_mcxn947/mcxn947/cpu0
+  kws.app.build.frdm_stream_vcom:
+    build_only: true
+    extra_args:
+      - EXTRA_CONF_FILE="stream.conf;stream_vcom.conf"
+      - EXTRA_DTC_OVERLAY_FILE=boards/frdm_mcxn947_mcxn947_cpu0_stream_vcom.overlay
+    platform_allow:
+      - frdm_mcxn947/mcxn947/cpu0
+    integration_platforms:
+      - frdm_mcxn947/mcxn947/cpu0
   kws.app.build.frdm_mcuboot:
     # CI build uses MCUboot's default development key; scripts/build.sh frdm-mcuboot uses our own key.
     build_only: true

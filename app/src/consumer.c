@@ -103,7 +103,8 @@ static void post_stats(void)
 {
 	struct kws_ring_snap rs;
 	struct kws_msg m = {.type = KWS_MSG_STATS};
-	unsigned int key = irq_lock(); /* producer is an ISR: consistent rx/drop/level */
+	/* The producer (timer ISR, or the stream thread on this single core) cannot run: consistent rx/drop/level. */
+	unsigned int key = irq_lock();
 
 	kws_ring_snapshot(&kws_ring, &rs);
 	irq_unlock(key);
@@ -118,6 +119,9 @@ static void post_stats(void)
 	m.s.miss = sched.st.win_miss;
 	m.s.arena = kws_infer_arena_used();
 	m.s.stack_min = kws_consumer_stack_unused();
+	m.s.old = sched.st.seq_old;
+	m.s.rst = sched.st.restarts;
+	kws_producer_counters(&m.s.rx_bad, &m.s.rx_ovr);
 	kws_report_post(&m);
 }
 

@@ -288,13 +288,27 @@ reference FFT on host), `ml/csrc/` host build of `features.c` (shared library fo
 `flexcomm4` at a configurable baud), `app/boards/frdm_mcxn947_mcxn947_cpu0_stream.conf`, `docs/results/footprint.md`
 (append).
 
-- [ ] Build `external/zephyr/samples/boards/nxp/tflm_neutron` for `frdm_mcxn947/mcxn947/cpu0` (needs the blobs);
+- [x] Build `external/zephyr/samples/boards/nxp/tflm_neutron` for `frdm_mcxn947/mcxn947/cpu0` (needs the blobs);
   `samples/sysbuild/with_mcuboot` (or `subsys/mgmt/mcumgr/smp_svr`) with sysbuild; `samples/subsys/usb/cdc_acm` with
   the new USB stack. Record sizes; check that model + Neutron runtime + MCUboot slots fit the layout (design risk 1).
-- [ ] Stream producer: CDC ACM RX → COBS decoder (`frame_wire.c`) → ring, using the same `struct kws_frame` and
+- [x] Stream producer: CDC ACM RX → COBS decoder (`frame_wire.c`) → ring, using the same `struct kws_frame` and
   policies; a decode error or CRC failure is counted (`rx_bad`), never fed. Unit-tested decoder from Task 4; the app
   builds with `-DEXTRA_CONF_FILE=..._stream.conf`.
-- [ ] Commit `h2: reference builds and stream input path`.
+- [x] Commit `h2: reference builds and stream input path`.
+
+As built:
+- `scripts/build-refs.sh [neutron|mcuboot|cdc|all]`. Sizes and the design risk 1 verdict (about 350 K of 768 K
+  with the sample's 95 K model as a stand-in; the layout stands) are in `docs/results/footprint.md`.
+- The stream UART is a devicetree chosen node `kws,stream-uart`. Build targets in `scripts/build.sh`:
+  `frdm-stream` (CDC ACM, `boards/*_stream_cdc.overlay` + `boards/*_stream.conf`), `frdm-stream-vcom`
+  (LPUART4 at 921600 Bd, shell off, `stream_vcom.conf`) and `qemu-m33-stream` (an521 uart1 = host pty).
+  The two FRDM stream builds are build-only twister scenarios.
+- Scheduler: the seq is the host's. A backward jump of more than one window is a stream restart (`restarts`, S
+  field `rst`); a smaller backward step is `old` and discarded. The stride phase follows the first seq.
+- S line gained `rx_bad rx_ovr old rst`; `rx_bad`/`rx_ovr` are cumulative (`kws reset` keeps them).
+- `bash scripts/qemu-stream.sh`: streams the clip twice (seq 0..1199, then a restart at 0) with garbage and a
+  broken-CRC frame in between. Result: 147/147 labels match (max diff 2), rx=1800 = proc+drop+lvl, lost=drop=9,
+  rx_bad=2, rst=1, old=0 at about 23.6 kB/s.
 
 ### Task 8: Board test harness [host]
 

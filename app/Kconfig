@@ -12,8 +12,33 @@ config KWS_INPUT_TIMER
 
 config KWS_INPUT_STREAM
 	bool "Host stream (COBS frames over USB CDC ACM or UART)"
+	select SERIAL
+	select UART_INTERRUPT_DRIVEN
+	help
+	  Frames arrive on the UART chosen as 'kws,stream-uart' in the devicetree: a CDC ACM
+	  instance (boards/*_stream_cdc.overlay), the console UART with the shell off
+	  (MCU-Link VCOM fallback), or uart1 on QEMU (a host pty).
 
 endchoice
+
+if KWS_INPUT_STREAM
+
+config KWS_STREAM_RX_BUF
+	int "Byte buffer between the UART ISR and the stream thread"
+	default 4096
+	help
+	  About 12 wire frames (339 B each). Bytes that do not fit are counted (rx_ovr) and
+	  show up as bad frames.
+
+config KWS_STREAM_STACK
+	int "Stream (decoder) thread stack size"
+	default 2048
+
+config KWS_STREAM_PRIO
+	int "Stream thread priority (must be higher, i.e. lower number, than the inference thread)"
+	default 1
+
+endif
 
 choice KWS_CLIP_SOURCE
 	prompt "Where the known clip lives"

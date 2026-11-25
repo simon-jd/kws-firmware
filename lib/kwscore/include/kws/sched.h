@@ -4,7 +4,9 @@
  * The consumer feeds every frame it takes from the ring to kws_sched_on_frame(). The scheduler
  *  - checks sequence continuity: a jump forward means frames were lost before reaching the consumer
  *    (ring drops or input-path loss); the hole is counted (lost_seq) and the caller fills it with
- *    silence so windows stay time-aligned. A frame with an old/duplicate seq is discarded (seq_old).
+ *    silence so windows stay time-aligned. A frame with an old/duplicate seq at most one window behind
+ *    is discarded (seq_old); further behind it starts a new stream (restarts++, warm-up again), e.g. a
+ *    new host session from seq 0. Stride boundaries follow seq: they fall on seq % stride == stride - 1.
  *  - advances the window clock (real + silence-filled frames) and reports how many window boundaries
  *    (every `stride` frames) were crossed.
  * At a boundary the caller asks kws_sched_decide(backlog) whether to run inference on the newest window:
@@ -35,7 +37,8 @@ enum kws_action {
 struct kws_stats {
 	uint32_t proc;     /* frames accepted by the consumer */
 	uint32_t lost_seq; /* frames missing in the sequence (filled with silence) */
-	uint32_t seq_old;  /* frames discarded as old/duplicate */
+	uint32_t seq_old;  /* frames discarded as old/duplicate (at most one window behind) */
+	uint32_t restarts; /* sequence restarts: a frame more than one window behind starts a new stream */
 	uint32_t gaps;     /* number of distinct sequence holes */
 	uint32_t win_run;
 	uint32_t win_skip;

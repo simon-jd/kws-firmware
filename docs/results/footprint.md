@@ -51,3 +51,22 @@ for kernel scratch differences, e.g. if the MVE/DSP paths pick other scratch siz
 
 Budget check against plan.md: ring 10.4 K (≈ 10.5 K planned), feature ring ≈ 2 K, arena 32 K (≤ 64 K), stacks
 ≈ 18 K incl. shell (≈ 16 K planned). USB buffers (≈ 8 K) are added by the stream build in Task 7.
+
+## Task 7: reference builds (`bash scripts/build-refs.sh`, `frdm_mcxn947/mcxn947/cpu0`, upstream samples unchanged)
+
+| Build | FLASH | RAM | Notes |
+|---|---:|---:|---|
+| `samples/boards/nxp/tflm_neutron` | 216,608 B | 165,264 B | NPU path builds with the fetched hal_nxp Neutron blobs |
+| `samples/sysbuild/with_mcuboot`: MCUboot | 60,356 B | 33,536 B | default board layout (80 K boot partition: 73.7 %) |
+| `samples/sysbuild/with_mcuboot`: app (signed) | 31,724 B | 4,560 B | |
+| `samples/subsys/usb/cdc_acm` (device_next) | 71,712 B | 19,232 B | USB device stack + CDC ACM class |
+
+Neutron sample ROM (rom_report): its model `g_model` 95,152 B, TFLM 18,414 B, the rest of `external`
+(Neutron driver + MCUXpresso glue) ≈ 11.9 K, and ≈ 45.6 K without debug paths (Neutron firmware blob, libc).
+So the Neutron runtime costs ≈ 57 K on top of TFLM.
+
+**Design risk 1 (does model + Neutron runtime + MCUboot fit the layout?):** our app is 193.2 K; adding ≈ 57 K of
+Neutron runtime and a Neutron-converted model (not converted yet, Task 13; the sample's 95 K model is used as a
+stand-in, about twice our 47.8 K INT8 model) gives ≈ 350 K, under half of the 768 K slot. MCUboot is 50.3 K (our build) / 59 K (sample) in an 80 K partition. RAM: the sample uses 161 K
+(mostly its tensor arena); ours is 71 K plus the USB stack (≈ 15 K by the cdc_acm sample), leaving > 200 K. The
+layout in plan.md stands; no change.

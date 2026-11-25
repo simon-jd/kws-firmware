@@ -37,6 +37,12 @@ static void tick(struct k_timer *t)
 
 K_TIMER_DEFINE(frame_timer, tick, NULL);
 
+void kws_producer_counters(uint32_t *rx_bad, uint32_t *rx_ovr)
+{
+	*rx_bad = 0U;
+	*rx_ovr = 0U;
+}
+
 int kws_producer_start(void)
 {
 	clip = kws_clip_samples(&clip_n);
