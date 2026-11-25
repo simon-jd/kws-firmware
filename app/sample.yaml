@@ -1,0 +1,33 @@
+sample:
+  name: kws-firmware
+  description: Continuous keyword spotting firmware (FRDM-MCXN947)
+common:
+  tags: kws
+tests:
+  kws.app.banner:
+    platform_allow:
+      - qemu_cortex_m3
+    integration_platforms:
+      - qemu_cortex_m3
+    harness: console
+    harness_config:
+      type: one_line
+      regex:
+        - "KWS V fw=0\\.1\\.0 git=\\S+ slot=-1 img=none clk=\\d+ model=\\S+"
+  kws.app.build.frdm:
+    build_only: true
+    platform_allow:
+      - frdm_mcxn947/mcxn947/cpu0
+    integration_platforms:
+      - frdm_mcxn947/mcxn947/cpu0
+  kws.app.build.frdm_mcuboot:
+    # CI build uses MCUboot's default development key; scripts/build.sh frdm-mcuboot uses our own key.
+    build_only: true
+    sysbuild: true
+    extra_args: EXTRA_CONF_FILE=mcuboot.conf
+    extra_configs:
+      - CONFIG_KWSCORE=y
+    platform_allow:
+      - frdm_mcxn947/mcxn947/cpu0
+    integration_platforms:
+      - frdm_mcxn947/mcxn947/cpu0

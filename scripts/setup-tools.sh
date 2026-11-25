@@ -52,7 +52,11 @@ do_west() {
   for r in requirements-base.txt requirements-build-test.txt requirements-run-test.txt; do
     uv pip install --python .venv/bin/python -r "external/zephyr/scripts/$r"
   done
+  uv pip install --python .venv/bin/python -r external/bootloader/mcuboot/scripts/requirements.txt
   .venv/bin/west zephyr-export
+  # Development signing key for MCUboot images (git-ignored; its public-key hash is recorded in docs/versions.md).
+  mkdir -p .tools/keys
+  [ -f .tools/keys/kws-dev-ecdsa-p256.pem ] || .venv/bin/python external/bootloader/mcuboot/scripts/imgtool.py keygen -k .tools/keys/kws-dev-ecdsa-p256.pem -t ecdsa-p256
 }
 
 do_blobs() {

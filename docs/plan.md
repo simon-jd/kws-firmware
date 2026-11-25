@@ -135,15 +135,15 @@ KWS R w=<win> seq=<last frame seq> top=<idx> lbl=<name> score=<int8> t_last=<us>
 KWS S rx= proc= drop= lost= hwm= run= skip= miss= ram_arena= stack_min=
 ```
 
-Memory layout draft (internal 2 MB flash, 8 KB sectors; replaces the board default 80 K + 2×984 K):
+Memory layout (internal 2 MB flash, 8 KB sectors; replaces the board default 80 K + 2×984 K; as built in Task 2, MCUboot mode swap-using-offset):
 
 | Partition | Offset | Size | Content |
 |---|---|---|---|
 | `mcuboot` | 0x000000 | 80 K | MCUboot |
 | `image-0` | 0x014000 | 768 K | primary slot (app + TFLM + model) |
 | `image-1` | 0x0D4000 | 768 K | secondary slot (DFU target) |
-| `audio` | 0x194000 | 384 K | known clip, raw int16, flashed once, not part of the image |
-| `storage` | 0x1F4000 | 48 K | settings / NVS (counters across resets) |
+| `audio` | 0x194000 | 432 K | known clip, raw int16 (≤ 13.8 s), flashed once, not part of the image |
+| (`storage`) | external QSPI | 8 MB | board default `storage_partition` in the Winbond QSPI flash (settings / NVS), unchanged |
 
 SRAM: 320 K for cpu0. Budget: ring 32×328 B ≈ 10.5 K; feature ring 49×10 floats ≈ 2 K; TFLM arena ≤ 64 K; stacks
 ≈ 16 K; USB buffers ≈ 8 K. Task 6/7 check the real numbers against this table; if MCUboot swap mode needs an extra
@@ -190,12 +190,12 @@ update `.gitignore` (`external/`, `.west/`), `docs/versions.md`.
 `app/src/version.c`, `app/boards/frdm_mcxn947_mcxn947_cpu0.overlay` (partition table above + `audio` partition),
 `app/sysbuild.conf`, `app/sample.yaml`.
 
-- [ ] `KWS V` banner at boot from `app/VERSION` + git sha + running slot + image state (MCUboot `boot_is_img_confirmed`
+- [x] `KWS V` banner at boot from `app/VERSION` + git sha + running slot + image state (MCUboot `boot_is_img_confirmed`
   when built with MCUboot).
-- [ ] Builds: `qemu_cortex_m3` (prints banner under QEMU), `frdm_mcxn947/mcxn947/cpu0` plain, and with sysbuild +
+- [x] Builds: `qemu_cortex_m3` (prints banner under QEMU), `frdm_mcxn947/mcxn947/cpu0` plain, and with sysbuild +
   MCUboot (`--sysbuild -DSB_CONFIG_BOOTLOADER_MCUBOOT=y`, signing key generated into `.tools/keys/`, git-ignored, its
   public hash recorded).
-- [ ] Verify: QEMU twister/pytest check of the banner; the frdm build's `zephyr.dts` shows the partition table above;
+- [x] Verify: QEMU twister/pytest check of the banner; the frdm build's `zephyr.dts` shows the partition table above;
   sysbuild produces `zephyr.signed.bin` that fits `image-0`. Commit `h2: application skeleton and memory layout`.
 
 ### Task 3: Ring buffer, overload policy and frame accounting (twister on QEMU) [host]

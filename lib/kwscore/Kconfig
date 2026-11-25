@@ -1,0 +1,4 @@
+config KWSCORE
+	bool "kws-firmware core logic (ring, scheduler/accounting, wire format, features)"
+	help
+	  Pure logic shared by the firmware and the ztest suites. No kernel calls beyond atomics.

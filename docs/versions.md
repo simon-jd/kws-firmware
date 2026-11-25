@@ -20,3 +20,4 @@ Every tool, firmware component, model and dataset used by this repo. Each task u
 | hal_nxp | `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b` | Zephyr v4.5.0 west.yml | 2026-11-25 |
 | Neutron blobs (MCXN, BSD-3) | libNeutronDriver.a `452b1077…c358`, libNeutronFirmware.a `ae2dd4cc…37f1` (sha256, as listed in hal_nxp module.yml) | `west blobs fetch hal_nxp -l "neutron/mcxn/.*"` | 2026-11-25 |
 | mbedtls / tf-psa-crypto / zcbor / picolibc / segger / mldsa-native | `c43f34b9` / `765af96a` / `9164bd18` / `01254932` / `50892fdb` / `3fc19982` | Zephyr v4.5.0 west.yml | 2026-11-25 |
+| MCUboot signing key | ECDSA P-256 dev key generated locally into `.tools/keys/kws-dev-ecdsa-p256.pem` (git-ignored); sha256 of public PEM starts `a3a7bd6d116d8a2d`; MCUboot mode swap-using-offset | `imgtool.py keygen` | 2026-11-25 |

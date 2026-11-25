@@ -1,0 +1,12 @@
+# kws-firmware application options
+mainmenu "kws-firmware"
+
+menu "kws-firmware"
+
+config KWS_MODEL_SHA8
+	string "First 8 hex digits of the model sha256 (reported in the KWS V line)"
+	default "none"
+
+endmenu
+
+source "Kconfig.zephyr"

@@ -1,0 +1,43 @@
+/*
+ * kws-firmware internal flash layout (2 MB, 8 KB sectors). Replaces the board default
+ * (mcuboot 80K + 2 x 984K) so that a known audio clip can live outside the image slots:
+ *
+ *   mcuboot  0x000000  80K   bootloader
+ *   image-0  0x014000  768K  primary slot (app + TFLM + model)
+ *   image-1  0x0D4000  768K  secondary slot (DFU target)
+ *   audio    0x194000  432K  known clip, raw int16 LE 16 kHz mono, flashed once, not part of any image
+ *
+ * The board's storage_partition (8 MB) stays in the external Winbond QSPI flash.
+ * The cpu1 code partition chosen node is dropped: cpu1 is not used by this application.
+ */
+
+/ {
+	chosen {
+		/delete-property/ zephyr,code-cpu1-partition;
+	};
+};
+
+/delete-node/ &slot0_partition;
+/delete-node/ &slot1_partition;
+
+&flash {
+	partitions {
+		slot0_partition: partition@14000 {
+			compatible = "zephyr,mapped-partition";
+			label = "image-0";
+			reg = <0x00014000 DT_SIZE_K(768)>;
+		};
+
+		slot1_partition: partition@d4000 {
+			compatible = "zephyr,mapped-partition";
+			label = "image-1";
+			reg = <0x000d4000 DT_SIZE_K(768)>;
+		};
+
+		audio_partition: partition@194000 {
+			compatible = "zephyr,mapped-partition";
+			label = "audio";
+			reg = <0x00194000 DT_SIZE_K(432)>;
+		};
+	};
+};

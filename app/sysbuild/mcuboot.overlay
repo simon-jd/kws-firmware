@@ -1,0 +1,2 @@
+/* MCUboot must see the same flash layout as the application. */
+#include "../boards/frdm_mcxn947_mcxn947_cpu0.overlay"
