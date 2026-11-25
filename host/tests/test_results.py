@@ -49,3 +49,15 @@ def test_latency_stats():
     assert abs(st["miss_ratio"] - 1 / 3) < 1e-9
     assert st["inf_max_us"] == 9100
     assert st["gap_windows"] == 1
+
+
+def test_results_parse_selftest_verdict_and_ignore_feature_rows():
+    log = parse_lines([
+        "KWS U st=pass checked=30 bad=0 first_bad_w=-1 got=0 want=0 act=confirmed err=0",
+        "KWS F 3 -12 4 7",
+        "KWS U st=fail checked=3",
+    ])
+    assert log.u == [{"st": "pass", "checked": 30, "bad": 0, "first_bad_w": -1, "got": 0, "want": 0,
+                      "act": "confirmed", "err": 0}]
+    assert log.malformed == 1  # second U line misses bad/act
+    assert log.other == 1      # the F row

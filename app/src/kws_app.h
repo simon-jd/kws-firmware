@@ -67,6 +67,10 @@ struct kws_msg {
 };
 
 void kws_report_post(const struct kws_msg *m);
+/* Upgrade self-test (selftest.c): fed every result from the report thread; prints KWS U, confirms. */
+void kws_selftest_on_result(const struct kws_msg *m);
+/* Print the KWS U line (st=running until decided). */
+void kws_selftest_print(void);
 void kws_report_start(void);
 
 #ifdef __cplusplus

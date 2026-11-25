@@ -23,6 +23,9 @@ static void print(const struct kws_msg *m)
 		printk("KWS R w=%u seq=%u top=%u lbl=%s score=%d t_last=%llu t_res=%llu inf_us=%u gap=%u miss=%u\n",
 		       m->r.w, m->r.seq, m->top, labels[m->top], m->score, (unsigned long long)m->r.t_last_us,
 		       (unsigned long long)m->r.t_res_us, m->r.inf_us, m->gap, m->miss);
+		if (IS_ENABLED(CONFIG_KWS_SELFTEST)) {
+			kws_selftest_on_result(m);
+		}
 	} else {
 		printk("KWS S rx=%u proc=%u drop=%u lvl=%u lost=%u hwm=%u run=%u skip=%u miss=%u ram_arena=%u "
 		       "stack_min=%u rx_bad=%u rx_ovr=%u old=%u rst=%u rep_lost=%u\n",

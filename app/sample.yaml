@@ -25,6 +25,32 @@ tests:
       pytest_root:
         - "../tests/app"
     timeout: 600
+  kws.app.selftest_pass:
+    # Upgrade self-test on the known clip (no MCUboot on QEMU: verdict only, act=none).
+    platform_allow:
+      - mps2/an521/cpu0
+    integration_platforms:
+      - mps2/an521/cpu0
+    harness: console
+    harness_config:
+      type: one_line
+      regex:
+        - "KWS U st=pass checked=30 bad=0 first_bad_w=-1 got=\\d+ want=\\d+ act=none err=0"
+    timeout: 120
+  kws.app.selftest_fault:
+    # Fault image (wrong label mapping): fails after max_bad + 1 windows.
+    extra_configs:
+      - CONFIG_KWS_SELFTEST_FAULT=y
+    platform_allow:
+      - mps2/an521/cpu0
+    integration_platforms:
+      - mps2/an521/cpu0
+    harness: console
+    harness_config:
+      type: one_line
+      regex:
+        - "KWS U st=fail checked=3 bad=3 first_bad_w=\\d+ got=\\d+ want=\\d+ act=none err=0"
+    timeout: 120
   kws.app.build.frdm:
     build_only: true
     platform_allow:

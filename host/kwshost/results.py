@@ -1,4 +1,4 @@
-"""Parser for the device output lines (KWS V / R / S) and latency statistics."""
+"""Parser for the device output lines (KWS V / R / S / U) and latency statistics."""
 
 from __future__ import annotations
 
@@ -11,8 +11,10 @@ _REQUIRED = {
     "V": {"fw", "git", "slot", "img", "clk", "model"},
     "R": {"w", "seq", "top", "lbl", "score", "t_last", "t_res", "inf_us", "gap", "miss"},
     "S": {"rx", "proc", "drop", "lost", "hwm", "run", "skip", "miss"},
+    "U": {"st", "checked", "bad", "act"},  # upgrade self-test verdict
 }
-_STR = {"fw", "git", "img", "model", "lbl"}
+_STR = {"fw", "git", "img", "model", "lbl", "st", "act"}
+_IGNORED = {"F"}  # feature dump rows (shell `kws features`), read by the board tests directly
 
 
 @dataclass
@@ -20,6 +22,7 @@ class ResultLog:
     v: list = field(default_factory=list)
     r: list = field(default_factory=list)
     s: list = field(default_factory=list)
+    u: list = field(default_factory=list)
     malformed: int = 0
     other: int = 0  # non-KWS lines (boot banner, printk)
 
@@ -30,6 +33,8 @@ def parse_line(line: str):
     if not m:
         return None
     typ, rest = m.groups()
+    if typ in _IGNORED:
+        return None
     if typ not in _REQUIRED:
         raise ValueError(f"unknown type {typ}")
     d = {}
@@ -63,7 +68,7 @@ def parse_lines(lines) -> ResultLog:
                 log.other += 1
             continue
         typ, d = p
-        {"V": log.v, "R": log.r, "S": log.s}[typ].append(d)
+        {"V": log.v, "R": log.r, "S": log.s, "U": log.u}[typ].append(d)
     return log
 
 

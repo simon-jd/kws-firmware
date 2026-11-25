@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 S_RE = re.compile(r"KWS S (.*)")
 V_RE = re.compile(r"KWS V (.*)")
+U_RE = re.compile(r"KWS U (.*)")
 F_RE = re.compile(r"KWS F w=(\d+)((?: -?\d+)+)")
 KV_RE = re.compile(r"(\w+)=(\S+)")
 PTY_RE = re.compile(r"char device redirected to (/dev/pts/\d+) \(label hostS0\)")
@@ -112,6 +113,37 @@ class Console:
     def banner(self, timeout: float = 30.0) -> dict:
         line = self.read_until(lambda l: V_RE.search(l) is not None, timeout)[-1]
         return kv(V_RE.search(line).group(1))
+
+    def selftest(self, timeout: float = 60.0, poll: float = 5.0) -> dict:
+        """The decided self-test verdict (KWS U line, st=pass|fail) of the running image.
+
+        Waits for the spontaneous line and asks again (`kws selftest`) every `poll` seconds, so a verdict
+        printed before the console was attached is not missed."""
+        end = time.monotonic() + timeout
+        while True:
+            left = end - time.monotonic()
+            if left <= 0:
+                raise TimeoutError(f"no decided KWS U line within {timeout:.0f}s")
+            try:
+                line = self.read_until(lambda l: U_RE.search(l) is not None, min(poll, left))[-1]
+            except TimeoutError:
+                self.command("kws selftest")
+                continue
+            u = kv(U_RE.search(line).group(1))
+            if u["st"] != "running":
+                return u
+
+    def version(self, timeout: float = 60.0, poll: float = 5.0) -> dict:
+        """The KWS V line: the boot banner if it still comes, else ask (`kws version`) every `poll` seconds."""
+        end = time.monotonic() + timeout
+        while True:
+            left = end - time.monotonic()
+            if left <= 0:
+                raise TimeoutError(f"no KWS V line within {timeout:.0f}s")
+            try:
+                return self.banner(min(poll, left))
+            except TimeoutError:
+                self.command("kws version")
 
     def stats(self, timeout: float = 30.0) -> dict:
         """Request an S line and return the first S line that follows (requested or periodic)."""
@@ -225,17 +257,31 @@ class BoardTarget:
         if r.returncode != 0:
             raise RuntimeError(f"reset failed:\n{r.stdout[-1000:]}{r.stderr[-1000:]}")
 
-    def boot(self, log_path: Path, build_dir: Path | None = None, timeout: float = 30.0) -> Console:
+    def attach(self, log_path: Path) -> Console:
+        """Open the console without resetting the target (e.g. after an SMP-triggered reset)."""
         import serial
 
         self.close()
-        want = Path(build_dir) if build_dir is not None else self.build_dir
         self._stop = threading.Event()
         self.serial = serial.Serial(self.port, self.baud, timeout=0.1)
         self.serial.reset_input_buffer()
         q: "queue.Queue[str]" = queue.Queue()
         threading.Thread(target=_pump, args=(self.serial.readline, q, self._stop), daemon=True).start()
-        con = Console(q, self.serial.write, log_path)
+        return Console(q, self.serial.write, log_path)
+
+    def smp(self, *args: str, timeout: float = 600) -> str:
+        """scripts/smp.sh <args> on the console port (the console is closed: SMP needs the port)."""
+        self.close()
+        env = dict(os.environ, KWS_PORT=self.port, KWS_BAUD=str(self.baud))
+        r = subprocess.run(["bash", "scripts/smp.sh", *args], cwd=ROOT, env=env, capture_output=True, text=True,
+                           timeout=timeout)
+        if r.returncode != 0:
+            raise RuntimeError(f"smp {' '.join(args)} failed:\n{r.stdout[-2000:]}{r.stderr[-2000:]}")
+        return r.stdout
+
+    def boot(self, log_path: Path, build_dir: Path | None = None, timeout: float = 30.0) -> Console:
+        want = Path(build_dir) if build_dir is not None else self.build_dir
+        con = self.attach(log_path)
         if self.do_flash and self.flashed != want:
             con.note(f"flash {want} ({self.runner})")
             self.flash(want, clip=self.clip_pending)  # the runner resets the target after programming

@@ -54,6 +54,41 @@ config KWS_CLIP_EMBEDDED
 
 endchoice
 
+config KWS_SELFTEST
+	bool "Self-test on the known clip; an MCUboot test image confirms itself only on success"
+	default y
+	depends on KWS_INPUT_TIMER
+	help
+	  The first KWS_SELFTEST_WINDOWS result windows (gap windows excluded) are compared with the
+	  expected top labels (app/audio/expected_results.csv, built into the image). The verdict is
+	  printed as a KWS U line. In an MCUboot image running in test mode, a pass calls
+	  boot_write_img_confirmed(); a fail leaves the image unconfirmed so that MCUboot reverts to
+	  the previous image on the next reset (KWS_SELFTEST_REBOOT makes that reset happen).
+
+if KWS_SELFTEST
+
+config KWS_SELFTEST_WINDOWS
+	int "Windows the self-test compares"
+	default 30
+
+config KWS_SELFTEST_MAX_BAD
+	int "Mismatching windows tolerated (borderline windows on a different FPU/clock)"
+	default 2
+
+config KWS_SELFTEST_REBOOT
+	bool "Reboot after a failed self-test of an unconfirmed MCUboot image (MCUboot then reverts)"
+	default y
+	depends on MCUBOOT_IMG_MANAGER
+	select REBOOT
+
+config KWS_SELFTEST_FAULT
+	bool "Fault injection: corrupt the label mapping (top + 1), so the self-test fails"
+	help
+	  For the upgrade demo: a correctly signed image that boots but whose inference results are
+	  wrong. Never enable in a release image.
+
+endif
+
 config KWS_CLIP_SAMPLES
 	int "Clip length in samples (multiple of 160)"
 	default 192000

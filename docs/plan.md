@@ -384,6 +384,19 @@ As built:
   needs a switchable hub or a manual unplug: if neither, write the steps and mark that row `pending manual`.
 - [ ] `docs/results/m3.md`. Commit `h2: milestone 3 upgrade and recovery`.
 
+As built before the board (commit `h2: upgrade self-test and SMP (host side)`), so the boxes above are only on-board runs:
+- Self-test verdict in `lib/kwscore` (`kws/selftest.h`, ztest `kws.core.selftest`); app glue `app/src/selftest.c`
+  in the report thread: first 30 non-gap windows vs `expected_top.inc` (generated from `app/audio/expected_results.csv`),
+  max 2 mismatches; prints `KWS U st=pass|fail ... act=confirmed|reboot|none`; `kws selftest` re-prints it.
+  On an unconfirmed MCUboot image, pass calls `boot_write_img_confirmed()` and fail reboots (`KWS_SELFTEST_REBOOT`).
+- SMP over the shell transport on the VCOM (`app/mcuboot.conf`: IMG and OS groups); host side `scripts/smp.sh`
+  (smpmgr 0.20.2 in `.venv`). Not exercised yet: needs the board.
+- Images: `scripts/build.sh frdm-mcuboot` (0.1.0), `frdm-mcuboot-next` (0.1.1, `app/upgrade/VERSION.next`),
+  `frdm-mcuboot-fault` (0.1.2 + `CONFIG_KWS_SELFTEST_FAULT`). The version reaches the signature and the banner
+  through `KWS_VERSION_FILE` (environment, because sysbuild does not forward `app_*` CMake variables).
+- QEMU: twister `kws.app.selftest_pass` / `kws.app.selftest_fault` pass; the board test `test_selftest_verdict` passes
+  on QEMU; `test_upgrade_and_revert` (upload 0.1.1 → confirm → reset survives → upload 0.1.2 → fail → revert) is board-only.
+
 ### Task 13: Milestone 4 — CPU vs Neutron NPU [board]
 
 - [ ] Convert the INT8 model with `neutron-converter` (eIQ Toolkit, NXP download; if not available on the server →

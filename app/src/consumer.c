@@ -196,8 +196,11 @@ static void run_window(uint32_t seq, uint32_t t_rx)
 			top = i;
 		}
 	}
-	m.top = (uint8_t)top;
 	m.score = out_q[top];
+	if (IS_ENABLED(CONFIG_KWS_SELFTEST_FAULT)) {
+		top = (top + 1U) % KWS_NUM_LABELS; /* fault injection: wrong label mapping */
+	}
+	m.top = (uint8_t)top;
 	m.gap = kws_sched_window_has_gap(&sched, seq) ? 1U : 0U;
 	m.miss = kws_sched_on_result(&sched, t_rx, (uint32_t)t1, k_us_to_cyc_ceil32(KWS_DEADLINE_US)) ? 1U : 0U;
 	m.r.w = window_index(seq);

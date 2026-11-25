@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Idempotent workspace + toolchain setup for kws-firmware. No sudo. Everything lands inside the repo:
-#   .venv/            Python 3.12 venv: west, Zephyr requirements, pyocd, pytest, pyserial
+#   .venv/            Python 3.12 venv: west, Zephyr requirements, pyocd, pytest, pyserial, smpmgr
 #   .tools/zephyr-sdk-<ver>/   Zephyr SDK (minimal + arm-zephyr-eabi + host tools), checksum-verified
 #   external/         west projects (manifest/west.yml)
 # Usage: bash scripts/setup-tools.sh [sdk|venv|west|blobs|all]   (default all)
@@ -43,7 +43,7 @@ do_sdk() {
 
 do_venv() {
   [ -x .venv/bin/python ] || uv venv --python 3.12 .venv
-  uv pip install --python .venv/bin/python west pyocd pytest pyserial
+  uv pip install --python .venv/bin/python west pyocd pytest pyserial smpmgr
 }
 
 do_west() {

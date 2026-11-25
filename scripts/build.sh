@@ -7,6 +7,8 @@
 #   frdm-stream-vcom  stream input over the MCU-Link VCOM console UART at 921600 Bd, shell off (fallback)
 #   frdm          app for frdm_mcxn947/mcxn947/cpu0, no bootloader
 #   frdm-mcuboot  sysbuild: MCUboot + signed app for frdm_mcxn947/mcxn947/cpu0
+#   frdm-mcuboot-next   the same, version from app/upgrade/VERSION.next (the good upgrade, M3)
+#   frdm-mcuboot-fault  VERSION.fault (0.1.2) + CONFIG_KWS_SELFTEST_FAULT: signed, boots, fails its self-test (M3 revert)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=env.sh
@@ -32,6 +34,16 @@ case "$t" in
   frdm-mcuboot)
     west build -p auto --sysbuild -b frdm_mcxn947/mcxn947/cpu0 -d build/app-frdm-mcuboot app \
       -DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE="\"$KEY\"" -DEXTRA_CONF_FILE=mcuboot.conf "$@" > "$log" 2>&1 ;;
+  frdm-mcuboot-next|frdm-mcuboot-fault)
+    extra=()
+    export KWS_VERSION_FILE="$ROOT/app/upgrade/VERSION.next"
+    if [ "$t" = frdm-mcuboot-fault ]; then
+      extra=(-Dapp_CONFIG_KWS_SELFTEST_FAULT=y)
+      KWS_VERSION_FILE="$ROOT/app/upgrade/VERSION.fault"  # distinct from .next, so a revert is visible
+    fi
+    west build -p always --sysbuild -b frdm_mcxn947/mcxn947/cpu0 -d "build/app-$t" app \
+      -DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE="\"$KEY\"" -DEXTRA_CONF_FILE=mcuboot.conf \
+      "${extra[@]}" "$@" > "$log" 2>&1 ;;
   *) echo "unknown target $t" >&2; exit 2 ;;
 esac
 echo "build $t OK ($log)"

@@ -12,6 +12,7 @@ Every tool, firmware component, model and dataset used by this repo. Each task u
 | arm-zephyr-eabi-gcc | 14.3.0 (Zephyr SDK 1.0.1) | SDK | 2026-11-25 |
 | QEMU | 10.0.2 (SDK host tools) | SDK | 2026-11-25 |
 | west / pyocd / pytest / pyserial | 1.5.0 / 0.46.1 / 9.2.0 / 3.5 (.venv, Python 3.12) | PyPI via uv | 2026-11-25 |
+| smpmgr (SMP host for M3) | 0.20.2 (.venv) | PyPI via uv | 2026-11-25 |
 | MCUboot | `725d63c9d5bc1bb572d802e7a768daf504186daf` | Zephyr v4.5.0 west.yml | 2026-11-25 |
 | tflite-micro | `43b2a106a391dd8a099ac47f2ae858630a397264` (Zephyr fork) | Zephyr v4.5.0 submanifests/optional.yaml | 2026-11-25 |
 | cmsis-nn | `73591f72850bfebe95c6f30f6e75a773abb711cd` | Zephyr v4.5.0 west.yml | 2026-11-25 |
