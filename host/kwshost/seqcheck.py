@@ -86,7 +86,8 @@ def check_accounting(s: dict, sent: int | None = None) -> list:
     errs = []
     if s["rx"] != s["proc"] + s["drop"] + s.get("lvl", 0):
         errs.append(f"rx {s['rx']} != proc {s['proc']} + drop {s['drop']} + lvl {s.get('lvl', 0)}")
-    if s.get("lost", s["drop"]) < s["drop"]:
+    # The frame after a drop hole is still queued while lvl > 0; once the ring has drained the consumer has seen it.
+    if s.get("lvl", 0) == 0 and s.get("lost", s["drop"]) < s["drop"]:
         errs.append(f"lost {s['lost']} < drop {s['drop']}: ring drops must show up as sequence holes")
     if sent is not None and s["rx"] > sent:
         errs.append(f"device rx {s['rx']} > host sent {sent}")

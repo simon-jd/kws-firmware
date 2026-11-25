@@ -9,7 +9,7 @@ mkdir -p build/logs
 
 step_twister() {
 	local log=build/logs/ci-twister.log
-	if west twister -T tests/kwscore -T app -p qemu_cortex_m3 -p mps2/an521/cpu0 -p frdm_mcxn947/mcxn947/cpu0 \
+	if west twister -T "$PWD/tests/kwscore" -T "$PWD/app" -p qemu_cortex_m3 -p mps2/an521/cpu0 -p frdm_mcxn947/mcxn947/cpu0 \
 		-O build/twister-ci --inline-logs >"$log" 2>&1; then
 		grep -E 'INFO +- [0-9]+ of [0-9]+ executed test configurations passed|test cases passed' "$log" | tail -n 2
 	else

@@ -1,0 +1,273 @@
+/*
+ * Inference thread: the only consumer of the frame ring.
+ *
+ * For each frame: sequence check (kws_sched_on_frame) -> silence for missing frames -> MFCC column every 2 frames
+ * into a 49-column feature ring -> release the slot. At each 100 ms boundary kws_sched_decide() picks
+ * RUN (INT8 DS-CNN on the newest 1 s window, inline: at most one inference in flight by construction) or SKIP
+ * (backlog above KWS_SKIP_BACKLOG). Results and counter snapshots go to the report thread through a message queue.
+ *
+ * Window numbering matches app/audio/expected_results.csv: window w ends at sample 16000 + 1600 w of the input
+ * stream, i.e. its last frame has seq = 10 w + 99; for the 12 s clip compare with row w mod 120.
+ */
+#include <string.h>
+#include <zephyr/kernel.h>
+#include <zephyr/sys/printk.h>
+
+#include <kws/features.h>
+#include <kws/ring.h>
+#include <kws/sched.h>
+
+#include "kws_app.h"
+#include "labels.h"
+
+BUILD_ASSERT((CONFIG_KWS_RING_SLOTS & (CONFIG_KWS_RING_SLOTS - 1)) == 0, "ring slots: power of two");
+BUILD_ASSERT(KWS_IN_ROWS == KWS_FE_COLUMNS && KWS_IN_COLS == KWS_FE_COEFFS, "model input != feature shape");
+
+static struct kws_frame slots[CONFIG_KWS_RING_SLOTS];
+struct kws_ring kws_ring;
+K_SEM_DEFINE(kws_frame_sem, 0, K_SEM_MAX_LIMIT);
+
+static struct kws_sched sched;
+static struct kws_fe fe;
+static float fring[KWS_FE_COLUMNS][KWS_FE_COEFFS]; /* feature ring, oldest at fhead */
+static uint32_t fhead;
+static int8_t in_q[KWS_FE_COLUMNS * KWS_FE_COEFFS];
+static int8_t out_q[KWS_NUM_LABELS];
+
+static atomic_t ctl;
+#define CTL_STATS    BIT(0)
+#define CTL_RESET    BIT(1)
+#define CTL_FEATURES BIT(2)
+static atomic_t inject_ms = ATOMIC_INIT(CONFIG_KWS_INJECT_DELAY_MS);
+
+K_THREAD_STACK_DEFINE(consumer_stack, CONFIG_KWS_CONSUMER_STACK);
+static struct k_thread consumer_thread;
+
+/* 64-bit cycle time, extended from the 32-bit counter (called at least every frame, far below the wrap period). */
+static uint64_t cyc_hi;
+static uint32_t cyc_last;
+
+static uint64_t now64(void)
+{
+	uint32_t c = k_cycle_get_32();
+
+	if (c < cyc_last) {
+		cyc_hi += 1ULL << 32;
+	}
+	cyc_last = c;
+	return cyc_hi | c;
+}
+
+/* A 32-bit stamp taken at most one wrap ago, as 64-bit time. */
+static uint64_t extend(uint64_t now, uint32_t stamp)
+{
+	return now - (uint32_t)((uint32_t)now - stamp);
+}
+
+void kws_ctl_request_stats(void)
+{
+	atomic_or(&ctl, CTL_STATS);
+	k_sem_give(&kws_frame_sem);
+}
+
+void kws_ctl_request_reset(void)
+{
+	atomic_or(&ctl, CTL_RESET);
+	k_sem_give(&kws_frame_sem);
+}
+
+void kws_ctl_request_features(void)
+{
+	atomic_or(&ctl, CTL_FEATURES);
+}
+
+void kws_ctl_set_inject(uint32_t ms)
+{
+	atomic_set(&inject_ms, (atomic_val_t)ms);
+}
+
+uint32_t kws_ctl_inject(void)
+{
+	return (uint32_t)atomic_get(&inject_ms);
+}
+
+uint32_t kws_consumer_stack_unused(void)
+{
+	size_t unused = 0;
+
+	(void)k_thread_stack_space_get(&consumer_thread, &unused);
+	return (uint32_t)unused;
+}
+
+static void post_stats(void)
+{
+	struct kws_ring_snap rs;
+	struct kws_msg m = {.type = KWS_MSG_STATS};
+	unsigned int key = irq_lock(); /* producer is an ISR: consistent rx/drop/level */
+
+	kws_ring_snapshot(&kws_ring, &rs);
+	irq_unlock(key);
+	m.s.rx = rs.rx;
+	m.s.proc = rs.released;
+	m.s.drop = rs.drop;
+	m.s.lvl = rs.level;
+	m.s.lost = sched.st.lost_seq;
+	m.s.hwm = rs.hwm;
+	m.s.run = sched.st.win_run;
+	m.s.skip = sched.st.win_skip;
+	m.s.miss = sched.st.win_miss;
+	m.s.arena = kws_infer_arena_used();
+	m.s.stack_min = kws_consumer_stack_unused();
+	kws_report_post(&m);
+}
+
+static void reset_stats(void)
+{
+	unsigned int key = irq_lock();
+
+	kws_ring_reset_counters(&kws_ring);
+	irq_unlock(key);
+	kws_sched_reset_stats(&sched);
+}
+
+static void push_samples(const int16_t *pcm)
+{
+	float col[KWS_FE_COEFFS];
+
+	if (kws_fe_push(&fe, pcm, KWS_FRAME_SAMPLES, col)) {
+		memcpy(fring[fhead], col, sizeof(col));
+		fhead = (fhead + 1U) % KWS_FE_COLUMNS;
+	}
+}
+
+static void build_input(void)
+{
+	for (uint32_t i = 0; i < KWS_FE_COLUMNS; i++) {
+		kws_fe_quantize(fring[(fhead + i) % KWS_FE_COLUMNS], KWS_FE_COEFFS, KWS_IN_SCALE, KWS_IN_ZP,
+				&in_q[i * KWS_FE_COEFFS]);
+	}
+}
+
+/* Window ending with frame seq (a boundary: seq = 10 w + 99). */
+static uint32_t window_index(uint32_t seq)
+{
+	return (seq + 1U) / KWS_STRIDE_FRAMES - KWS_WINDOW_FRAMES / KWS_STRIDE_FRAMES;
+}
+
+static void dump_features(uint32_t w)
+{
+	printk("KWS F w=%u", w);
+	for (uint32_t i = 0; i < ARRAY_SIZE(in_q); i++) {
+		printk(" %d", in_q[i]);
+	}
+	printk("\n");
+}
+
+static void run_window(uint32_t seq, uint32_t t_rx)
+{
+	struct kws_msg m = {.type = KWS_MSG_RESULT};
+	uint64_t t0, t1, t_last;
+	uint32_t ms;
+
+	build_input();
+	if ((atomic_and(&ctl, ~CTL_FEATURES) & CTL_FEATURES) != 0) {
+		dump_features(window_index(seq));
+	}
+	t0 = now64();
+	if (kws_infer_run(in_q, out_q) != 0) {
+		printk("KWS E infer failed seq=%u\n", seq);
+	}
+	t1 = now64();
+	ms = kws_ctl_inject();
+	if (ms > 0U) {
+		k_msleep(ms); /* debug: a slow consumer, so the ring backs up */
+		t1 = now64();
+	}
+	t_last = extend(t1, t_rx);
+
+	uint32_t top = 0;
+
+	for (uint32_t i = 1; i < KWS_NUM_LABELS; i++) {
+		if (out_q[i] > out_q[top]) {
+			top = i;
+		}
+	}
+	m.top = (uint8_t)top;
+	m.score = out_q[top];
+	m.gap = kws_sched_window_has_gap(&sched, seq) ? 1U : 0U;
+	m.miss = kws_sched_on_result(&sched, t_rx, (uint32_t)t1, k_us_to_cyc_ceil32(KWS_DEADLINE_US)) ? 1U : 0U;
+	m.r.w = window_index(seq);
+	m.r.seq = seq;
+	m.r.inf_us = (uint32_t)k_cyc_to_us_floor64(t1 - t0);
+	m.r.t_last_us = k_cyc_to_us_floor64(t_last);
+	m.r.t_res_us = k_cyc_to_us_floor64(t1);
+	kws_report_post(&m);
+	if (CONFIG_KWS_STATS_EVERY > 0 && (sched.st.win_run % CONFIG_KWS_STATS_EVERY) == 0U) {
+		post_stats();
+	}
+}
+
+static void handle_frame(const struct kws_frame *f)
+{
+	static const int16_t silence[KWS_FRAME_SAMPLES];
+	struct kws_frame_verdict v = kws_sched_on_frame(&sched, f->seq);
+	uint32_t seq = f->seq;
+	uint32_t t_rx = f->t_rx;
+
+	if (v.discard) {
+		kws_ring_consume_release(&kws_ring);
+		return;
+	}
+	/* Silence keeps windows time-aligned; beyond one window the old content is gone anyway. */
+	for (uint32_t i = 0; i < MIN(v.missing, (uint32_t)KWS_WINDOW_FRAMES); i++) {
+		push_samples(silence);
+	}
+	push_samples(f->pcm);
+	kws_ring_consume_release(&kws_ring); /* slot back to the producer: the samples now live in fe */
+
+	if (v.boundaries > 0U) {
+		uint32_t backlog = kws_ring_level(&kws_ring);
+
+		if (kws_sched_decide(&sched, v.boundaries, backlog, seq) == KWS_RUN) {
+			run_window(seq, t_rx);
+		}
+	}
+}
+
+static void consumer(void *a, void *b, void *c)
+{
+	ARG_UNUSED(a);
+	ARG_UNUSED(b);
+	ARG_UNUSED(c);
+
+	for (;;) {
+		(void)k_sem_take(&kws_frame_sem, K_FOREVER);
+		(void)now64();
+
+		atomic_val_t req = atomic_and(&ctl, ~(atomic_val_t)(CTL_STATS | CTL_RESET));
+
+		if ((req & CTL_RESET) != 0) {
+			reset_stats();
+		}
+		if ((req & CTL_STATS) != 0) {
+			post_stats();
+		}
+
+		const struct kws_frame *f;
+
+		while ((f = kws_ring_consume_peek(&kws_ring)) != NULL) {
+			handle_frame(f);
+			(void)now64();
+		}
+	}
+}
+
+void kws_consumer_start(void)
+{
+	kws_ring_init(&kws_ring, slots, CONFIG_KWS_RING_SLOTS);
+	kws_sched_init(&sched, KWS_STRIDE_FRAMES, KWS_WINDOW_FRAMES, CONFIG_KWS_SKIP_BACKLOG);
+	kws_fe_init(&fe);
+	k_thread_create(&consumer_thread, consumer_stack, K_THREAD_STACK_SIZEOF(consumer_stack), consumer, NULL,
+			NULL, NULL, CONFIG_KWS_CONSUMER_PRIO, 0, K_NO_WAIT);
+	k_thread_name_set(&consumer_thread, "kws_infer");
+}

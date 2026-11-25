@@ -263,18 +263,24 @@ reference FFT on host), `ml/csrc/` host build of `features.c` (shared library fo
 `tests/app/` (twister pytest harness for the QEMU run), update `app/prj.conf`, `app/Kconfig` (`KWS_RING_SLOTS`,
 `KWS_SKIP_BACKLOG`, `KWS_INJECT_DELAY_MS` default 0, `KWS_INPUT_TIMER|KWS_INPUT_STREAM`).
 
-- [ ] Timer producer: `k_timer` every 10 ms in ISR context copies the next 160 samples of the clip (loops) into a ring
+- [x] Timer producer: `k_timer` every 10 ms in ISR context copies the next 160 samples of the clip (loops) into a ring
   slot. Consumer thread: frame → feature column every 2 frames → `kws_sched_decide` at stride → TFLM invoke →
   result to the report msgq. Report thread prints `R`/`S` lines. Shell: `kws stats`, `kws reset`, `kws inject <ms>`,
   `kws features <win>` (dump INT8 features for comparison).
-- [ ] Tests first: QEMU (`mps2/an521/cpu0`, FPU + CMSIS-DSP) twister pytest test runs the app for ≥ 30 s of clip and
+- [x] Tests first: QEMU (`mps2/an521/cpu0`, FPU + CMSIS-DSP) twister pytest test runs the app for ≥ 30 s of clip and
   checks: labels per window equal `expected_results.csv` (allowing a documented tolerance if QEMU timing skips
   windows — `skip` must then be counted), accounting invariant, `kws inject 200` produces skips and `gap`/`drop`
   counters consistent with the policy, recovery after `kws inject 0`. (Functional only, no timing numbers.)
-- [ ] Builds for `frdm_mcxn947/mcxn947/cpu0` with sysbuild + MCUboot; `rom_report`/`ram_report` saved to
+- [x] Builds for `frdm_mcxn947/mcxn947/cpu0` with sysbuild + MCUboot; `rom_report`/`ram_report` saved to
   `docs/results/footprint.md` and checked against the memory layout table (image fits 768 K, RAM fits 320 K with
   ≥ 20 % headroom, arena size from TFLM `arena_used_bytes` on QEMU).
-- [ ] Commit `h2: firmware pipeline (TFLM + CMSIS-NN)`.
+- [x] Commit `h2: firmware pipeline (TFLM + CMSIS-NN)`.
+- As built: the consumer is C (`consumer.c`; only `infer_tflm.cpp` is C++). `mps2/an521/cpu0` has no FPU in
+  Zephyr (CPU_HAS_FPU=n), so the QEMU run is soft-float with CMSIS-DSP and `CONFIG_QEMU_ICOUNT_SHIFT=3`. `kws features`
+  dumps the next window run (no argument). The banner test moved from `qemu_cortex_m3` (the image no longer fits)
+  to `mps2/an521/cpu0`. QEMU result: every window runs (skip=0) and 100 % of the clean windows match
+  `expected_results.csv`, max |score diff| 2 LSB (tolerance 3); gap windows are counted, not scored
+  (`host/kwshost/compare.py`). Footprint: `docs/results/footprint.md`.
 
 ### Task 7: Reference builds: tflm_neutron, MCUboot sample, USB CDC ACM, and the stream input path [host]
 

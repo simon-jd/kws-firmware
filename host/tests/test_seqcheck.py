@@ -35,6 +35,8 @@ def test_check_accounting():
     assert check_accounting(ok) == []
     bad = dict(ok, proc=989)
     assert any("rx" in e for e in check_accounting(bad))
-    assert any("lost" in e for e in check_accounting(dict(ok, lost=5)))
+    drained = dict(ok, proc=993, lvl=0)
+    assert any("lost" in e for e in check_accounting(dict(drained, lost=5)))
+    assert check_accounting(dict(ok, lost=5)) == [], "frame after the hole may still be queued while lvl > 0"
     errs = check_accounting(ok, sent=1004)
     assert errs == [], "transport loss is reported, not an accounting error"

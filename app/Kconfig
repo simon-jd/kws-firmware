@@ -3,9 +3,67 @@ mainmenu "kws-firmware"
 
 menu "kws-firmware"
 
-config KWS_MODEL_SHA8
-	string "First 8 hex digits of the model sha256 (reported in the KWS V line)"
-	default "none"
+choice KWS_INPUT
+	prompt "Audio input path"
+	default KWS_INPUT_TIMER
+
+config KWS_INPUT_TIMER
+	bool "Known clip replayed by a 10 ms timer (ISR producer)"
+
+config KWS_INPUT_STREAM
+	bool "Host stream (COBS frames over USB CDC ACM or UART)"
+
+endchoice
+
+choice KWS_CLIP_SOURCE
+	prompt "Where the known clip lives"
+	default KWS_CLIP_PARTITION if $(dt_nodelabel_enabled,audio_partition)
+	default KWS_CLIP_EMBEDDED
+	depends on KWS_INPUT_TIMER
+
+config KWS_CLIP_PARTITION
+	bool "Raw int16 in the 'audio' flash partition (flashed separately)"
+
+config KWS_CLIP_EMBEDDED
+	bool "Embedded in the image from app/audio/clip.bin (QEMU)"
+
+endchoice
+
+config KWS_CLIP_SAMPLES
+	int "Clip length in samples (multiple of 160)"
+	default 192000
+
+config KWS_RING_SLOTS
+	int "Frame ring slots (power of two; 10 ms each)"
+	default 32
+
+config KWS_SKIP_BACKLOG
+	int "Skip a window when more than this many frames are queued"
+	default 10
+
+config KWS_INJECT_DELAY_MS
+	int "Extra delay after each inference at boot (debug: forces overload); 'kws inject' changes it"
+	default 0
+
+config KWS_ARENA_SIZE
+	int "TFLM tensor arena (bytes)"
+	default 32768
+
+config KWS_STATS_EVERY
+	int "Print a KWS S line every N results (0: only on 'kws stats')"
+	default 10
+
+config KWS_CONSUMER_STACK
+	int "Inference thread stack size"
+	default 4096
+
+config KWS_CONSUMER_PRIO
+	int "Inference thread priority"
+	default 2
+
+config KWS_REPORT_PRIO
+	int "Report thread priority (lower than the inference thread)"
+	default 10
 
 endmenu
 

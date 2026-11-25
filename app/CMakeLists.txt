@@ -10,5 +10,16 @@ project(kws_firmware)
 target_sources(app PRIVATE
   src/main.c
   src/version.c
+  src/consumer.c
+  src/report.c
+  src/infer_tflm.cpp
+  model/model_data.c
 )
-target_include_directories(app PRIVATE src)
+target_sources_ifdef(CONFIG_SHELL app PRIVATE src/shell_cmds.c)
+target_sources_ifdef(CONFIG_KWS_INPUT_TIMER app PRIVATE src/producer_timer.c src/clip.c)
+target_include_directories(app PRIVATE src model)
+
+if(CONFIG_KWS_CLIP_EMBEDDED)
+  set(gen_dir ${ZEPHYR_BINARY_DIR}/include/generated)
+  generate_inc_file_for_target(app ${CMAKE_CURRENT_SOURCE_DIR}/audio/clip.bin ${gen_dir}/clip.inc)
+endif()
