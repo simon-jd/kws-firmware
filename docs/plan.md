@@ -1,0 +1,362 @@
+# H2 kws-firmware (continuous keyword spotting on FRDM-MCXN947) Implementation Plan
+
+> Steps use checkbox (`- [ ]`) syntax; tick them in this file as you go and commit the ticks with the work. Every task
+> is marked **[host]** (no board needed) or **[board]** (needs the FRDM-MCXN947 on USB). Do all [host] tasks first.
+
+**Goal:** A Zephyr firmware for the NXP FRDM-MCXN947 that runs keyword spotting continuously on 10 ms audio frames,
+with a written buffer-ownership and overload policy, frame accounting (received / processed / dropped, queue high-water
+mark, missed deadlines), two input paths using one sequenced frame format, MCUboot test/revert gated by an inference
+self-test, and a CPU vs Neutron NPU comparison. Every performance number is measured on the real board.
+
+**Architecture:** A producer (timer ISR replaying a known clip from a flash partition, or the USB/serial receive path)
+writes 160-sample frames into a fixed-slot single-producer/single-consumer ring (zero copy, explicit slot ownership).
+One inference thread consumes frames, computes MFCC columns incrementally (one 32 ms column per 20 ms hop) into a
+49-column feature ring, and every 100 ms decides by a written policy whether to run the INT8 DS-CNN (TFLM +
+CMSIS-NN, later Neutron) on the newest 1 s window or skip it. Results and counters go through a message queue to a
+low-priority report thread that prints one line per result. Pure logic lives in `lib/kwscore/` (no Zephyr kernel calls
+beyond atomics) so twister runs it on QEMU Cortex-M; the host side (`host/kwshost/`) sends frames, checks sequences
+and parses results; `ml/` trains, quantises and checks the model on the host and generates the C arrays and the
+expected results of the known clip.
+
+**Tech Stack:** Zephyr v4.5.0 (manifest pins below), Zephyr SDK 1.0.1 (arm-zephyr-eabi GCC + host tools), MCUboot via
+sysbuild, TensorFlow Lite Micro with CMSIS-NN kernels, CMSIS-DSP for the FFT, NXP `hal_nxp` with the Neutron blobs
+(`west blobs fetch hal_nxp`); twister on `qemu_cortex_m3` and `mps2/an521/cpu0`; Python 3.12 via `uv` (west, pyocd,
+pytest, pyserial in `.venv`; TensorFlow 2.21 + ai-edge-litert in the separate `ml/` uv project); pyocd or LinkServer
+for flashing; mcumgr (SMP) for DFU.
+
+**Spec:** the portfolio design specification (external to this repository), sections 1–5 and the H2 section (binding: the four milestones and
+their acceptance checks, the two input paths, the decisions in section 2, in particular item 6: the on-board
+debugging episode is done by hand).
+
+## Pinned versions (record actual values in `docs/versions.md` in Task 1)
+
+| Component | Pin | Why |
+|---|---|---|
+| Zephyr | `v4.5.0` (released 2026-10-28) | current release; has `samples/boards/nxp/tflm_neutron` for `frdm_mcxn947/mcxn947/cpu0` and `usbd` support for the board |
+| Zephyr SDK | `1.0.1` (= `SDK_VERSION` of Zephyr v4.5.0) | minimal bundle + `arm-zephyr-eabi` + host tools (QEMU, dtc) |
+| MCUboot | `725d63c9d5bc1bb572d802e7a768daf504186daf` (from Zephyr v4.5.0 `west.yml`) | sysbuild bootloader |
+| hal_nxp (incl. Neutron blobs) | `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b`; blobs per its `zephyr/module.yml`, checksums recorded | MCUX drivers, Neutron driver/firmware |
+| tflite-micro | `43b2a106a391dd8a099ac47f2ae858630a397264` (Zephyr v4.5.0 `submanifests/optional.yaml`) | TFLM runtime |
+| cmsis-nn | `73591f72850bfebe95c6f30f6e75a773abb711cd` | optimised INT8 kernels |
+| cmsis_6 / cmsis-dsp | revisions from the same `west.yml` | core headers, FFT |
+| TensorFlow / LiteRT | `tensorflow==2.21.0`, `ai-edge-litert==2.4.0` (Python 3.12) | training, INT8 conversion, host interpreter |
+| Dataset | Google Speech Commands v0.02 (`download.tensorflow.org/data/speech_commands_v0.02.tar.gz` + `speech_commands_test_set_v0.02.tar.gz`), sha256 recorded | standard KWS benchmark, 12-class task |
+
+**Model and features (decided here, per design section 8):** DS-CNN-S (the MLPerf Tiny KWS architecture: Conv 10×4
+64 ch stride 2, 4 depthwise-separable blocks of 64 ch, average pool, FC 12), trained here on Speech Commands v0.02,
+12 classes (yes, no, up, down, left, right, on, off, stop, go, `_silence_`, `_unknown_`), official validation/test
+lists. No pretrained INT8 model is used because its MFCC front end (tf.signal) would have to be reproduced bit for
+bit in C; owning both sides lets the C front end be checked against the Python one. Features: 16 kHz, 512-sample
+Hann window (32 ms), 320-sample hop (20 ms = 2 input frames), 512-point real FFT, power spectrum, 40 mel bands
+20–7600 Hz, `log(mel + 1e-6)`, DCT-II → 10 coefficients; 1 s window = 49 columns → input 49×10 INT8. Inference stride
+100 ms (10 frames, 5 new columns). Targets: float test accuracy ≥ 92 %, INT8 within 1.0 point of float, INT8 with the C
+front end within 0.5 point of INT8 with the Python front end. Training uses the GPU under
+`flock /var/tmp/rtx4090.lock`.
+
+## Global Constraints
+
+- Repository `kws-firmware`, branch `main`. Never write outside it; `mxcore` and `mxcore-accel`
+  belong to other projects. Never push, never sudo.
+- West workspace: topdir is the repo itself (`west init -l manifest`), projects go under `external/` (git-ignored),
+  toolchains under `.tools/` (git-ignored), dataset under `data/` (git-ignored). Python venv `.venv` (Zephyr + host
+  tools), `ml/` is its own uv project (`uv run --project ml ...`).
+- Long builds log to `build/logs/<task>.log`; only summaries are printed.
+- Pure logic (`lib/kwscore/`) has no kernel dependency beyond `<zephyr/sys/atomic.h>` so the same code runs in ztest on
+  QEMU and in the firmware. Expected model outputs only come from `ml/` (host interpreter); firmware tests compare.
+- Every number in `docs/results/` states board, core clock, model hash, input, firmware version + git commit, and the
+  command that produced it. No performance numbers from QEMU (design: performance numbers are real-board only); QEMU
+  runs are functional checks.
+- Commit after each task with `h2: <task>`; no trailer lines.
+- `STATUS.md` first line: `STATE: RUNNING|WAITING-BOARD|BLOCKED|WAITING-USER|DONE`, then current task and one note.
+
+## Design decisions this plan fixes (the part that is ours, listed in the README)
+
+1. **Frame ownership.** Frames live in a static pool of `KWS_RING_SLOTS` (default 32 = 320 ms) slots of
+   `struct kws_frame`. A slot is owned by the producer between `produce_begin` and `produce_commit`, by the consumer
+   between `consume_peek` and `consume_release`, and by nobody otherwise. The ISR only: takes a free slot, copies 160
+   samples (320 B) from the clip partition or the USB receive buffer, stamps `seq` and the cycle counter, commits.
+   No allocation, logging, or inference in ISR context.
+2. **Overload policy (two levels, both counted).**
+   - *Frame level (hard, in the ISR):* ring full → the **incoming (newest) frame is dropped** (`drop_ring++`, first and
+     last dropped seq recorded). Drop-newest keeps ownership simple (the producer never reclaims a slot the consumer
+     may hold). The consumer sees the hole as a sequence gap.
+   - *Window level (soft, in the consumer):* before each scheduled inference, if the backlog is more than
+     `KWS_SKIP_BACKLOG` frames (default 10 = one stride) the window is **skipped** (`win_skip++`) and the consumer only
+     ingests frames (features stay current) until it is caught up. At most one inference is in flight.
+   - *Gaps:* missing frames (from either level or the input path) are replaced by silence in the feature pipeline so
+     windows stay time-aligned; every result whose window overlaps a gap carries `gap=1`.
+3. **Accounting.** `rx` (frames the producer offered), `proc`, `drop_ring`, `lost_seq` (gaps seen by the consumer),
+   `ring_hwm`, `win_run`, `win_skip`, `win_miss`. Invariant checked in tests and on the board:
+   `rx == proc + drop_ring + ring_level`. Deadline of window *w* = receive time of its last frame + 100 ms; a result
+   after that is a miss.
+4. **Upgrade self-test.** A test image is confirmed only after it has processed the known clip and produced the
+   expected label sequence (Task 12).
+
+## Interfaces (shared by several tasks)
+
+`lib/kwscore/include/kws/ring.h`
+```c
+#define KWS_FRAME_SAMPLES 160
+struct kws_frame { uint32_t seq; uint32_t t_rx; uint16_t flags; int16_t pcm[KWS_FRAME_SAMPLES]; };
+struct kws_ring;   /* slots, cap (power of two), atomic head/tail, counters */
+void kws_ring_init(struct kws_ring *r, struct kws_frame *slots, uint32_t cap);
+struct kws_frame *kws_ring_produce_begin(struct kws_ring *r);   /* NULL when full: counts the drop */
+void kws_ring_produce_commit(struct kws_ring *r);
+void kws_ring_produce_drop(struct kws_ring *r, uint32_t seq);   /* records first/last dropped seq */
+const struct kws_frame *kws_ring_consume_peek(struct kws_ring *r); /* NULL when empty */
+void kws_ring_consume_release(struct kws_ring *r);
+uint32_t kws_ring_level(const struct kws_ring *r);
+uint32_t kws_ring_hwm(const struct kws_ring *r);
+```
+`lib/kwscore/include/kws/sched.h` — consumer bookkeeping and policy
+```c
+enum kws_action { KWS_INGEST, KWS_RUN, KWS_SKIP };
+struct kws_stats { uint32_t rx, proc, drop_ring, lost_seq, ring_hwm, win_run, win_skip, win_miss; };
+void kws_sched_init(struct kws_sched *s, uint32_t stride_frames, uint32_t skip_backlog);
+/* feed one consumed frame; returns number of missing frames before it (gap) */
+uint32_t kws_sched_on_frame(struct kws_sched *s, uint32_t seq);
+enum kws_action kws_sched_decide(struct kws_sched *s, uint32_t backlog);  /* at window boundaries */
+bool kws_sched_on_result(struct kws_sched *s, uint32_t t_last_rx, uint32_t t_result, uint32_t deadline_ticks);
+```
+`lib/kwscore/include/kws/frame_wire.h` — the one wire format for both input paths (little-endian, COBS-framed,
+`0x00` delimiter)
+```
+u16 magic 0x464B ('KF') | u8 version 1 | u8 type (1 audio, 2 control) | u32 seq | u32 t_host_us | u16 n=160 |
+i16 pcm[160] | u16 crc16-CCITT(0xFFFF) over all previous bytes          → 336 B raw, ≤ 339 B on the wire
+```
+`int kws_wire_decode(const uint8_t *cobs, size_t len, struct kws_wire_frame *out)` returns 0 or a negative error
+(`-EBADMSG` crc, `-EPROTO` magic/version, `-EMSGSIZE`). Python mirror in `host/kwshost/frame.py`; both are tested
+against the same golden vectors `tests/vectors/wire_*.bin`.
+
+Device output lines (UART console, or CDC when path 2 is active), one per line, parsed by `host/kwshost/results.py`:
+```
+KWS V fw=<semver> git=<sha> slot=<0|1> img=<confirmed|test> clk=<hz> model=<sha8>
+KWS R w=<win> seq=<last frame seq> top=<idx> lbl=<name> score=<int8> t_last=<us> t_res=<us> inf_us=<us> gap=<0|1> miss=<0|1>
+KWS S rx= proc= drop= lost= hwm= run= skip= miss= ram_arena= stack_min=
+```
+
+Memory layout draft (internal 2 MB flash, 8 KB sectors; replaces the board default 80 K + 2×984 K):
+
+| Partition | Offset | Size | Content |
+|---|---|---|---|
+| `mcuboot` | 0x000000 | 80 K | MCUboot |
+| `image-0` | 0x014000 | 768 K | primary slot (app + TFLM + model) |
+| `image-1` | 0x0D4000 | 768 K | secondary slot (DFU target) |
+| `audio` | 0x194000 | 384 K | known clip, raw int16, flashed once, not part of the image |
+| `storage` | 0x1F4000 | 48 K | settings / NVS (counters across resets) |
+
+SRAM: 320 K for cpu0. Budget: ring 32×328 B ≈ 10.5 K; feature ring 49×10 floats ≈ 2 K; TFLM arena ≤ 64 K; stacks
+≈ 16 K; USB buffers ≈ 8 K. Task 6/7 check the real numbers against this table; if MCUboot swap mode needs an extra
+sector in a slot, adjust and record.
+
+## Review Focus
+
+1. Ring full while the consumer holds a slot → the newest frame is dropped, the held slot is never overwritten, and
+   `rx == proc + drop_ring + level` holds (Task 3 `test_full_drops_newest`, `test_invariant_random`).
+2. Sequence gap (dropped or lost frames) → the next result has `gap=1`, windows stay time-aligned, `lost_seq` equals
+   the hole size (Task 3 `test_gap_counts`, Task 6 QEMU `gap` check, Task 10 board).
+3. Slow consumer: backlog grows past one stride → windows are skipped, never more than one inference in flight; after
+   the slowdown ends the backlog returns to ≤ 1 stride within a measured time (Task 3 `test_skip_then_recover`,
+   Task 11 board).
+4. Wire decoding rejects a bad CRC, wrong magic, truncated frames, and resynchronises at the next delimiter (Task 4
+   `test_resync_after_garbage` in both C and Python).
+5. MCUboot: a correctly signed image whose self-test fails is not confirmed and the board is back on the old version
+   after the next reset (Task 12).
+
+---
+
+## Milestone 0 — start-up
+
+### Task 1: Workspace and toolchain [host]
+
+**Files:** Create `manifest/west.yml`, `scripts/setup-tools.sh`, `scripts/env.sh`, `pyproject.toml` (host tools),
+update `.gitignore` (`external/`, `.west/`), `docs/versions.md`.
+
+- [ ] `manifest/west.yml`: import zephyr `v4.5.0` with `path-prefix: external` and a `name-allowlist` (cmsis_6,
+  cmsis-dsp, cmsis-nn, hal_nxp, mcuboot, tflite-micro, picolibc, mbedtls, zcbor, segger, libmetal if needed);
+  `tflite-micro` added explicitly at the pinned revision.
+- [ ] `scripts/setup-tools.sh` (idempotent): `uv venv --python 3.12 .venv`; install west, Zephyr's
+  `scripts/requirements-base.txt`/`-build-test.txt`/`-run-test.txt`, pyocd, pytest, pyserial; `west init -l manifest`,
+  `west update`, `west blobs fetch hal_nxp`; download Zephyr SDK 1.0.1 minimal + arm toolchain + host tools from the
+  GitHub release into `.tools/`, verify against the release `sha256.sum`, register with `setup.sh -c`.
+- [ ] `scripts/env.sh` exports `ZEPHYR_BASE`, `ZEPHYR_SDK_INSTALL_DIR`, PATH (venv, SDK host tools) for scripts.
+- [ ] Verify: `west build -b qemu_cortex_m3 external/zephyr/samples/hello_world` builds and `west build -t run`
+  prints the banner (log `build/logs/t1-hello.log`); `west build -b frdm_mcxn947/mcxn947/cpu0` hello_world builds.
+- [ ] Record all versions/commits/checksums in `docs/versions.md`; commit `h2: workspace and toolchain`.
+
+### Task 2: Application skeleton, version banner and memory layout [host]
+
+**Files:** Create `app/CMakeLists.txt`, `app/prj.conf`, `app/Kconfig`, `app/VERSION`, `app/src/main.c`,
+`app/src/version.c`, `app/boards/frdm_mcxn947_mcxn947_cpu0.overlay` (partition table above + `audio` partition),
+`app/sysbuild.conf`, `app/sample.yaml`.
+
+- [ ] `KWS V` banner at boot from `app/VERSION` + git sha + running slot + image state (MCUboot `boot_is_img_confirmed`
+  when built with MCUboot).
+- [ ] Builds: `qemu_cortex_m3` (prints banner under QEMU), `frdm_mcxn947/mcxn947/cpu0` plain, and with sysbuild +
+  MCUboot (`--sysbuild -DSB_CONFIG_BOOTLOADER_MCUBOOT=y`, signing key generated into `.tools/keys/`, git-ignored, its
+  public hash recorded).
+- [ ] Verify: QEMU twister/pytest check of the banner; the frdm build's `zephyr.dts` shows the partition table above;
+  sysbuild produces `zephyr.signed.bin` that fits `image-0`. Commit `h2: application skeleton and memory layout`.
+
+### Task 3: Ring buffer, overload policy and frame accounting (twister on QEMU) [host]
+
+**Files:** Create `lib/kwscore/{CMakeLists.txt,Kconfig,zephyr/module.yml}`, `lib/kwscore/include/kws/ring.h`,
+`lib/kwscore/include/kws/sched.h`, `lib/kwscore/src/ring.c`, `lib/kwscore/src/sched.c`, `tests/kwscore/ring/`,
+`tests/kwscore/sched/` (ztest, `testcase.yaml` with `platform_allow: qemu_cortex_m3 mps2/an521/cpu0`),
+`scripts/ci.sh`, `.github/workflows/ci.yml`.
+
+- [ ] Tests first (ring): `test_empty_full_boundaries`, `test_full_drops_newest` (consumer holds a slot, producer
+  overruns: held slot untouched, drop counted with first/last seq), `test_wraparound_u32_seq`, `test_hwm`,
+  `test_invariant_random` (10⁵ random produce/consume steps against a Python-free C model: invariant holds every step),
+  `test_isr_producer` (a `k_timer` ISR produces while a thread consumes on QEMU for 2 s; no slot corruption, CRC of each
+  frame payload checked).
+- [ ] Tests first (sched): `test_gap_counts` (seq 0..9, 15.. → lost 5, next result gap=1), `test_seq_wrap`,
+  `test_run_every_stride`, `test_skip_when_backlog`, `test_single_inflight`, `test_skip_then_recover` (scripted slow
+  then normal consumer: skips counted, backlog back to ≤ stride), `test_deadline_miss`, `test_stats_invariant`.
+- [ ] Implement `ring.c`, `sched.c` (atomics with explicit barriers: producer publishes `head` after the slot write;
+  consumer publishes `tail` after it is done with the slot).
+- [ ] Verify: `west twister -T tests/kwscore -p qemu_cortex_m3 -p mps2/an521/cpu0` all pass (summary to
+  `build/logs/t3-twister.log`); `scripts/ci.sh` runs the same. Commit `h2: ring buffer, overload policy, accounting`.
+
+### Task 4: Wire format and host tools (sender, sequence checker, result parser) [host]
+
+**Files:** Create `lib/kwscore/include/kws/frame_wire.h`, `lib/kwscore/src/frame_wire.c` (COBS + CRC16),
+`tests/kwscore/wire/`, `tests/vectors/` (golden vectors), `host/kwshost/{__init__,frame,sender,seqcheck,results,cli}.py`,
+`host/tests/test_*.py`.
+
+- [ ] Tests first (Python): `test_roundtrip`, `test_golden_vectors` (bytes equal the committed vectors),
+  `test_crc_reject`, `test_resync_after_garbage`, `test_sender_cadence` (fake clock: 1000 frames at 10 ms, no drift
+  > 1 ms, throughput computed), `test_seqcheck_gaps_dups_reorder`, `test_results_parse` (V/R/S lines, malformed lines
+  counted not fatal), `test_latency_stats` (P50/P99/max, miss ratio from R lines).
+- [ ] Tests first (C ztest): same golden vectors decode on QEMU; `test_resync_after_garbage`; `test_truncated`.
+- [ ] `kwshost` CLI: `send --port --wav --rate`, `throughput --port`, `check --log` (seq + accounting invariant),
+  `report --log` (latency table, markdown for `docs/results/`).
+- [ ] Verify: `.venv/bin/pytest host/tests -q`; twister wire tests pass. Commit `h2: wire format and host tools`.
+
+### Task 5: Model, features, INT8 quantisation, host accuracy check [host]
+
+**Files:** Create `ml/pyproject.toml`, `ml/kws/{data,features,model,train,quantize,evaluate,clip,export}.py`,
+`ml/tests/`, `lib/kwscore/include/kws/features.h`, `lib/kwscore/src/features.c` (MFCC; CMSIS-DSP FFT on target, a
+reference FFT on host), `ml/csrc/` host build of `features.c` (shared library for the check), `app/model/` (generated
+`model_data.c`, `labels.h`, model sha256), `app/audio/clip.bin` generation script (not the binary if > 1 MB),
+`docs/results/model.md`.
+
+- [ ] Download the dataset with checksum into `data/`; 12-class splits from the official lists; background-noise
+  `_silence_` clips; unknown-word downsampling (record ratios).
+- [ ] Tests first: `test_features_shape_49x10`; `test_c_features_match_python` (C front end via ctypes vs numpy on 200
+  test clips: max abs diff small, INT8-quantised features equal within ±1 LSB for ≥ 99 % of values);
+  `test_quantized_model_ops` (only ops supported by TFLM CMSIS-NN and Neutron: CONV_2D, DEPTHWISE_CONV_2D,
+  AVERAGE_POOL_2D, FULLY_CONNECTED, SOFTMAX, RESHAPE); `test_int8_io` (int8 input/output, scale/zero point exported).
+- [ ] Train DS-CNN-S (`flock /var/tmp/rtx4090.lock uv run --project ml python -m kws.train`), full-integer
+  quantisation with a representative dataset, evaluate float / INT8 (Python features) / INT8 (C features) on the test
+  list; confusion matrix; numbers into `docs/results/model.md` with the command and versions.
+- [ ] Known clip: 12 s, 16 kHz, from test-set utterances (keywords, unknown, silence, noise) at recorded offsets →
+  `clip.bin` + `clip_timeline.csv` + `expected_results.csv` (host pipeline at 100 ms stride: per-window top label and
+  INT8 score). Size checked against the `audio` partition.
+- [ ] Verify: accuracy targets met (or the shortfall written down and the plan adjusted); `uv run --project ml pytest
+  ml/tests -q`. Commit `h2: model, quantisation and host accuracy`.
+
+### Task 6: Firmware pipeline with TFLM + CMSIS-NN; builds for frdm_mcxn947 and functional run on QEMU [host]
+
+**Files:** Create `app/src/{producer_timer.c,consumer.cpp,infer_tflm.cpp,report.c,shell_cmds.c,clip.c}`,
+`app/src/kws_app.h`, `app/boards/mps2_an521_cpu0.overlay|conf` (clip in a RAM/flash array for QEMU),
+`tests/app/` (twister pytest harness for the QEMU run), update `app/prj.conf`, `app/Kconfig` (`KWS_RING_SLOTS`,
+`KWS_SKIP_BACKLOG`, `KWS_INJECT_DELAY_MS` default 0, `KWS_INPUT_TIMER|KWS_INPUT_STREAM`).
+
+- [ ] Timer producer: `k_timer` every 10 ms in ISR context copies the next 160 samples of the clip (loops) into a ring
+  slot. Consumer thread: frame → feature column every 2 frames → `kws_sched_decide` at stride → TFLM invoke →
+  result to the report msgq. Report thread prints `R`/`S` lines. Shell: `kws stats`, `kws reset`, `kws inject <ms>`,
+  `kws features <win>` (dump INT8 features for comparison).
+- [ ] Tests first: QEMU (`mps2/an521/cpu0`, FPU + CMSIS-DSP) twister pytest test runs the app for ≥ 30 s of clip and
+  checks: labels per window equal `expected_results.csv` (allowing a documented tolerance if QEMU timing skips
+  windows — `skip` must then be counted), accounting invariant, `kws inject 200` produces skips and `gap`/`drop`
+  counters consistent with the policy, recovery after `kws inject 0`. (Functional only, no timing numbers.)
+- [ ] Builds for `frdm_mcxn947/mcxn947/cpu0` with sysbuild + MCUboot; `rom_report`/`ram_report` saved to
+  `docs/results/footprint.md` and checked against the memory layout table (image fits 768 K, RAM fits 320 K with
+  ≥ 20 % headroom, arena size from TFLM `arena_used_bytes` on QEMU).
+- [ ] Commit `h2: firmware pipeline (TFLM + CMSIS-NN)`.
+
+### Task 7: Reference builds: tflm_neutron, MCUboot sample, USB CDC ACM, and the stream input path [host]
+
+**Files:** Create `scripts/build-refs.sh`, `app/src/producer_stream.c` (USB CDC ACM via `usbd`, fallback UART
+`flexcomm4` at a configurable baud), `app/boards/frdm_mcxn947_mcxn947_cpu0_stream.conf`, `docs/results/footprint.md`
+(append).
+
+- [ ] Build `external/zephyr/samples/boards/nxp/tflm_neutron` for `frdm_mcxn947/mcxn947/cpu0` (needs the blobs);
+  `samples/sysbuild/with_mcuboot` (or `subsys/mgmt/mcumgr/smp_svr`) with sysbuild; `samples/subsys/usb/cdc_acm` with
+  the new USB stack. Record sizes; check that model + Neutron runtime + MCUboot slots fit the layout (design risk 1).
+- [ ] Stream producer: CDC ACM RX → COBS decoder (`frame_wire.c`) → ring, using the same `struct kws_frame` and
+  policies; a decode error or CRC failure is counted (`rx_bad`), never fed. Unit-tested decoder from Task 4; the app
+  builds with `-DEXTRA_CONF_FILE=..._stream.conf`.
+- [ ] Commit `h2: reference builds and stream input path`.
+
+### Task 8: Board test harness [host]
+
+**Files:** Create `tests/board/conftest.py` (options `--port`, `--runner pyocd|linkserver`, `--build-dir`),
+`tests/board/test_m0_boot.py`, `test_m1_input.py`, `test_m2_realtime.py`, `test_m3_upgrade.py`, `test_m4_npu.py`,
+`scripts/board-detect.sh`, `scripts/flash.sh`.
+
+- [ ] Harness flashes via `west flash -r <runner>`, opens the serial port, collects lines into
+  `docs/results/<milestone>/<date>-<test>.log`, and runs the `kwshost` checks. Tests skip with a clear reason when
+  `lsusb -d 1fc9:` finds nothing.
+- [ ] Self-test without board: the harness runs against the QEMU build (serial over a pty) for `test_m0_boot` and the
+  parsing paths. Commit `h2: board test harness`.
+
+---
+
+## Board milestones (in order; stop at WAITING-BOARD / BLOCKED as the run instructions say)
+
+### Task 9: Milestone 0 on the board [board]
+
+- [ ] Detect (`lsusb -d 1fc9:`), find the MCU-Link VCOM tty, check pyocd sees the probe (`pyocd list`; install the
+  MCXN947 pack with `pyocd pack install mcxn947`); if permissions fail → `STATE: BLOCKED` with the udev rule.
+- [ ] Flash hello_world; then tflm_neutron sample (record its output and inference time); MCUboot sample.
+- [ ] Flash MCUboot + app (signed) + `audio` partition once; then **cold boot without the host loading anything**
+  (power-cycle via `pyocd reset` is not enough: also ask the probe to reset with no flash and read the banner; record
+  that the banner reports the expected version). Note whether a true unplug was done (done by hand).
+- [ ] USB CDC ACM: does the board enumerate as CDC ACM with `usbd`? Measure host→board throughput with
+  `kwshost throughput`; if < 64,000 B/s or not working, test MCU-Link VCOM at increasing baud and record the result.
+- [ ] Write `docs/results/m0.md` (conclusions, layout as flashed). Commit `h2: milestone 0 on board`.
+
+### Task 10: Milestone 1 — both input paths with accounting [board]
+
+- [ ] Path 1 (timer + flash clip) for 10 min; path 2 (host stream at 100 frames/s) for 10 min; both report `S`
+  lines every second; `kwshost check` verifies seq continuity and `rx == proc + drop + level`; ring HWM recorded.
+- [ ] Stress path 2 at 2× rate briefly to show where loss happens (transport vs ring), counted on both sides.
+- [ ] `docs/results/m1.md`. Commit `h2: milestone 1 input paths`.
+
+### Task 11: Milestone 2 — real-time firmware measurements [board]
+
+- [ ] Fixed model, clip, clock (record `SystemCoreClock`): pure inference time (cycle counter around `Invoke`, N ≥
+  1000), last-frame-to-result latency P50/P99/max, deadline miss ratio, peak RAM (static + TFLM arena + stack
+  watermarks), on-board labels vs `expected_results.csv`, on-board features vs host features (`kws features`).
+- [ ] Slow consumer: `kws inject` 50/120/250 ms for 30 s each → verify drops/skips follow the written policy; measure
+  the time from `inject 0` until backlog ≤ 1 stride and no more misses.
+- [ ] `docs/results/m2.md` + one-page design trade-offs draft. Commit `h2: milestone 2 real-time measurements`.
+- [ ] The on-board debugging episode is *not* done here (Task 14).
+
+### Task 12: Milestone 3 — upgrade and recovery [board]
+
+- [ ] mcumgr SMP over the CDC ACM or UART transport: upload a v+1 image to `image-1`, `image test`, reset; the image
+  runs the known clip, compares labels, and calls `boot_write_img_confirmed()` only on success.
+- [ ] Bad image: correctly signed, boots, but `CONFIG_KWS_SELFTEST_FAULT=y` corrupts the label mapping → self-test
+  fails → no confirm → reset → back on the old version (banner shows it).
+- [ ] Record per reboot: version, slot, recovery time. Reset during upgrade via the debugger; power-loss recovery
+  needs a switchable hub or a manual unplug: if neither, write the steps and mark that row `pending manual`.
+- [ ] `docs/results/m3.md`. Commit `h2: milestone 3 upgrade and recovery`.
+
+### Task 13: Milestone 4 — CPU vs Neutron NPU [board]
+
+- [ ] Convert the INT8 model with `neutron-converter` (eIQ Toolkit, NXP download; if not available on the server →
+  note it in STATUS.md and continue with what is possible); build the NPU variant (`CONFIG_TFLM_NXP_NEUTRON=y`).
+- [ ] Same clip on CPU and NPU: output agreement, end-to-end latency, CPU busy time (idle-thread cycle counter),
+  per-stage timing (features, invoke, report). `docs/results/m4.md`. Commit `h2: milestone 4 NPU comparison`.
+
+### Task 14: User debugging episode preparation and review page [host, last]
+
+- [ ] `docs/review/debug-episode-guide.md`: how to reproduce an overload sequence gap with the same clip (commands),
+  what instrumentation exists (counters, first/last dropped seq, timestamps, `kws stats`, ring head/tail symbols to
+  watch, breakpoints and watchpoints to set with pyocd gdbserver / LinkServer + `west debug`), how to decide receive vs
+  queue vs inference, and how to rerun the same audio after a fix and compare accounting.
+- [ ] `docs/review/h2.md` (one page): what works, numbers, what is reused vs ours, open items.
+- [ ] `STATE: WAITING-USER`. Commit `h2: debug episode guide and review page`.
