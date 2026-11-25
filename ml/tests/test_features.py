@@ -1,0 +1,81 @@
+"""Front-end tests: shapes, framing, generated C tables up to date, C front end == Python front end."""
+
+import numpy as np
+import pytest
+
+from kws import cfe, data
+from kws import features as F
+
+
+def _speechlike(seed, n=16000):
+    rng = np.random.default_rng(seed)
+    t = np.arange(n) / F.SR
+    f0 = rng.uniform(90, 250)
+    x = sum(np.sin(2 * np.pi * f0 * k * t) / k for k in range(1, 12))
+    env = np.clip(np.sin(np.pi * (t - rng.uniform(0, 0.3)) / rng.uniform(0.3, 0.7)), 0, None)
+    x = x * env * rng.uniform(1000, 9000) + rng.standard_normal(n) * rng.uniform(1, 300)
+    return np.clip(x, -32768, 32767).astype(np.int16)
+
+
+def test_features_shape_49x10():
+    assert F.mfcc(np.zeros(16000, np.int16)).shape == (49, 10)
+    assert F.mfcc(np.zeros((3, 16000), np.int16)).shape == (3, 49, 10)
+
+
+def test_framing_end_aligned():
+    idx = F.frames(np.arange(16000, dtype=np.float32))
+    assert idx.shape == (49, 512)
+    assert idx[0, 0] == 128 and idx[-1, -1] == 15999
+
+
+def test_batched_equals_single():
+    x = np.stack([_speechlike(s) for s in range(3)])
+    big = np.repeat(x, 1000, axis=0)[:2500]
+    np.testing.assert_array_equal(F.mfcc(big)[[0, 2049]], F.mfcc(big[[0, 2049]]))
+
+
+def test_c_tables_up_to_date(tmp_path):
+    p = tmp_path / "t.h"
+    F.write_c_tables(p)
+    assert p.read_text() == (data.ROOT / "lib/kwscore/src/features_tables.h").read_text()
+
+
+def test_c_streaming_columns_count():
+    # one column per 320 new samples once 512 are buffered
+    for n in (511, 512, 831, 832, 16000, 32000):
+        c = cfe.columns(np.zeros(n - n % 160, np.int16))
+        assert len(c) == (0 if n - n % 160 < 512 else (n - n % 160 - 512) // 320 + 1)
+
+
+@pytest.mark.parametrize("seed", range(10))
+def test_c_matches_python_synthetic(seed):
+    x = _speechlike(seed)
+    np.testing.assert_allclose(cfe.window(x), F.mfcc(x), atol=2e-3, rtol=0)
+
+
+def test_c_matches_python_silence():
+    x = np.zeros(16000, np.int16)
+    np.testing.assert_allclose(cfe.window(x), F.mfcc(x), atol=1e-4)
+
+
+@pytest.mark.skipif(not data.have_data(), reason="dataset not downloaded")
+def test_c_features_match_python():
+    """200 official test clips: INT8 features within +-1 LSB for >= 99 % of values (plan, Task 5)."""
+    tl = data.test_list()
+    rng = np.random.default_rng(0)
+    pick = rng.choice(len(tl), 200, replace=False)
+    scale, zp = 0.2, 0  # conservative: finer than any trained input scale seen (checked against quant.json below)
+    qj = data.OUT / "quant.json"
+    if qj.exists():
+        import json
+
+        q = json.loads(qj.read_text())
+        scale, zp = q["input_scale"], q["input_zero_point"]
+    a, c = [], []
+    for i in pick:
+        x = data.load_wav(tl[i][0])
+        a.append(F.quantize(F.mfcc(x), scale, zp))
+        c.append(F.quantize(cfe.window(x), scale, zp))
+    d = np.abs(np.stack(a).astype(int) - np.stack(c).astype(int))
+    assert (d <= 1).mean() >= 0.99
+    assert d.max() <= 2

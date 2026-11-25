@@ -1,0 +1,98 @@
+"""Known clip for the timer input path: 12 s, 16 kHz int16, twelve 1 s slots from the official test set
+(_silence_, the ten keywords, _unknown_), a low noise floor over the whole clip.
+
+Keyword/unknown utterances are drawn (seeded) from test clips that the INT8 model classifies correctly; that
+selection is deliberate: the clip is a functional reference for the firmware, not an accuracy measurement.
+
+Outputs (app/audio/):
+  clip.bin               raw little-endian int16, 192000 samples (384000 B; audio partition is 432 KiB)
+  clip_timeline.csv      slot, start_sample, end_sample, label, source
+  expected_results.csv   one row per 100 ms window over one loop of the clip (the device loops it): window end
+                         sample and last frame seq (frame = 160 samples), top label, INT8 top score, whether the
+                         window wraps across the loop point. Computed with the C front end + INT8 model.
+
+    uv run --directory ml python -m kws.clip
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+
+import numpy as np
+
+from . import data
+from . import features as F
+
+SLOTS = ["_silence_", "yes", "no", "up", "down", "_unknown_", "left", "right", "on", "off", "stop", "go"]
+N = len(SLOTS) * F.CLIP
+FRAME = 160
+STRIDE = 1600  # 100 ms
+AUDIO_PARTITION = 432 * 1024
+NOISE_FLOOR = 0.01
+
+
+def expected(pcm: np.ndarray, tfl: bytes, q: dict):
+    """Per-window results over one loop: window ends at E = 16000 + w*1600 (mod N, circular)."""
+    from . import cfe
+    from .evaluate import int8_predict
+
+    rows, feats = [], []
+    for w in range(N // STRIDE):
+        e = F.CLIP + w * STRIDE
+        idx = np.arange(e - F.CLIP, e) % N
+        feats.append(cfe.window(pcm[idx]))
+        rows.append({"w": w, "end_sample": e, "end_seq": e // FRAME - 1, "wraps": int(e > N)})
+    pred, score = int8_predict(tfl, np.stack(feats), q)
+    for r, p, s in zip(rows, pred, score):
+        r.update(top=data.LABELS[p], top_index=int(p), score=int(s))
+    return rows
+
+
+def main():
+    from .evaluate import int8_predict
+
+    rng = np.random.default_rng(data.SEED)
+    tfl = (data.OUT / "dscnn_int8.tflite").read_bytes()
+    q = json.loads((data.OUT / "quant.json").read_text())
+    tl = data.test_list()
+    noises = data._noise_bank()
+
+    pcm = np.zeros(N, dtype=np.float32)
+    timeline = []
+    for k, lab in enumerate(SLOTS):
+        cands = [p for p, y in tl if data.LABELS[y] == lab]
+        cands = [cands[i] for i in rng.permutation(len(cands))[:40]]
+        x = np.stack([data.load_wav(p) for p in cands])
+        pred, score = int8_predict(tfl, F.mfcc(x), q)
+        ok = [i for i in range(len(cands)) if data.LABELS[pred[i]] == lab]
+        best = max(ok, key=lambda i: score[i]) if ok else 0
+        pcm[k * F.CLIP : (k + 1) * F.CLIP] = x[best]
+        timeline.append({"slot": k, "start_sample": k * F.CLIP, "end_sample": (k + 1) * F.CLIP, "label": lab,
+                         "source": f"{cands[best].parent.name}/{cands[best].name}"})
+    nz = noises[rng.integers(len(noises))]
+    o = rng.integers(0, len(nz) - N)
+    pcm += nz[o : o + N].astype(np.float32) * NOISE_FLOOR
+    pcm = np.clip(np.round(pcm), -32768, 32767).astype("<i2")
+
+    out = data.ROOT / "app/audio"
+    out.mkdir(parents=True, exist_ok=True)
+    assert pcm.nbytes <= AUDIO_PARTITION, pcm.nbytes
+    (out / "clip.bin").write_bytes(pcm.tobytes())
+    with open(out / "clip_timeline.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(timeline[0]))
+        w.writeheader()
+        w.writerows(timeline)
+    rows = expected(pcm, tfl, q)
+    with open(out / "expected_results.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["w", "end_sample", "end_seq", "wraps", "top", "top_index", "score"])
+        w.writeheader()
+        w.writerows(rows)
+    aligned = [r for r in rows if (r["end_sample"] % F.CLIP) == 0 and not r["wraps"]]
+    hit = sum(r["top"] == SLOTS[r["end_sample"] // F.CLIP - 1] for r in aligned)
+    print(f"CLIP {pcm.nbytes} B of {AUDIO_PARTITION}; {len(rows)} windows; slot-aligned windows correct "
+          f"{hit}/{len(aligned)}")
+
+
+if __name__ == "__main__":
+    main()

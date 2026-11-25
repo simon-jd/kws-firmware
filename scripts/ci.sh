@@ -30,7 +30,9 @@ step_host() {
 step_ml() {
 	local log=build/logs/ci-ml.log
 	if [ -d ml/tests ]; then
-		uv run --project ml python -m pytest -q ml/tests -m "not slow" >"$log" 2>&1 || { tail -n 30 "$log"; return 1; }
+		# TF may touch the shared GPU: take its lock (dataset-dependent tests skip when data/ is absent)
+		flock /var/tmp/rtx4090.lock uv run --directory ml python -m pytest -q -p no:cacheprovider tests \
+			>"$log" 2>&1 || { tail -n 30 "$log"; return 1; }
 		tail -n 1 "$log"
 	fi
 }

@@ -1,0 +1,138 @@
+"""Accuracy on the official 12-class test set: float, INT8 with Python features, INT8 with the C front end.
+Writes build/ml/eval.json and docs/results/model.md.
+
+    uv run --directory ml python -m kws.evaluate
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import platform
+
+from . import preload_cuda
+
+
+def int8_predict(tfl: bytes, x, q):
+    import numpy as np
+    from . import features
+    from .model import interpreter
+
+    it = interpreter(tfl)
+    i, o = it.get_input_details()[0], it.get_output_details()[0]
+    xq = features.quantize(x, q["input_scale"], q["input_zero_point"])
+    pred, score = np.zeros(len(x), dtype=np.int64), np.zeros(len(x), dtype=np.int8)
+    for k in range(len(x)):
+        it.set_tensor(i["index"], xq[k][None, :, :, None])
+        it.invoke()
+        y = it.get_tensor(o["index"])[0]
+        pred[k], score[k] = int(np.argmax(y)), y.max()
+    return pred, score
+
+
+def confusion(y, p, n):
+    import numpy as np
+
+    m = np.zeros((n, n), dtype=np.int64)
+    for a, b in zip(y, p):
+        m[a, b] += 1
+    return m
+
+
+def main():
+    preload_cuda()
+    import numpy as np
+    import tensorflow as tf
+
+    from . import cfe, data
+
+    d = data.build()
+    x, y = d["x_test"], d["y_test"]
+    model = tf.keras.models.load_model(data.OUT / "dscnn_float.keras")
+    p_float = np.argmax(model.predict(x[..., None], verbose=0), axis=1)
+    tfl = (data.OUT / "dscnn_int8.tflite").read_bytes()
+    q = json.loads((data.OUT / "quant.json").read_text())
+    p_int8, _ = int8_predict(tfl, x, q)
+    xc = np.stack([cfe.window(pcm) for pcm in d["pcm_test"]])
+    p_c, _ = int8_predict(tfl, xc, q)
+    diff = np.abs(xc - x)
+    qa = data.features.quantize(x, q["input_scale"], q["input_zero_point"]).astype(int)
+    qc = data.features.quantize(xc, q["input_scale"], q["input_zero_point"]).astype(int)
+    res = {
+        "n_test": int(len(y)),
+        "acc_float": float((p_float == y).mean()),
+        "acc_int8_pyfe": float((p_int8 == y).mean()),
+        "acc_int8_cfe": float((p_c == y).mean()),
+        "fe_max_abs_diff": float(diff.max()),
+        "fe_q_exact": float((qa == qc).mean()),
+        "fe_q_within1": float((np.abs(qa - qc) <= 1).mean()),
+        "confusion_int8_cfe": confusion(y, p_c, len(data.LABELS)).tolist(),
+        "tflite_sha256": hashlib.sha256(tfl).hexdigest(),
+    }
+    (data.OUT / "eval.json").write_text(json.dumps(res, indent=1))
+    print("EVAL", json.dumps({k: v for k, v in res.items() if k != "confusion_int8_cfe"}))
+    write_report(res, q, d["meta"])
+
+
+def write_report(res, q, meta):
+    import ai_edge_litert
+    import numpy as np
+    import tensorflow as tf
+
+    from . import data
+
+    tr = json.loads((data.OUT / "train.json").read_text())
+    L = data.LABELS
+    pt = lambda v: f"{100 * v:.2f} %"  # noqa: E731
+    lines = [
+        "# Model results (H2, Task 5)",
+        "",
+        "DS-CNN-S (MLPerf Tiny KWS architecture), 12 classes, trained here on Speech Commands v0.02.",
+        "Features: 49x10 MFCC (512-sample Hann window, 320 hop, 40 mel 20-7600 Hz, log, DCT-II 10), end-aligned framing.",
+        "",
+        "| | Accuracy (official 12-class test set, n = %d) |" % res["n_test"],
+        "|---|---|",
+        f"| Float32 (Keras) | {pt(res['acc_float'])} |",
+        f"| INT8, Python features | {pt(res['acc_int8_pyfe'])} |",
+        f"| INT8, C front end (firmware code, host build, streamed in 10 ms frames) | {pt(res['acc_int8_cfe'])} |",
+        "",
+        "Targets (docs/plan.md): float >= 92 %; INT8 within 1 pt of float; C front end within 0.5 pt of Python features.",
+        "",
+        f"- INT8 vs float: {100 * (res['acc_int8_pyfe'] - res['acc_float']):+.2f} pt; "
+        f"C vs Python front end: {100 * (res['acc_int8_cfe'] - res['acc_int8_pyfe']):+.2f} pt.",
+        f"- Front-end agreement: max |float diff| {res['fe_max_abs_diff']:.2e}; INT8 features equal "
+        f"{pt(res['fe_q_exact'])}, within +-1 LSB {pt(res['fe_q_within1'])}.",
+        f"- Model: {q['bytes']} B `.tflite`, sha256 `{res['tflite_sha256']}`, {tr['params']} parameters; ops "
+        f"{', '.join(q['ops'])}.",
+        f"- Quantisation: input scale {q['input_scale']:.6g} zp {q['input_zero_point']}; output scale "
+        f"{q['output_scale']:.6g} zp {q['output_zero_point']}.",
+        f"- Training: {tr['epochs']} epochs, batch {tr['batch']}, Adam lr {tr['lr']} cosine, {tr['aug']} augmented "
+        f"copies (shift +-100 ms, background noise); best val {pt(tr['best_val_acc'])}; {tr['train_s']} s on "
+        f"{'GPU' if tr['gpu'] else 'CPU'}.",
+        f"- Data: train {meta['train']}, val {meta['val']}; unknown downsampled to the mean keyword-class size.",
+        "",
+        "Confusion matrix (INT8, C front end; rows = truth, columns = prediction):",
+        "",
+        "| | " + " | ".join(L) + " |",
+        "|---|" + "---|" * len(L),
+    ]
+    for i, row in enumerate(res["confusion_int8_cfe"]):
+        lines.append(f"| {L[i]} | " + " | ".join(str(v) for v in row) + " |")
+    lines += [
+        "",
+        "Reproduce:",
+        "```",
+        "flock /var/tmp/rtx4090.lock uv run --directory ml python -m kws.train",
+        "uv run --directory ml python -m kws.quantize",
+        "uv run --directory ml python -m kws.evaluate",
+        "```",
+        f"Versions: Python {platform.python_version()}, TensorFlow {tf.__version__}, ai-edge-litert "
+        f"{getattr(ai_edge_litert, '__version__', '?')}, numpy {np.__version__}.",
+    ]
+    out = data.ROOT / "docs/results/model.md"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines) + "\n")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,13 @@
+slot,start_sample,end_sample,label,source
+0,0,16000,_silence_,_silence_/1370.wav
+1,16000,32000,yes,yes/a591c2ea_nohash_1.wav
+2,32000,48000,no,no/37dca74f_nohash_2.wav
+3,48000,64000,up,up/5170b77f_nohash_0.wav
+4,64000,80000,down,down/ca48dc76_nohash_0.wav
+5,80000,96000,_unknown_,_unknown_/nine_ca48dc76_nohash_0.wav.wav
+6,96000,112000,left,left/03401e93_nohash_0.wav
+7,112000,128000,right,right/b11a05d2_nohash_0.wav
+8,128000,144000,on,on/fb7eb481_nohash_2.wav
+9,144000,160000,off,off/c0e0f834_nohash_0.wav
+10,160000,176000,stop,stop/1fe4c891_nohash_0.wav
+11,176000,192000,go,go/a1533da4_nohash_0.wav

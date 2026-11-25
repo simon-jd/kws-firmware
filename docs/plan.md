@@ -241,19 +241,19 @@ reference FFT on host), `ml/csrc/` host build of `features.c` (shared library fo
 `model_data.c`, `labels.h`, model sha256), `app/audio/clip.bin` generation script (not the binary if > 1 MB),
 `docs/results/model.md`.
 
-- [ ] Download the dataset with checksum into `data/`; 12-class splits from the official lists; background-noise
+- [x] Download the dataset with checksum into `data/`; 12-class splits from the official lists; background-noise
   `_silence_` clips; unknown-word downsampling (record ratios).
-- [ ] Tests first: `test_features_shape_49x10`; `test_c_features_match_python` (C front end via ctypes vs numpy on 200
+- [x] Tests first: `test_features_shape_49x10`; `test_c_features_match_python` (C front end via ctypes vs numpy on 200
   test clips: max abs diff small, INT8-quantised features equal within ±1 LSB for ≥ 99 % of values);
   `test_quantized_model_ops` (only ops supported by TFLM CMSIS-NN and Neutron: CONV_2D, DEPTHWISE_CONV_2D,
   AVERAGE_POOL_2D, FULLY_CONNECTED, SOFTMAX, RESHAPE); `test_int8_io` (int8 input/output, scale/zero point exported).
-- [ ] Train DS-CNN-S (`flock /var/tmp/rtx4090.lock uv run --project ml python -m kws.train`), full-integer
+- [x] Train DS-CNN-S (`flock /var/tmp/rtx4090.lock uv run --project ml python -m kws.train`), full-integer
   quantisation with a representative dataset, evaluate float / INT8 (Python features) / INT8 (C features) on the test
   list; confusion matrix; numbers into `docs/results/model.md` with the command and versions.
-- [ ] Known clip: 12 s, 16 kHz, from test-set utterances (keywords, unknown, silence, noise) at recorded offsets →
+- [x] Known clip: 12 s, 16 kHz, from test-set utterances (keywords, unknown, silence, noise) at recorded offsets →
   `clip.bin` + `clip_timeline.csv` + `expected_results.csv` (host pipeline at 100 ms stride: per-window top label and
   INT8 score). Size checked against the `audio` partition.
-- [ ] Verify: accuracy targets met (or the shortfall written down and the plan adjusted); `uv run --project ml pytest
+- [x] Verify: accuracy targets met (or the shortfall written down and the plan adjusted); `uv run --project ml pytest
   ml/tests -q`. Commit `h2: model, quantisation and host accuracy`.
 
 ### Task 6: Firmware pipeline with TFLM + CMSIS-NN; builds for frdm_mcxn947 and functional run on QEMU [host]

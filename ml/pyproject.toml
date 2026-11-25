@@ -1,0 +1,19 @@
+[project]
+name = "kws-ml"
+version = "0.1.0"
+description = "kws-firmware: dataset, features, DS-CNN training, INT8 quantisation, host accuracy check, C exports"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "tensorflow[and-cuda]==2.21.0",
+  "ai-edge-litert==2.4.0",
+  "numpy",
+  "scipy",
+  "soundfile",
+  "pytest",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
