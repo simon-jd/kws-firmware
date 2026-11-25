@@ -1,0 +1,81 @@
+import struct
+from pathlib import Path
+
+import pytest
+
+from kwshost import frame
+from kwshost.frame import Frame, StreamDecoder, WireError
+
+VEC = Path(__file__).resolve().parents[2] / "tests" / "vectors"
+
+
+def test_roundtrip():
+    pcm = [(i * 997) % 65536 - 32768 for i in range(160)]
+    f = Frame(type=frame.TYPE_AUDIO, seq=123456, t_host_us=42, pcm=pcm)
+    wire = frame.encode(f)
+    assert wire[-1] == 0 and 0 not in wire[:-1]
+    assert len(wire) <= frame.MAX_WIRE
+    assert frame.decode(wire[:-1]) == f
+
+
+def test_raw_size_matches_spec():
+    f = Frame(type=frame.TYPE_AUDIO, seq=0, t_host_us=0, pcm=[0] * 160)
+    assert len(frame.pack_raw(f)) == 336
+    assert frame.MAX_WIRE == 339
+
+
+def test_crc_known_value():
+    # CRC-16/CCITT-FALSE check value
+    assert frame.crc16_ccitt(b"123456789") == 0x29B1
+
+
+@pytest.mark.parametrize("name", sorted(frame.GOLDEN))
+def test_golden_vectors(name):
+    expected = frame.GOLDEN[name]()
+    data = (VEC / f"wire_{name}.bin").read_bytes()
+    assert frame.encode(expected) == data, "encoder output differs from the committed vector"
+    assert frame.decode(data[:-1]) == expected
+
+
+def test_crc_reject():
+    wire = bytearray(frame.encode(frame.GOLDEN["ramp"]()))
+    raw = bytearray(frame.cobs_decode(bytes(wire[:-1])))
+    raw[20] ^= 0x01
+    with pytest.raises(WireError) as e:
+        frame.decode(frame.cobs_encode(bytes(raw)))
+    assert e.value.code == "crc"
+
+
+def test_bad_magic_and_size():
+    raw = bytearray(frame.pack_raw(frame.GOLDEN["control"]()))
+    raw[0] ^= 0xFF
+    body = bytes(raw[:-2])
+    raw = body + struct.pack("<H", frame.crc16_ccitt(body))
+    with pytest.raises(WireError) as e:
+        frame.decode(frame.cobs_encode(raw))
+    assert e.value.code == "proto"
+    with pytest.raises(WireError) as e:
+        frame.decode(frame.cobs_encode(b"\x4b\x46\x01"))
+    assert e.value.code == "size"
+
+
+def test_resync_after_garbage():
+    good = [frame.GOLDEN["ramp"](), frame.GOLDEN["wrap"](), frame.GOLDEN["zeros"]()]
+    stream = b"\x13\x37garbage\xff" * 3 + b"\x00" + frame.encode(good[0])
+    stream += b"junk-without-delimiter" + frame.encode(good[1])  # corrupts good[1]: lost
+    stream += frame.encode(good[2])
+    dec = StreamDecoder()
+    out = []
+    for i in range(0, len(stream), 7):  # arbitrary chunking
+        out += dec.feed(stream[i : i + 7])
+    assert out == [good[0], good[2]]
+    assert dec.stats["ok"] == 2
+    assert dec.stats["bad"] >= 2
+
+
+def test_truncated():
+    wire = frame.encode(frame.GOLDEN["ramp"]())
+    dec = StreamDecoder()
+    assert dec.feed(wire[:100]) == []
+    assert dec.feed(b"\x00") == []  # truncated frame ends at a delimiter: rejected
+    assert dec.feed(wire) == [frame.GOLDEN["ramp"]()]

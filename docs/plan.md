@@ -132,7 +132,7 @@ Device output lines (UART console, or CDC when path 2 is active), one per line, 
 ```
 KWS V fw=<semver> git=<sha> slot=<0|1> img=<confirmed|test> clk=<hz> model=<sha8>
 KWS R w=<win> seq=<last frame seq> top=<idx> lbl=<name> score=<int8> t_last=<us> t_res=<us> inf_us=<us> gap=<0|1> miss=<0|1>
-KWS S rx= proc= drop= lost= hwm= run= skip= miss= ram_arena= stack_min=
+KWS S rx= proc= drop= lvl= lost= hwm= run= skip= miss= ram_arena= stack_min=
 ```
 
 Memory layout (internal 2 MB flash, 8 KB sectors; replaces the board default 80 K + 2×984 K; as built in Task 2, MCUboot mode swap-using-offset):
@@ -224,14 +224,14 @@ update `.gitignore` (`external/`, `.west/`), `docs/versions.md`.
 `tests/kwscore/wire/`, `tests/vectors/` (golden vectors), `host/kwshost/{__init__,frame,sender,seqcheck,results,cli}.py`,
 `host/tests/test_*.py`.
 
-- [ ] Tests first (Python): `test_roundtrip`, `test_golden_vectors` (bytes equal the committed vectors),
+- [x] Tests first (Python): `test_roundtrip`, `test_golden_vectors` (bytes equal the committed vectors),
   `test_crc_reject`, `test_resync_after_garbage`, `test_sender_cadence` (fake clock: 1000 frames at 10 ms, no drift
   > 1 ms, throughput computed), `test_seqcheck_gaps_dups_reorder`, `test_results_parse` (V/R/S lines, malformed lines
   counted not fatal), `test_latency_stats` (P50/P99/max, miss ratio from R lines).
-- [ ] Tests first (C ztest): same golden vectors decode on QEMU; `test_resync_after_garbage`; `test_truncated`.
-- [ ] `kwshost` CLI: `send --port --wav --rate`, `throughput --port`, `check --log` (seq + accounting invariant),
+- [x] Tests first (C ztest): same golden vectors decode on QEMU; `test_resync_after_garbage`; `test_truncated`.
+- [x] `kwshost` CLI: `send --port --wav --rate`, `throughput --port`, `check --log` (seq + accounting invariant),
   `report --log` (latency table, markdown for `docs/results/`).
-- [ ] Verify: `.venv/bin/pytest host/tests -q`; twister wire tests pass. Commit `h2: wire format and host tools`.
+- [x] Verify: `.venv/bin/pytest host/tests -q`; twister wire tests pass. Commit `h2: wire format and host tools`.
 
 ### Task 5: Model, features, INT8 quantisation, host accuracy check [host]
 

@@ -1,0 +1,44 @@
+from kwshost.results import latency_stats, parse_lines, percentile
+
+LOG = """\
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=be2cb6732e04 slot=0 img=confirmed clk=150000000 model=1a2b3c4d
+KWS R w=0 seq=99 top=2 lbl=yes score=97 t_last=990000 t_res=1003000 inf_us=9000 gap=0 miss=0
+some unrelated printk
+KWS R w=1 seq=109 top=0 lbl=_silence_ score=120 t_last=1090000 t_res=1101000 inf_us=9100 gap=0 miss=0
+KWS R w=2 seq=119 top=0 lbl=_silence_ score=127 t_last=1190000 t_res=1295000 inf_us=9000 gap=1 miss=1
+KWS R w=3 seq=oops top=0
+KWS Q what=1
+KWS S rx=120 proc=118 drop=0 lvl=2 lost=0 hwm=4 run=3 skip=0 miss=1 ram_arena=24000 stack_min=512
+"""
+
+
+def test_results_parse():
+    log = parse_lines(LOG.splitlines())
+    assert len(log.v) == 1 and log.v[0]["fw"] == "0.1.0" and log.v[0]["clk"] == 150000000
+    assert log.v[0]["git"] == "be2cb6732e04"
+    assert [r["w"] for r in log.r] == [0, 1, 2]
+    assert log.r[0]["lbl"] == "yes" and log.r[0]["score"] == 97
+    assert log.s[-1]["lvl"] == 2
+    assert log.malformed == 2  # bad R line and unknown type; other text is ignored
+    assert log.other == 2
+
+
+def test_percentile_nearest_rank():
+    xs = list(range(1, 101))
+    assert percentile(xs, 50) == 50
+    assert percentile(xs, 99) == 99
+    assert percentile(xs, 100) == 100
+    assert percentile([7], 99) == 7
+
+
+def test_latency_stats():
+    log = parse_lines(LOG.splitlines())
+    st = latency_stats(log.r)
+    assert st["n"] == 3
+    assert st["lat_p50_us"] == 13000
+    assert st["lat_max_us"] == 105000
+    assert st["lat_p99_us"] == 105000
+    assert abs(st["miss_ratio"] - 1 / 3) < 1e-9
+    assert st["inf_max_us"] == 9100
+    assert st["gap_windows"] == 1
