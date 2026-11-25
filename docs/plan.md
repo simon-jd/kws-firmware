@@ -172,17 +172,17 @@ sector in a slot, adjust and record.
 **Files:** Create `manifest/west.yml`, `scripts/setup-tools.sh`, `scripts/env.sh`, `pyproject.toml` (host tools),
 update `.gitignore` (`external/`, `.west/`), `docs/versions.md`.
 
-- [ ] `manifest/west.yml`: import zephyr `v4.5.0` with `path-prefix: external` and a `name-allowlist` (cmsis_6,
+- [x] `manifest/west.yml`: import zephyr `v4.5.0` with `path-prefix: external` and a `name-allowlist` (cmsis_6,
   cmsis-dsp, cmsis-nn, hal_nxp, mcuboot, tflite-micro, picolibc, mbedtls, zcbor, segger, libmetal if needed);
   `tflite-micro` added explicitly at the pinned revision.
-- [ ] `scripts/setup-tools.sh` (idempotent): `uv venv --python 3.12 .venv`; install west, Zephyr's
+- [x] `scripts/setup-tools.sh` (idempotent): `uv venv --python 3.12 .venv`; install west, Zephyr's
   `scripts/requirements-base.txt`/`-build-test.txt`/`-run-test.txt`, pyocd, pytest, pyserial; `west init -l manifest`,
   `west update`, `west blobs fetch hal_nxp`; download Zephyr SDK 1.0.1 minimal + arm toolchain + host tools from the
   GitHub release into `.tools/`, verify against the release `sha256.sum`, register with `setup.sh -c`.
-- [ ] `scripts/env.sh` exports `ZEPHYR_BASE`, `ZEPHYR_SDK_INSTALL_DIR`, PATH (venv, SDK host tools) for scripts.
-- [ ] Verify: `west build -b qemu_cortex_m3 external/zephyr/samples/hello_world` builds and `west build -t run`
+- [x] `scripts/env.sh` exports `ZEPHYR_BASE`, `ZEPHYR_SDK_INSTALL_DIR`, PATH (venv, SDK host tools) for scripts.
+- [x] Verify: `west build -b qemu_cortex_m3 external/zephyr/samples/hello_world` builds and `west build -t run`
   prints the banner (log `build/logs/t1-hello.log`); `west build -b frdm_mcxn947/mcxn947/cpu0` hello_world builds.
-- [ ] Record all versions/commits/checksums in `docs/versions.md`; commit `h2: workspace and toolchain`.
+- [x] Record all versions/commits/checksums in `docs/versions.md`; commit `h2: workspace and toolchain`.
 
 ### Task 2: Application skeleton, version banner and memory layout [host]
 

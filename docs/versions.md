@@ -7,3 +7,16 @@ Every tool, firmware component, model and dataset used by this repo. Each task u
 | Host | Linux 7.0.0-42-generic, home-ubuntu (i9-13900K, 128 GB, RTX 4090) | - | 2026-11-25 |
 | Python | 3.14.4 (system); uv 0.13.5 | system | 2026-11-25 |
 | CMake / Ninja | 4.2.3 / 1.13.2 | system | 2026-11-25 |
+| Zephyr | v4.5.0 = `41d10b59730406bbab4ca9f1fbbe9e96aafb4966` | github.com/zephyrproject-rtos/zephyr (manifest/west.yml) | 2026-11-25 |
+| Zephyr SDK | 1.0.1: minimal `ca9bc0ff…a7eb`, arm-zephyr-eabi `21b85981…a634`, hosttools `4d90f2d9…de60` (sha256, match release sha256.sum) | github.com/zephyrproject-rtos/sdk-ng releases | 2026-11-25 |
+| arm-zephyr-eabi-gcc | 14.3.0 (Zephyr SDK 1.0.1) | SDK | 2026-11-25 |
+| QEMU | 10.0.2 (SDK host tools) | SDK | 2026-11-25 |
+| west / pyocd / pytest / pyserial | 1.5.0 / 0.46.1 / 9.2.0 / 3.5 (.venv, Python 3.12) | PyPI via uv | 2026-11-25 |
+| MCUboot | `725d63c9d5bc1bb572d802e7a768daf504186daf` | Zephyr v4.5.0 west.yml | 2026-11-25 |
+| tflite-micro | `43b2a106a391dd8a099ac47f2ae858630a397264` (Zephyr fork) | Zephyr v4.5.0 submanifests/optional.yaml | 2026-11-25 |
+| cmsis-nn | `73591f72850bfebe95c6f30f6e75a773abb711cd` | Zephyr v4.5.0 west.yml | 2026-11-25 |
+| cmsis-dsp | `45d23287f5b41be49612281a5e7c802c6a415388` | Zephyr v4.5.0 west.yml | 2026-11-25 |
+| cmsis_6 / cmsis | `1c1840af7a7e757d6e2fec3ddb0e5ce0dfcc93c8` / `512cc7e895e8491696b61f7ba8066b4a182569b8` | Zephyr v4.5.0 west.yml | 2026-11-25 |
+| hal_nxp | `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b` | Zephyr v4.5.0 west.yml | 2026-11-25 |
+| Neutron blobs (MCXN, BSD-3) | libNeutronDriver.a `452b1077…c358`, libNeutronFirmware.a `ae2dd4cc…37f1` (sha256, as listed in hal_nxp module.yml) | `west blobs fetch hal_nxp -l "neutron/mcxn/.*"` | 2026-11-25 |
+| mbedtls / tf-psa-crypto / zcbor / picolibc / segger / mldsa-native | `c43f34b9` / `765af96a` / `9164bd18` / `01254932` / `50892fdb` / `3fc19982` | Zephyr v4.5.0 west.yml | 2026-11-25 |

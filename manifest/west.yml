@@ -1,0 +1,33 @@
+# West manifest for kws-firmware. The workspace topdir is the repository itself (`west init -l manifest`);
+# all projects are checked out under external/ (git-ignored). Revisions are pinned; see docs/versions.md.
+manifest:
+  remotes:
+    - name: zephyrproject-rtos
+      url-base: https://github.com/zephyrproject-rtos
+  projects:
+    - name: zephyr
+      remote: zephyrproject-rtos
+      revision: v4.5.0
+      path: zephyr
+      import:
+        path-prefix: external
+        name-allowlist:
+          - cmsis
+          - cmsis_6
+          - cmsis-dsp
+          - cmsis-nn
+          - hal_nxp
+          - mcuboot
+          - mbedtls
+          - tf-psa-crypto
+          - mldsa-native
+          - picolibc
+          - segger
+          - zcbor
+    # Optional module in Zephyr (submanifests/optional.yaml): Zephyr fork of TFLM, same revision v4.5.0 pins.
+    - name: tflite-micro
+      remote: zephyrproject-rtos
+      revision: 43b2a106a391dd8a099ac47f2ae858630a397264
+      path: external/optional/modules/lib/tflite-micro
+  self:
+    path: manifest
