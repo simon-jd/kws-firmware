@@ -205,17 +205,17 @@ update `.gitignore` (`external/`, `.west/`), `docs/versions.md`.
 `tests/kwscore/sched/` (ztest, `testcase.yaml` with `platform_allow: qemu_cortex_m3 mps2/an521/cpu0`),
 `scripts/ci.sh`, `.github/workflows/ci.yml`.
 
-- [ ] Tests first (ring): `test_empty_full_boundaries`, `test_full_drops_newest` (consumer holds a slot, producer
+- [x] Tests first (ring): `test_empty_full_boundaries`, `test_full_drops_newest` (consumer holds a slot, producer
   overruns: held slot untouched, drop counted with first/last seq), `test_wraparound_u32_seq`, `test_hwm`,
   `test_invariant_random` (10⁵ random produce/consume steps against a Python-free C model: invariant holds every step),
   `test_isr_producer` (a `k_timer` ISR produces while a thread consumes on QEMU for 2 s; no slot corruption, CRC of each
   frame payload checked).
-- [ ] Tests first (sched): `test_gap_counts` (seq 0..9, 15.. → lost 5, next result gap=1), `test_seq_wrap`,
+- [x] Tests first (sched): `test_gap_counts` (seq 0..9, 15.. → lost 5, next result gap=1), `test_seq_wrap`,
   `test_run_every_stride`, `test_skip_when_backlog`, `test_single_inflight`, `test_skip_then_recover` (scripted slow
   then normal consumer: skips counted, backlog back to ≤ stride), `test_deadline_miss`, `test_stats_invariant`.
-- [ ] Implement `ring.c`, `sched.c` (atomics with explicit barriers: producer publishes `head` after the slot write;
+- [x] Implement `ring.c`, `sched.c` (atomics with explicit barriers: producer publishes `head` after the slot write;
   consumer publishes `tail` after it is done with the slot).
-- [ ] Verify: `west twister -T tests/kwscore -p qemu_cortex_m3 -p mps2/an521/cpu0` all pass (summary to
+- [x] Verify: `west twister -T tests/kwscore -p qemu_cortex_m3 -p mps2/an521/cpu0` all pass (summary to
   `build/logs/t3-twister.log`); `scripts/ci.sh` runs the same. Commit `h2: ring buffer, overload policy, accounting`.
 
 ### Task 4: Wire format and host tools (sender, sequence checker, result parser) [host]

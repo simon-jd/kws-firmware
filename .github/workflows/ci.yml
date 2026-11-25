@@ -1,0 +1,19 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  host:
+    runs-on: ubuntu-24.04
+    container: ghcr.io/zephyrproject-rtos/ci:v0.28.4
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: kws-firmware }
+      - name: West workspace
+        working-directory: kws-firmware
+        run: |
+          west init -l manifest
+          west update -o=--depth=1 -n
+      - name: Twister (QEMU unit tests + frdm build-only)
+        working-directory: kws-firmware
+        run: |
+          west twister -T tests/kwscore -T app -p qemu_cortex_m3 -p mps2/an521/cpu0 \
+            -p frdm_mcxn947/mcxn947/cpu0 -O build/twister-ci --inline-logs

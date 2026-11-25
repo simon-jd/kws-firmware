@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Host-side CI: unit tests that need no board.
+#   bash scripts/ci.sh [twister|host|ml|all]   (default: all)
+# Logs go to build/logs/ci-<step>.log; only summaries are printed.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+. scripts/env.sh
+mkdir -p build/logs
+
+step_twister() {
+	local log=build/logs/ci-twister.log
+	if west twister -T tests/kwscore -T app -p qemu_cortex_m3 -p mps2/an521/cpu0 -p frdm_mcxn947/mcxn947/cpu0 \
+		-O build/twister-ci --inline-logs >"$log" 2>&1; then
+		grep -E 'INFO +- [0-9]+ of [0-9]+ executed test configurations passed|test cases passed' "$log" | tail -n 2
+	else
+		grep -E 'FAILED|ERROR|Assertion failed|test configurations passed' "$log" | head -n 30
+		echo "twister FAILED, see $log"
+		return 1
+	fi
+}
+
+step_host() {
+	local log=build/logs/ci-host.log
+	if [ -d host/tests ]; then
+		.venv/bin/python -m pytest -q host/tests >"$log" 2>&1 || { tail -n 30 "$log"; return 1; }
+		tail -n 1 "$log"
+	fi
+}
+
+step_ml() {
+	local log=build/logs/ci-ml.log
+	if [ -d ml/tests ]; then
+		uv run --project ml python -m pytest -q ml/tests -m "not slow" >"$log" 2>&1 || { tail -n 30 "$log"; return 1; }
+		tail -n 1 "$log"
+	fi
+}
+
+case "${1:-all}" in
+twister) step_twister ;;
+host) step_host ;;
+ml) step_ml ;;
+all) step_twister; step_host; step_ml ;;
+*) echo "usage: $0 [twister|host|ml|all]"; exit 2 ;;
+esac

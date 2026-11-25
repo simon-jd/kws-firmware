@@ -1,0 +1,278 @@
+/* ztest: consumer-side sequence accounting and the window-level overload policy. */
+#include <string.h>
+#include <zephyr/kernel.h>
+#include <zephyr/ztest.h>
+
+#include <kws/ring.h>
+#include <kws/sched.h>
+
+#define STRIDE 10  /* 100 ms of 10 ms frames */
+#define WINDOW 100 /* 1 s */
+#define SKIPB  10
+
+static struct kws_sched s;
+
+static void before(void *unused)
+{
+	ARG_UNUSED(unused);
+	kws_sched_init(&s, STRIDE, WINDOW, SKIPB);
+}
+
+ZTEST_SUITE(kws_sched, NULL, NULL, before, NULL, NULL);
+
+/* Feed seqs [a, b) contiguously; return total boundaries crossed. */
+static uint32_t feed(uint32_t a, uint32_t b)
+{
+	uint32_t n = 0;
+
+	for (uint32_t q = a; q != b; q++) {
+		struct kws_frame_verdict v = kws_sched_on_frame(&s, q);
+
+		zassert_false(v.discard);
+		zassert_equal(v.missing, 0);
+		n += v.boundaries;
+	}
+	return n;
+}
+
+ZTEST(kws_sched, test_gap_counts)
+{
+	feed(0, 5);
+	struct kws_frame_verdict v = kws_sched_on_frame(&s, 9); /* 5..8 missing */
+
+	zassert_false(v.discard);
+	zassert_equal(v.missing, 4);
+	zassert_equal(s.st.lost_seq, 4);
+	zassert_equal(s.st.gaps, 1);
+	zassert_equal(v.boundaries, 1, "frames 0..9 (with fill) close the first stride");
+
+	v = kws_sched_on_frame(&s, 9); /* duplicate */
+	zassert_true(v.discard);
+	v = kws_sched_on_frame(&s, 3); /* old */
+	zassert_true(v.discard);
+	zassert_equal(s.st.seq_old, 2);
+	zassert_equal(s.st.proc, 6, "discarded frames are not processed");
+
+	v = kws_sched_on_frame(&s, 12); /* 10, 11 missing */
+	zassert_equal(v.missing, 2);
+	zassert_equal(s.st.lost_seq, 6);
+	zassert_equal(s.st.gaps, 2);
+}
+
+ZTEST(kws_sched, test_seq_wrap)
+{
+	uint32_t start = UINT32_MAX - 4;
+
+	feed(start, start + 10); /* crosses 0xFFFFFFFF -> 0 */
+	zassert_equal(s.st.lost_seq, 0);
+	zassert_equal(s.st.seq_old, 0);
+	struct kws_frame_verdict v = kws_sched_on_frame(&s, start + 12);
+
+	zassert_equal(v.missing, 2, "gap across the wrap");
+	v = kws_sched_on_frame(&s, UINT32_MAX);
+	zassert_true(v.discard, "pre-wrap seq is old after the wrap");
+}
+
+ZTEST(kws_sched, test_run_every_stride)
+{
+	uint32_t runs = 0, ingests = 0, boundaries = 0;
+
+	for (uint32_t q = 0; q < 300; q++) {
+		struct kws_frame_verdict v = kws_sched_on_frame(&s, q);
+
+		if (v.boundaries == 0) {
+			continue;
+		}
+		boundaries += v.boundaries;
+		enum kws_action a = kws_sched_decide(&s, v.boundaries, 0, q);
+
+		if (a == KWS_RUN) {
+			runs++;
+			zassert_true(q + 1 >= WINDOW, "no run before the window is full (q=%u)", q);
+			zassert_equal((q + 1) % STRIDE, 0, "runs on stride boundaries");
+			kws_sched_on_result(&s, 0, 1, 100);
+		} else {
+			zassert_equal(a, KWS_INGEST);
+			ingests++;
+		}
+	}
+	zassert_equal(boundaries, 30);
+	zassert_equal(ingests, WINDOW / STRIDE - 1, "warm-up boundaries");
+	zassert_equal(runs, 30 - (WINDOW / STRIDE - 1));
+	zassert_equal(s.st.win_run, runs);
+	zassert_equal(s.st.win_skip, 0);
+}
+
+ZTEST(kws_sched, test_skip_when_backlog)
+{
+	feed(0, WINDOW - 1);
+	struct kws_frame_verdict v = kws_sched_on_frame(&s, WINDOW - 1);
+
+	zassert_equal(v.boundaries, 1);
+	zassert_equal(kws_sched_decide(&s, 1, SKIPB + 1, WINDOW - 1), KWS_SKIP);
+	zassert_equal(s.st.win_skip, 1);
+	zassert_false(kws_sched_inflight(&s));
+	feed(WINDOW, WINDOW + STRIDE - 1);
+	kws_sched_on_frame(&s, WINDOW + STRIDE - 1);
+	zassert_equal(kws_sched_decide(&s, 1, SKIPB, WINDOW + STRIDE - 1), KWS_RUN,
+		      "backlog == threshold still runs");
+}
+
+ZTEST(kws_sched, test_single_inflight)
+{
+	feed(0, WINDOW);
+	zassert_equal(kws_sched_decide(&s, 1, 0, WINDOW - 1), KWS_RUN);
+	zassert_true(kws_sched_inflight(&s));
+	feed(WINDOW, WINDOW + STRIDE);
+	zassert_equal(kws_sched_decide(&s, 1, 0, WINDOW + STRIDE - 1), KWS_SKIP,
+		      "second window while one is in flight");
+	kws_sched_on_result(&s, 0, 5, 100);
+	zassert_false(kws_sched_inflight(&s));
+	feed(WINDOW + STRIDE, WINDOW + 2 * STRIDE);
+	zassert_equal(kws_sched_decide(&s, 1, 0, WINDOW + 2 * STRIDE - 1), KWS_RUN);
+	zassert_equal(s.st.win_run, 2);
+	zassert_equal(s.st.win_skip, 1);
+}
+
+ZTEST(kws_sched, test_gap_boundaries_count_as_skips)
+{
+	feed(0, WINDOW);
+	kws_sched_decide(&s, 1, 0, WINDOW - 1);
+	kws_sched_on_result(&s, 0, 1, 100);
+	/* 35 frames lost: the fill crosses 3 boundaries + this frame closes none extra. */
+	struct kws_frame_verdict v = kws_sched_on_frame(&s, WINDOW + 35);
+
+	zassert_equal(v.missing, 35);
+	zassert_equal(v.boundaries, 3);
+	zassert_equal(kws_sched_decide(&s, v.boundaries, 0, WINDOW + 35), KWS_RUN);
+	zassert_equal(s.st.win_skip, 2, "boundaries inside the gap can never run");
+	zassert_true(kws_sched_window_has_gap(&s, WINDOW + 35));
+	zassert_true(kws_sched_window_has_gap(&s, WINDOW + 33 + WINDOW));
+	zassert_false(kws_sched_window_has_gap(&s, WINDOW + 34 + WINDOW), "hole left the window");
+}
+
+ZTEST(kws_sched, test_deadline_miss)
+{
+	feed(0, WINDOW);
+	kws_sched_decide(&s, 1, 0, WINDOW - 1);
+	zassert_false(kws_sched_on_result(&s, 1000, 1100, 100), "exactly on the deadline");
+	kws_sched_decide(&s, 1, 0, WINDOW - 1);
+	zassert_true(kws_sched_on_result(&s, 1000, 1101, 100));
+	kws_sched_decide(&s, 1, 0, WINDOW - 1);
+	zassert_false(kws_sched_on_result(&s, UINT32_MAX - 20, 30, 100), "tick wrap");
+	zassert_equal(s.st.win_miss, 1);
+	kws_sched_reset_stats(&s);
+	zassert_equal(s.st.win_miss, 0);
+	zassert_equal(s.st.win_run, 0);
+}
+
+/*
+ * Discrete-event run of the real ring + scheduler, 1 ms ticks.
+ * Producer: one frame every 10 ms (timer ISR). Consumer: 1 ms of front-end work per frame,
+ * inference runs synchronously and takes t_inf ms. Phase 1: t_inf = 300 ms (overload),
+ * phase 2: t_inf = 20 ms (normal). Expect skips in phase 1, every window run in phase 2,
+ * backlog back to <= stride, and rx == proc + drop + level throughout.
+ */
+#define SIM_CAP 64
+static struct kws_frame sim_slots[SIM_CAP];
+static struct kws_ring sim_ring;
+
+ZTEST(kws_sched, test_skip_then_recover)
+{
+	kws_ring_init(&sim_ring, sim_slots, SIM_CAP);
+	uint32_t seq = 0, busy_until = 0, max_backlog_p2 = 0, skip_p1 = 0;
+	uint32_t run_p2_before = 0, skip_p2_before = 0;
+	const uint32_t p2_start = 3000, p2_settle = 4000, end = 8000;
+
+	for (uint32_t t = 0; t < end; t++) {
+		if (t == p2_settle) {
+			skip_p1 = s.st.win_skip;
+			run_p2_before = s.st.win_run;
+			skip_p2_before = s.st.win_skip;
+		}
+		if (t % 10 == 0) { /* producer ISR */
+			struct kws_frame *f = kws_ring_produce_begin(&sim_ring);
+
+			if (f == NULL) {
+				kws_ring_produce_drop(&sim_ring, seq++);
+			} else {
+				f->seq = seq++;
+				f->t_rx = t;
+				kws_ring_produce_commit(&sim_ring);
+			}
+		}
+		if (t < busy_until) {
+			continue;
+		}
+		const struct kws_frame *f = kws_ring_consume_peek(&sim_ring);
+
+		if (f == NULL) {
+			continue;
+		}
+		uint32_t q = f->seq, t_rx = f->t_rx;
+
+		kws_ring_consume_release(&sim_ring);
+		struct kws_frame_verdict v = kws_sched_on_frame(&s, q);
+
+		busy_until = t + 1;
+		if (v.boundaries > 0) {
+			uint32_t backlog = kws_ring_level(&sim_ring);
+
+			if (t >= p2_settle) {
+				max_backlog_p2 = MAX(max_backlog_p2, backlog);
+			}
+			if (kws_sched_decide(&s, v.boundaries, backlog, q) == KWS_RUN) {
+				uint32_t t_inf = (t < p2_start) ? 300 : 20;
+
+				busy_until = t + 1 + t_inf;
+				kws_sched_on_result(&s, t_rx, busy_until, 100);
+			}
+		}
+		struct kws_ring_snap rs;
+
+		kws_ring_snapshot(&sim_ring, &rs);
+		zassert_equal(rs.rx, rs.released + rs.drop + rs.level, "t=%u invariant", t);
+	}
+	struct kws_ring_snap rs;
+
+	kws_ring_snapshot(&sim_ring, &rs);
+	TC_PRINT("sim: rx=%u drop=%u proc=%u lost=%u run=%u skip=%u miss=%u max_backlog_p2=%u\n", rs.rx,
+		 rs.drop, s.st.proc, s.st.lost_seq, s.st.win_run, s.st.win_skip, s.st.win_miss,
+		 max_backlog_p2);
+	zassert_true(skip_p1 > 0, "overload must skip windows");
+	zassert_equal(s.st.win_skip, skip_p2_before, "no skips after recovery");
+	zassert_equal(s.st.win_run - run_p2_before, (end - p2_settle) / 100, "every window runs");
+	zassert_true(max_backlog_p2 <= STRIDE, "backlog drained (%u)", max_backlog_p2);
+	zassert_equal(s.st.proc, rs.released);
+	zassert_equal(s.st.lost_seq, rs.drop, "every ring drop shows up as a sequence hole");
+	zassert_true(s.st.win_miss > 0, "300 ms inference misses the 100 ms deadline");
+}
+
+ZTEST(kws_sched, test_stats_invariant)
+{
+	/* After warm-up, every boundary is either run or skipped. */
+	uint32_t post_warm = 0;
+
+	for (uint32_t q = 0; q < 2000; q++) {
+		if (q % 97 == 50) {
+			q += q % 13; /* inject holes of varying size */
+		}
+		struct kws_frame_verdict v = kws_sched_on_frame(&s, q);
+
+		if (v.boundaries == 0) {
+			continue;
+		}
+		bool warm = s.clock >= WINDOW;
+		enum kws_action a = kws_sched_decide(&s, v.boundaries, q % 23, q);
+
+		if (warm) {
+			post_warm += v.boundaries;
+		}
+		if (a == KWS_RUN && (q % 3) != 0) {
+			kws_sched_on_result(&s, 0, 1, 100);
+		}
+	}
+	zassert_equal(s.st.win_run + s.st.win_skip, post_warm);
+	zassert_true(s.st.win_skip > 0);
+	zassert_true(s.st.win_run > 0);
+}
