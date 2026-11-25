@@ -1,0 +1,11 @@
+.venv/
+.tools/
+build/
+out/
+twister-out*/
+__pycache__/
+*.pyc
+.pytest_cache/
+/zephyrproject/
+/data/
+*.log
