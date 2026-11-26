@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Host-side CI: unit tests that need no board.
-#   bash scripts/ci.sh [twister|host|ml|board-selftest|all]   (default: all)
+#   bash scripts/ci.sh [fast|twister|host|ml|board-selftest|all]   (default: all; fast = host + lib/kwscore twister)
 # Logs go to build/logs/ci-<step>.log; only summaries are printed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -15,6 +15,20 @@ step_twister() {
 	else
 		grep -E 'FAILED|ERROR|Assertion failed|test configurations passed' "$log" | head -n 30
 		echo "twister FAILED, see $log"
+		return 1
+	fi
+}
+
+step_fast() {
+	# The per-commit set: host tests plus the lib/kwscore unit tests on QEMU (no app pipeline, no board builds).
+	local log=build/logs/ci-fast.log
+	step_host
+	if west twister -T "$PWD/tests/kwscore" -p qemu_cortex_m3 -p mps2/an521/cpu0 \
+		-O build/twister-fast --clobber-output --inline-logs >"$log" 2>&1; then
+		grep -E 'INFO +- [0-9]+ of [0-9]+ executed test configurations passed|test cases passed' "$log" | tail -n 2
+	else
+		grep -E 'FAILED|ERROR|Assertion failed|test configurations passed' "$log" | head -n 30
+		echo "twister (fast) FAILED, see $log"
 		return 1
 	fi
 }
@@ -44,10 +58,11 @@ step_board_selftest() {
 }
 
 case "${1:-all}" in
+fast) step_fast ;;
 twister) step_twister ;;
 host) step_host ;;
 ml) step_ml ;;
 board-selftest) step_board_selftest ;;
 all) step_twister; step_host; step_ml; step_board_selftest ;;
-*) echo "usage: $0 [twister|host|ml|board-selftest|all]"; exit 2 ;;
+*) echo "usage: $0 [fast|twister|host|ml|board-selftest|all]"; exit 2 ;;
 esac
