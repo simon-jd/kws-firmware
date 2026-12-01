@@ -37,6 +37,7 @@ Confusion matrix (INT8, C front end; rows = truth, columns = prediction):
 
 Reproduce:
 ```
+uv run --directory ml python -m kws.data fetch
 flock /var/tmp/rtx4090.lock uv run --directory ml python -m kws.train
 uv run --directory ml python -m kws.quantize
 uv run --directory ml python -m kws.evaluate

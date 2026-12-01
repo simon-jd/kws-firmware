@@ -4,11 +4,22 @@ train/val: the official validation_list.txt / testing_list.txt split of the main
 test archive (speech_commands_test_set_v0.02), used unchanged. _unknown_ is downsampled to the mean keyword-class size,
 _silence_ clips are random 1 s crops of _background_noise_ (scaled), same count. Train gets augmented copies (random
 shift +-100 ms, background noise mixed in). Features are cached in build/ml/cache/.
+
+    uv run --directory ml python -m kws.data fetch
+
+downloads both archives into data/dl/ (or uses the ones already there), checks them against the sha256 values in
+docs/versions.md, extracts them, and checks the extraction file by file against the archive. Only then does the
+dataset count as present (have_data()); training and the dataset-dependent tests refuse or skip otherwise.
 """
 
 from __future__ import annotations
 
+import argparse
+import hashlib
 import json
+import shutil
+import tarfile
+import urllib.request
 import zlib
 from pathlib import Path
 
@@ -21,16 +32,89 @@ ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "data"
 MAIN = DATA / "speech_commands_v0.02"
 TEST = DATA / "speech_commands_test_set_v0.02"
+DL = DATA / "dl"
 OUT = ROOT / "build" / "ml"
 CACHE = OUT / "cache"
+
+URL = "https://storage.googleapis.com/download.tensorflow.org/data/"
+# archive name (without .tar.gz) -> sha256 (docs/versions.md); each extracts into data/<name>/
+ARCHIVES = {
+    "speech_commands_v0.02": "af14739ee7dc311471de98f5f9d2c9191b18aedfe957f4a6ff791c709868ff58",
+    "speech_commands_test_set_v0.02": "cc2a00c1147c2254e9be3fa0f779d8c17421dc349b86366567a8edfa9acd51df",
+}
 
 KEYWORDS = ["yes", "no", "up", "down", "left", "right", "on", "off", "stop", "go"]
 LABELS = ["_silence_", "_unknown_"] + KEYWORDS
 SEED = 20261125
 
 
+def _marker(name: str) -> Path:
+    """Written by fetch() once data/<name>/ has been checked against the verified archive."""
+    return DATA / f"{name}.verified"
+
+
 def have_data() -> bool:
-    return (MAIN / "testing_list.txt").exists() and (TEST / "yes").is_dir()
+    return all(_marker(n).is_file() and _marker(n).read_text().split()[:1] == [sha] for n, sha in ARCHIVES.items())
+
+
+def require_data() -> None:
+    if not have_data():
+        raise RuntimeError(f"dataset missing or not verified under {DATA}: run `uv run --directory ml python -m "
+                           "kws.data fetch`")
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def _bad_files(tgz: Path, root: Path) -> list[str]:
+    """Regular files of the archive that are missing under root or have another size."""
+    bad = []
+    with tarfile.open(tgz) as t:
+        for m in t:
+            if m.isfile():
+                p = root / m.name
+                if not p.is_file() or p.stat().st_size != m.size:
+                    bad.append(m.name)
+    return bad
+
+
+def fetch(download: bool = True) -> None:
+    """Download (unless already in data/dl), verify, extract and check both archives; see the module docstring.
+    An existing data/<name>/ is never overwritten: it is adopted if it matches the archive, otherwise fetch stops."""
+    DL.mkdir(parents=True, exist_ok=True)
+    for name, sha in ARCHIVES.items():
+        tgz = DL / f"{name}.tar.gz"
+        if not tgz.exists():
+            if not download:
+                raise FileNotFoundError(tgz)
+            part = tgz.with_name(tgz.name + ".part")
+            print(f"FETCH {URL}{tgz.name}")
+            with urllib.request.urlopen(URL + tgz.name) as r, open(part, "wb") as f:
+                shutil.copyfileobj(r, f, 1 << 20)
+            part.replace(tgz)
+        got = _sha256(tgz)
+        if got != sha:
+            raise RuntimeError(f"{tgz}: sha256 {got}, expected {sha} (docs/versions.md); delete it and fetch again")
+        _marker(name).unlink(missing_ok=True)
+        dest = DATA / name
+        if not dest.exists():
+            tmp = DATA / f".{name}.extract"
+            if tmp.exists():
+                shutil.rmtree(tmp)  # left over from an interrupted extraction
+            with tarfile.open(tgz) as t:
+                t.extractall(tmp, filter="data")
+            tmp.rename(dest)
+        bad = _bad_files(tgz, dest)
+        if bad:
+            raise RuntimeError(f"{dest}: {len(bad)} files missing or truncated (first: {bad[0]}); remove the "
+                               "directory and fetch again")
+        _marker(name).write_text(f"{sha}  {tgz.name}\n")
+        print(f"DATA {name}: archive sha256 ok, extraction matches the archive")
 
 
 def load_wav(path: Path) -> np.ndarray:
@@ -47,6 +131,7 @@ def _label_of(word: str) -> int:
 
 def split_lists():
     """Returns {split: [(relpath, label)]} for train/val from the main archive (silence added later)."""
+    require_data()
     val = set(MAIN.joinpath("validation_list.txt").read_text().split())
     tst = set(MAIN.joinpath("testing_list.txt").read_text().split())
     out = {"train": [], "val": []}
@@ -62,10 +147,12 @@ def split_lists():
 
 
 def test_list():
+    require_data()
     return [(p, LABELS.index(p.parent.name)) for p in sorted(TEST.glob("*/*.wav"))]
 
 
 def _noise_bank():
+    require_data()
     return [load_noise(p) for p in sorted((MAIN / "_background_noise_").glob("*.wav"))]
 
 
@@ -159,3 +246,15 @@ def build(n_aug: int = 2, force: bool = False) -> dict:
 
 def speaker_hash(rel: str) -> int:
     return zlib.crc32(rel.split("/")[-1].split("_nohash_")[0].encode())
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(description="Speech Commands v0.02: fetch and verify the dataset into data/")
+    ap.add_argument("cmd", choices=["fetch"])
+    ap.add_argument("--no-download", action="store_true", help="use only archives already in data/dl")
+    a = ap.parse_args(argv)
+    fetch(download=not a.no_download)
+
+
+if __name__ == "__main__":
+    main()
