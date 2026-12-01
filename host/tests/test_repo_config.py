@@ -68,3 +68,22 @@ def test_uv_run_locked_and_twister_clobbers():
         if "west twister" in line:
             cmd = line + (lines[i + 1] if line.rstrip().endswith("\\") else "")
             assert "--clobber-output" in cmd, cmd
+
+
+def test_workflow_follows_ci_sh_and_zephyr_ci():
+    """The GitHub workflow runs scripts/ci.sh's steps (all but ml), pins every action by commit, and uses the CI image
+    of the pinned Zephyr (when the west workspace is present)."""
+    import yaml
+
+    wf = yaml.safe_load(_read(".github/workflows/ci.yml"))
+    job = wf["jobs"]["ci"]
+    runs = " ".join(s.get("run", "") for s in job["steps"])
+    for step in ("fast", "twister", "board-selftest"):
+        assert f"bash scripts/ci.sh {step}" in runs, step
+    for s in job["steps"]:
+        if "uses" in s:
+            assert re.fullmatch(r"[\w-]+/[\w-]+@[0-9a-f]{40}", s["uses"]), s["uses"]
+    zci = ROOT / "external/zephyr/.github/workflows/twister.yaml"
+    if zci.exists():
+        images = set(re.findall(r"image: (\S+)", zci.read_text()))
+        assert job["container"]["image"] in images, images
