@@ -159,14 +159,32 @@ ZTEST(kws_ring, test_hwm)
 	zassert_equal(s.rx, s.released + s.drop + s.level, "invariant survives a reset");
 }
 
+/* Seed of test_invariant_random; 0 picks a random one. Set it to a printed seed to replay a failure. */
+#define RANDOM_SEED 0U
+
+static uint32_t xorshift32(uint32_t *x)
+{
+	*x ^= *x << 13;
+	*x ^= *x >> 17;
+	*x ^= *x << 5;
+	return *x;
+}
+
 ZTEST(kws_ring, test_invariant_random)
 {
 	/* Random interleaving against a trivial reference model. */
 	uint32_t next_seq = 0, expect_seq = 0, model_level = 0, committed = 0, dropped = 0, released = 0;
 	uint32_t model_hwm = 0;
+	uint32_t seed = RANDOM_SEED;
 
+	while (seed == 0U) { /* xorshift32 is stuck at 0 */
+		seed = sys_rand32_get();
+	}
+	uint32_t rng = seed;
+
+	TC_PRINT("seed=0x%08x\n", seed);
 	for (int step = 0; step < 100000; step++) {
-		uint32_t r = sys_rand32_get() % 3;
+		uint32_t r = xorshift32(&rng) % 3;
 
 		if (r != 0) { /* produce, biased so the ring fills up */
 			bool ok = offer(&ring, next_seq);
