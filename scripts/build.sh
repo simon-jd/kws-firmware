@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Build entry points for kws-firmware. Logs go to build/logs/build-<target>.log; prints a one-line summary.
+# Every target builds pristine (-p always): a reused build directory keeps its cached CONF_FILE, so a board conf
+# added later would never be merged (app/CMakeLists.txt stops such a build).
 # Usage: bash scripts/build.sh <target> [extra west build args...]
 #   qemu-m33      app for mps2/an521/cpu0 (Cortex-M33, soft-float: banner + full pipeline functional runs)
 #   qemu-m33-stream  stream input on QEMU uart1 (a host pty)
@@ -18,21 +20,21 @@ t="${1:?target}"; shift || true
 KEY="$ROOT/.tools/keys/kws-dev-ecdsa-p256.pem"
 log="build/logs/build-$t.log"; mkdir -p build/logs
 case "$t" in
-  qemu-m33) west build -p auto -b mps2/an521/cpu0 -d build/app-qemu-m33 app "$@" > "$log" 2>&1 ;;
+  qemu-m33) west build -p always -b mps2/an521/cpu0 -d build/app-qemu-m33 app "$@" > "$log" 2>&1 ;;
   qemu-m33-stream)
-    west build -p auto -b mps2/an521/cpu0 -d build/app-qemu-m33-stream app -DEXTRA_CONF_FILE=stream.conf \
+    west build -p always -b mps2/an521/cpu0 -d build/app-qemu-m33-stream app -DEXTRA_CONF_FILE=stream.conf \
       -DEXTRA_DTC_OVERLAY_FILE=boards/mps2_an521_cpu0_stream.overlay "$@" > "$log" 2>&1 ;;
   frdm-stream)
-    west build -p auto -b frdm_mcxn947/mcxn947/cpu0 -d build/app-frdm-stream app \
+    west build -p always -b frdm_mcxn947/mcxn947/cpu0 -d build/app-frdm-stream app \
       -DEXTRA_CONF_FILE="stream.conf;boards/frdm_mcxn947_mcxn947_cpu0_stream.conf" \
       -DEXTRA_DTC_OVERLAY_FILE=boards/frdm_mcxn947_mcxn947_cpu0_stream_cdc.overlay "$@" > "$log" 2>&1 ;;
   frdm-stream-vcom)
-    west build -p auto -b frdm_mcxn947/mcxn947/cpu0 -d build/app-frdm-stream-vcom app \
+    west build -p always -b frdm_mcxn947/mcxn947/cpu0 -d build/app-frdm-stream-vcom app \
       -DEXTRA_CONF_FILE="stream.conf;stream_vcom.conf" \
       -DEXTRA_DTC_OVERLAY_FILE=boards/frdm_mcxn947_mcxn947_cpu0_stream_vcom.overlay "$@" > "$log" 2>&1 ;;
-  frdm)     west build -p auto -b frdm_mcxn947/mcxn947/cpu0 -d build/app-frdm app "$@" > "$log" 2>&1 ;;
+  frdm)     west build -p always -b frdm_mcxn947/mcxn947/cpu0 -d build/app-frdm app "$@" > "$log" 2>&1 ;;
   frdm-mcuboot)
-    west build -p auto --sysbuild -b frdm_mcxn947/mcxn947/cpu0 -d build/app-frdm-mcuboot app \
+    west build -p always --sysbuild -b frdm_mcxn947/mcxn947/cpu0 -d build/app-frdm-mcuboot app \
       -DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE="\"$KEY\"" -DEXTRA_CONF_FILE=mcuboot.conf "$@" > "$log" 2>&1 ;;
   frdm-mcuboot-next|frdm-mcuboot-fault)
     extra=()

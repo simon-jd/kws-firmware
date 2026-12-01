@@ -1,6 +1,6 @@
 if(CONFIG_KWSCORE)
   zephyr_include_directories(include)
-  file(GLOB KWSCORE_SRCS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.c)
+  file(GLOB KWSCORE_SRCS CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/src/*.c)
   if(KWSCORE_SRCS)
     zephyr_library()
     zephyr_library_sources(${KWSCORE_SRCS})

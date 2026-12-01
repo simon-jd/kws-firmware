@@ -18,6 +18,27 @@ endif()
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(kws_firmware)
 
+# Zephyr merges boards/<board>.conf only while CONF_FILE is not cached yet. A build directory first configured
+# without it keeps the stale CONF_FILE under -p auto and silently builds without the board's FPU/CMSIS options.
+if(CONFIG_BOARD_FRDM_MCXN947_MCXN947_CPU0)
+  set(kws_board_conf frdm_mcxn947_mcxn947_cpu0.conf)
+  set(kws_board_syms CONFIG_FPU CONFIG_CMSIS_DSP CONFIG_TENSORFLOW_LITE_MICRO_CMSIS_NN_KERNELS)
+elseif(CONFIG_BOARD_MPS2_AN521_CPU0)
+  set(kws_board_conf mps2_an521_cpu0.conf)
+  set(kws_board_syms CONFIG_CMSIS_DSP CONFIG_TENSORFLOW_LITE_MICRO_CMSIS_NN_KERNELS)
+endif()
+set(kws_board_missing)
+foreach(sym ${kws_board_syms})
+  if(NOT ${sym})
+    list(APPEND kws_board_missing ${sym})
+  endif()
+endforeach()
+if(kws_board_missing)
+  list(JOIN kws_board_missing " " kws_board_missing)
+  message(FATAL_ERROR "${kws_board_missing} not set: boards/${kws_board_conf} was not merged "
+    "(stale CONF_FILE in the CMake cache: '${CONF_FILE}'). Rebuild pristine (west build -p always ...).")
+endif()
+
 target_sources(app PRIVATE
   src/main.c
   src/version.c
