@@ -13,7 +13,7 @@ _REQUIRED = {
     "S": {"rx", "proc", "drop", "lost", "hwm", "run", "skip", "miss"},
     "U": {"st", "checked", "bad", "act"},  # upgrade self-test verdict
 }
-_STR = {"fw", "git", "img", "model", "lbl", "st", "act"}
+_STR = {"fw", "git", "img", "model", "clip", "lbl", "st", "act"}
 _IGNORED = {"F"}  # feature dump rows (shell `kws features`), read by the board tests directly
 
 

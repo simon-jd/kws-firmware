@@ -59,6 +59,37 @@ def test_bad_magic_and_size():
     assert e.value.code == "size"
 
 
+def _reseal(raw: bytes) -> bytes:
+    """COBS block of a modified raw frame with its CRC recomputed, so only the modified field is wrong."""
+    body = bytes(raw[:-2])
+    return frame.cobs_encode(body + struct.pack("<H", frame.crc16_ccitt(body)))
+
+
+@pytest.mark.parametrize(
+    "offset, value, code",
+    [
+        (2, 2, "proto"),  # version 2
+        (12, 159, "size"),  # n = 159 in a 160-sample frame
+    ],
+)
+def test_header_field_reject(offset, value, code):
+    raw = bytearray(frame.pack_raw(frame.GOLDEN["ramp"]()))
+    assert frame.decode(_reseal(raw)) == frame.GOLDEN["ramp"](), "resealing alone keeps the frame valid"
+    raw[offset] = value
+    with pytest.raises(WireError) as e:
+        frame.decode(_reseal(raw))
+    assert e.value.code == code
+
+
+def test_too_many_samples():
+    # n = 161 with a length that matches it: only the n <= 160 check rejects the frame.
+    n = frame.SAMPLES + 1
+    raw = frame.HDR.pack(frame.MAGIC, frame.VERSION, frame.TYPE_AUDIO, 0, 0, n) + struct.pack(f"<{n}h", *range(1, n + 1))
+    with pytest.raises(WireError) as e:
+        frame.decode(_reseal(raw + b"\x00\x00"))
+    assert e.value.code == "size"
+
+
 def test_resync_after_garbage():
     good = [frame.GOLDEN["ramp"](), frame.GOLDEN["wrap"](), frame.GOLDEN["zeros"]()]
     stream = b"\x13\x37garbage\xff" * 3 + b"\x00" + frame.encode(good[0])

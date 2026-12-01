@@ -98,6 +98,16 @@ ZTEST(kws_wire, test_golden_vectors)
 	zassert_equal(sizeof(v_dense), KWS_WIRE_MAX, "dense vector is the worst case");
 }
 
+/* Recompute the CRC of a modified raw frame and COBS-encode it, so only the modified field is wrong. */
+static size_t reseal(uint8_t *raw, size_t n, uint8_t *cobs)
+{
+	uint16_t crc = kws_crc16_ccitt(raw, n - 2, 0xFFFF);
+
+	raw[n - 2] = crc & 0xFF;
+	raw[n - 1] = crc >> 8;
+	return kws_cobs_encode(raw, n, cobs);
+}
+
 ZTEST(kws_wire, test_errors)
 {
 	static uint8_t raw[KWS_WIRE_MAX_RAW], cobs[KWS_WIRE_MAX];
@@ -111,12 +121,19 @@ ZTEST(kws_wire, test_errors)
 	zassert_equal(kws_wire_decode(cobs, m, &f), -EBADMSG, "crc");
 	raw[20] ^= 1;
 	raw[2] = 2; /* version */
-	uint16_t crc = kws_crc16_ccitt(raw, n - 2, 0xFFFF);
-
-	raw[n - 2] = crc & 0xFF;
-	raw[n - 1] = crc >> 8;
-	m = kws_cobs_encode(raw, n, cobs);
+	m = reseal(raw, n, cobs);
 	zassert_equal(kws_wire_decode(cobs, m, &f), -EPROTO, "version");
+	raw[2] = KWS_WIRE_VERSION;
+	raw[0] ^= 0xFF; /* magic only: the version is right again */
+	m = reseal(raw, n, cobs);
+	zassert_equal(kws_wire_decode(cobs, m, &f), -EPROTO, "magic");
+	raw[0] ^= 0xFF;
+	raw[12] = KWS_WIRE_SAMPLES - 1; /* n = 159 in a 160-sample frame */
+	m = reseal(raw, n, cobs);
+	zassert_equal(kws_wire_decode(cobs, m, &f), -EMSGSIZE, "n/length mismatch");
+	raw[12] = KWS_WIRE_SAMPLES;
+	m = reseal(raw, n, cobs);
+	zassert_ok(kws_wire_decode(cobs, m, &f), "restored frame: each reject above was its field alone");
 	m = kws_cobs_encode(raw, 10, cobs);
 	zassert_equal(kws_wire_decode(cobs, m, &f), -EMSGSIZE, "short");
 	static const uint8_t bad_cobs[] = {0x05, 0x01, 0x02};

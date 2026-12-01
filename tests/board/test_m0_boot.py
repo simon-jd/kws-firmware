@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import zlib
 
 import pytest
 from checks import labels
@@ -17,6 +18,7 @@ def app_version() -> str:
 
 
 VERSION = app_version()
+CLIP_CRC = f"{zlib.crc32((ROOT / 'app/audio/clip.bin').read_bytes()):08x}"
 
 
 def test_banner(ctx, boot):
@@ -24,6 +26,11 @@ def test_banner(ctx, boot):
     assert v["fw"] == VERSION
     assert re.fullmatch(r"[0-9a-f]{7,40}(-dirty)?|unknown", str(v["git"])), v["git"]
     assert v["clk"] > 0
+    # The timer path replays the audio partition (QEMU: the embedded copy); it must hold app/audio/clip.bin.
+    assert str(v["clip"]) == CLIP_CRC, (
+        f"clip={v['clip']}, app/audio/clip.bin is {CLIP_CRC}: program the audio partition "
+        "(scripts/flash.sh --clip-only, or board-test.sh --flash-clip)")
+    assert v["slots"] >= 2, v
     if ctx.qemu:
         assert v["slot"] == -1 and v["img"] == "none"
     else:

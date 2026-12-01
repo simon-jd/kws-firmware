@@ -12,13 +12,13 @@ pytestmark = pytest.mark.m1
 def test_timer_path(ctx, boot, expected):
     """Path 1: known clip from flash at 10 ms per frame, --duration seconds, no loss expected."""
     con = boot()
-    con.banner()
+    v = con.banner()
     lines = con.collect(ctx.duration)
     s = con.stats()
     con.note(f"S {s}")
     assert not invariants(s), invariants(s)
     assert s["lost"] == 0 and s["drop"] == 0, s
-    assert s["hwm"] < s.get("slots", 32), s
+    assert s["hwm"] < v["slots"], (s, v)  # the ring never filled up
     c, err = labels(lines, expected)
     assert not err, err
     con.note(f"labels {c.matches}/{c.windows} max_score_diff {c.max_score_diff} hwm {s['hwm']}")

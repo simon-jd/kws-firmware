@@ -61,3 +61,12 @@ def test_results_parse_selftest_verdict_and_ignore_feature_rows():
                       "act": "confirmed", "err": 0}]
     assert log.malformed == 1  # second U line misses bad/act
     assert log.other == 1      # the F row
+
+
+def test_banner_clip_and_slots():
+    # clip= is a CRC-32 in hex: kept as text even when all digits or with a leading zero; slots= is a number.
+    for clip in ("0badf00d", "12345678", "none"):
+        log = parse_lines([f"KWS V fw=0.1.0 git=f552bd5e1a23-dirty slot=0 img=test clk=150000000 model=6d36665f "
+                           f"clip={clip} slots=32"])
+        assert log.malformed == 0
+        assert log.v[0]["clip"] == clip and log.v[0]["slots"] == 32

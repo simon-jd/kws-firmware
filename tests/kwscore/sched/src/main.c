@@ -180,12 +180,33 @@ ZTEST(kws_sched, test_gap_boundaries_count_as_skips)
 	struct kws_frame_verdict v = kws_sched_on_frame(&s, WINDOW + 35);
 
 	zassert_equal(v.missing, 35);
+	zassert_equal(s.st.lost_seq, 35, "the whole hole is lost, not one stride of it");
 	zassert_equal(v.boundaries, 3);
 	zassert_equal(kws_sched_decide(&s, v.boundaries, 0, WINDOW + 35), KWS_RUN);
 	zassert_equal(s.st.win_skip, 2, "boundaries inside the gap can never run");
 	zassert_true(kws_sched_window_has_gap(&s, WINDOW + 35));
 	zassert_true(kws_sched_window_has_gap(&s, WINDOW + 33 + WINDOW));
 	zassert_false(kws_sched_window_has_gap(&s, WINDOW + 34 + WINDOW), "hole left the window");
+}
+
+ZTEST(kws_sched, test_hole_longer_than_window)
+{
+	feed(0, WINDOW);
+	kws_sched_decide(&s, 1, 0, WINDOW - 1);
+	kws_sched_on_result(&s, 0, 1, 100);
+	/* 150 frames lost (1.5 windows): the fill crosses 15 boundaries, only the newest can run. */
+	struct kws_frame_verdict v = kws_sched_on_frame(&s, WINDOW + 150);
+
+	zassert_false(v.discard, "a forward jump is a hole, not a restart");
+	zassert_equal(v.missing, 150);
+	zassert_equal(s.st.lost_seq, 150);
+	zassert_equal(s.st.gaps, 1);
+	zassert_equal(s.st.restarts, 0);
+	zassert_equal(v.boundaries, 15);
+	zassert_equal(kws_sched_decide(&s, v.boundaries, 0, WINDOW + 150), KWS_RUN);
+	zassert_equal(s.st.win_skip, 14);
+	zassert_true(kws_sched_window_has_gap(&s, WINDOW + 150));
+	zassert_false(kws_sched_window_has_gap(&s, WINDOW + 150 + WINDOW), "hole left the window");
 }
 
 ZTEST(kws_sched, test_deadline_miss)
@@ -206,18 +227,19 @@ ZTEST(kws_sched, test_deadline_miss)
 /*
  * Discrete-event run of the real ring + scheduler, 1 ms ticks.
  * Producer: one frame every 10 ms (timer ISR). Consumer: 1 ms of front-end work per frame,
- * inference runs synchronously and takes t_inf ms. Phase 1: t_inf = 300 ms (overload),
- * phase 2: t_inf = 20 ms (normal). Expect skips in phase 1, every window run in phase 2,
- * backlog back to <= stride, and rx == proc + drop + level throughout.
+ * inference runs synchronously and takes t_inf ms. Phase 1: t_inf = 400 ms (overload: 40 frames
+ * arrive per inference, more than the 32-slot ring holds, so the ring drops), phase 2: t_inf = 20 ms
+ * (normal). Expect drops, skips and gap windows in phase 1, every window run in phase 2, backlog back
+ * to <= stride, rx == proc + drop + level throughout, and every ring drop counted as lost once drained.
  */
-#define SIM_CAP 64
+#define SIM_CAP 32 /* the app's CONFIG_KWS_RING_SLOTS default */
 static struct kws_frame sim_slots[SIM_CAP];
 static struct kws_ring sim_ring;
 
 ZTEST(kws_sched, test_skip_then_recover)
 {
 	kws_ring_init(&sim_ring, sim_slots, SIM_CAP);
-	uint32_t seq = 0, busy_until = 0, max_backlog_p2 = 0, skip_p1 = 0;
+	uint32_t seq = 0, busy_until = 0, max_backlog_p2 = 0, skip_p1 = 0, gap_runs_p1 = 0;
 	uint32_t run_p2_before = 0, skip_p2_before = 0;
 	const uint32_t p2_start = 3000, p2_settle = 4000, end = 8000;
 
@@ -259,8 +281,11 @@ ZTEST(kws_sched, test_skip_then_recover)
 				max_backlog_p2 = MAX(max_backlog_p2, backlog);
 			}
 			if (kws_sched_decide(&s, v.boundaries, backlog, q) == KWS_RUN) {
-				uint32_t t_inf = (t < p2_start) ? 300 : 20;
+				uint32_t t_inf = (t < p2_start) ? 400 : 20;
 
+				if (t < p2_start && kws_sched_window_has_gap(&s, q)) {
+					gap_runs_p1++;
+				}
 				busy_until = t + 1 + t_inf;
 				kws_sched_on_result(&s, t_rx, busy_until, 100);
 			}
@@ -273,10 +298,13 @@ ZTEST(kws_sched, test_skip_then_recover)
 	struct kws_ring_snap rs;
 
 	kws_ring_snapshot(&sim_ring, &rs);
-	TC_PRINT("sim: rx=%u drop=%u proc=%u lost=%u run=%u skip=%u miss=%u max_backlog_p2=%u\n", rs.rx,
-		 rs.drop, s.st.proc, s.st.lost_seq, s.st.win_run, s.st.win_skip, s.st.win_miss,
-		 max_backlog_p2);
+	TC_PRINT("sim: rx=%u drop=%u proc=%u lost=%u gaps=%u run=%u skip=%u miss=%u gap_runs_p1=%u "
+		 "max_backlog_p2=%u\n", rs.rx, rs.drop, s.st.proc, s.st.lost_seq, s.st.gaps, s.st.win_run,
+		 s.st.win_skip, s.st.win_miss, gap_runs_p1, max_backlog_p2);
+	zassert_true(rs.drop > 0, "overload must fill the ring and drop frames");
 	zassert_true(skip_p1 > 0, "overload must skip windows");
+	zassert_true(gap_runs_p1 > 0, "windows over a ring-drop hole must run (as gap windows)");
+	zassert_equal(rs.level, 0, "ring drained before the drop count is compared");
 	zassert_equal(s.st.win_skip, skip_p2_before, "no skips after recovery");
 	zassert_equal(s.st.win_run - run_p2_before, (end - p2_settle) / 100, "every window runs");
 	zassert_true(max_backlog_p2 <= STRIDE, "backlog drained (%u)", max_backlog_p2);

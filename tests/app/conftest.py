@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "host"))
 
 from kwshost.compare import R_RE, load_expected  # noqa: E402
+from kwshost.results import parse_line  # noqa: E402
 
 EXPECTED = ROOT / "app/audio/expected_results.csv"
 S_RE = re.compile(r"KWS S (.*)")
@@ -34,6 +35,7 @@ class Console:
     def __init__(self, dut):
         self.dut = dut
         self.lines: list[str] = []
+        self.banner: dict = {}  # the parsed KWS V line (fw, git, ..., clip, slots)
 
     def read_until(self, pred, timeout: float = 60.0) -> list[str]:
         """Read lines until pred(line) is true; returns the lines read (inclusive)."""
@@ -78,7 +80,8 @@ class Console:
 @pytest.fixture
 def console(dut) -> Console:
     c = Console(dut)
-    c.read_until(lambda l: "KWS V " in l, timeout=60)
+    line = c.read_until(lambda l: "KWS V " in l, timeout=60)[-1]
+    c.banner = parse_line(line)[1]
     return c
 
 
