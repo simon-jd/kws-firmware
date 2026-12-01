@@ -2,6 +2,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
 
+#include "kws_app.h"
 #include "kws_git.h" /* generated on every build: app/cmake/kws_git.cmake */
 #include "version.h"
 #include "model_data.h"
@@ -43,7 +44,16 @@ int kws_running_slot(void)
 
 void kws_print_version(void)
 {
-	printk("KWS V fw=%s git=%s slot=%d img=%s clk=%u model=%s\n", KWS_FW_VERSION,
+	/* clip=: CRC-32 of the known clip the timer path replays (none on stream builds). */
+#if defined(CONFIG_KWS_INPUT_TIMER)
+	char clip[9];
+
+	snprintk(clip, sizeof(clip), "%08x", (unsigned int)kws_clip_crc32());
+#else
+	const char *clip = "none";
+#endif
+
+	printk("KWS V fw=%s git=%s slot=%d img=%s clk=%u model=%s clip=%s\n", KWS_FW_VERSION,
 	       KWS_GIT_DESCRIBE, kws_running_slot(), kws_image_state(),
-	       (unsigned int)sys_clock_hw_cycles_per_sec(), KWS_MODEL_SHA8);
+	       (unsigned int)sys_clock_hw_cycles_per_sec(), KWS_MODEL_SHA8, clip);
 }

@@ -27,6 +27,8 @@ void kws_producer_counters(uint32_t *rx_bad, uint32_t *rx_ovr);
 
 /* Known clip (timer path). */
 const int16_t *kws_clip_samples(uint32_t *n);
+/* CRC-32 (IEEE, as zlib.crc32) of the clip bytes: identifies what the audio partition holds. */
+uint32_t kws_clip_crc32(void);
 
 /* Inference (TFLM). */
 int kws_infer_init(void);

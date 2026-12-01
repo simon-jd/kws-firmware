@@ -2,11 +2,13 @@
 
 git= must be the source tree the image was built from: its commit, with -dirty for uncommitted changes. The
 docs/results provenance copies this line, so a stale or clean-looking sha would point at the wrong code.
+clip= is the CRC-32 of the known clip the timer path replays (on the board: the audio partition).
 """
 from __future__ import annotations
 
 import re
 import subprocess
+import zlib
 
 from conftest import ROOT
 
@@ -28,3 +30,11 @@ def test_banner_git_is_the_tree(console):
     m = re.search(r"\bgit=(\S+)", banner(console))
     assert m, banner(console)
     assert m.group(1) == tree_describe()
+
+
+def test_banner_clip(console):
+    line = banner(console)
+    clip = re.search(r"\bclip=(\S+)", line)
+    assert clip, line
+    want = zlib.crc32((ROOT / "app/audio/clip.bin").read_bytes())
+    assert clip.group(1) == f"{want:08x}", "QEMU embeds app/audio/clip.bin"

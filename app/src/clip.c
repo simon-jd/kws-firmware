@@ -2,6 +2,7 @@
 #include <zephyr/kernel.h>
 #include <zephyr/devicetree.h>
 #include <zephyr/storage/flash_map.h>
+#include <zephyr/sys/crc.h>
 
 #include "kws_app.h"
 
@@ -34,4 +35,20 @@ const int16_t *kws_clip_samples(uint32_t *n)
 {
 	*n = CONFIG_KWS_CLIP_SAMPLES;
 	return CLIP_PTR;
+}
+
+uint32_t kws_clip_crc32(void)
+{
+	/* Computed once (about 384 KB: tens of ms on the board), then cached for `kws version`. */
+	static uint32_t crc;
+	static bool done;
+
+	if (!done) {
+		uint32_t n;
+		const int16_t *p = kws_clip_samples(&n);
+
+		crc = crc32_ieee((const uint8_t *)p, n * sizeof(int16_t));
+		done = true;
+	}
+	return crc;
 }
