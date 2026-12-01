@@ -8,6 +8,7 @@
 
 #if defined(CONFIG_MCUBOOT_IMG_MANAGER)
 #include <zephyr/dfu/mcuboot.h>
+#include <zephyr/storage/flash_map.h>
 #endif
 
 const char *kws_image_state(void)
@@ -22,7 +23,19 @@ const char *kws_image_state(void)
 int kws_running_slot(void)
 {
 #if defined(CONFIG_MCUBOOT_IMG_MANAGER)
-	return (int)boot_fetch_active_slot();
+	/*
+	 * boot_fetch_active_slot() returns a flash-area ID (outside the RAM-load modes: the ID of the chosen code
+	 * partition), not the MCUboot slot number; map it back to the slot.
+	 */
+	uint8_t id = boot_fetch_active_slot();
+
+	if (id == PARTITION_ID(slot0_partition)) {
+		return 0;
+	}
+	if (id == PARTITION_ID(slot1_partition)) {
+		return 1;
+	}
+	return -2;
 #else
 	return -1;
 #endif
