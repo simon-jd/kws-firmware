@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
-# Idempotent workspace + toolchain setup for kws-firmware. No sudo. Everything lands inside the repo:
-#   .venv/            Python 3.12 venv: west, Zephyr requirements, pyocd, pytest, pyserial, smpmgr
+# Idempotent workspace + toolchain setup for kws-firmware. No sudo. Inside the repo:
+#   .venv/            Python 3.12 venv: the host tools of pyproject.toml (west, pyocd, pytest, pyserial, smpmgr) and
+#                     Zephyr's and MCUboot's requirements, all installed with -c host-constraints.txt
 #   .tools/zephyr-sdk-<ver>/   Zephyr SDK (minimal + arm-zephyr-eabi + host tools), checksum-verified
 #   external/         west projects (manifest/west.yml)
-# Usage: bash scripts/setup-tools.sh [sdk|venv|west|blobs|all]   (default all)
+# Outside the repo (tool defaults): uv's Python and cache (~/.local/share/uv, ~/.cache/uv), the SDK's CMake package
+# registration (~/.cmake/packages/Zephyr-sdk; optional, scripts/env.sh sets ZEPHYR_SDK_INSTALL_DIR), and pyocd's
+# CMSIS packs (~/.local/share/cmsis-pack-manager).
+# Usage: bash scripts/setup-tools.sh [sdk|venv|west|blobs|pack|all]   (default all)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 SDK_VER=1.0.1
 SDK_URL="https://github.com/zephyrproject-rtos/sdk-ng/releases/download/v${SDK_VER}"
 SDK_DIR="$ROOT/.tools/zephyr-sdk-${SDK_VER}"
+PACK="NXP.MCXN947_DFP"            # pyocd target pack for mcxn947 (docs/versions.md)
+PACK_VER=26.09.00
 DL="$ROOT/.tools/dl"
 what="${1:-all}"
 
@@ -43,16 +49,16 @@ do_sdk() {
 
 do_venv() {
   [ -x .venv/bin/python ] || uv venv --python 3.12 .venv
-  uv pip install --python .venv/bin/python west pyocd pytest pyserial smpmgr
+  uv pip install --python .venv/bin/python -c host-constraints.txt -r pyproject.toml
 }
 
 do_west() {
   [ -d .west ] || .venv/bin/west init -l manifest
   .venv/bin/west update --narrow -o=--depth=1 || .venv/bin/west update
   for r in requirements-base.txt requirements-build-test.txt requirements-run-test.txt; do
-    uv pip install --python .venv/bin/python -r "external/zephyr/scripts/$r"
+    uv pip install --python .venv/bin/python -c host-constraints.txt -r "external/zephyr/scripts/$r"
   done
-  uv pip install --python .venv/bin/python -r external/bootloader/mcuboot/scripts/requirements.txt
+  uv pip install --python .venv/bin/python -c host-constraints.txt -r external/bootloader/mcuboot/scripts/requirements.txt
   .venv/bin/west zephyr-export
   # Development signing key for MCUboot images (git-ignored; its public-key hash is recorded in docs/versions.md).
   mkdir -p .tools/keys
@@ -64,9 +70,20 @@ do_blobs() {
   .venv/bin/west blobs fetch hal_nxp -l "neutron/mcxn/.*"
 }
 
+do_pack() {
+  # pyocd's MCXN947 target pack. `pack install` takes the newest release from the index, so check it against the
+  # recorded version and warn on a difference (flashing may still work; record the new version if it does).
+  if ! .venv/bin/pyocd pack show | grep -Eq "^ *$PACK +$PACK_VER *\$"; then
+    .venv/bin/pyocd pack install mcxn947
+  fi
+  .venv/bin/pyocd pack show | grep -E "^ *$PACK " || { echo "$PACK not installed" >&2; exit 1; }
+  .venv/bin/pyocd pack show | grep -Eq "^ *$PACK +$PACK_VER *\$" ||
+    echo "WARNING: $PACK differs from the recorded $PACK_VER (docs/versions.md)" >&2
+}
+
 case "$what" in
-  sdk) do_sdk ;; venv) do_venv ;; west) do_west ;; blobs) do_blobs ;;
-  all) do_sdk; do_venv; do_west; do_blobs ;;
+  sdk) do_sdk ;; venv) do_venv ;; west) do_west ;; blobs) do_blobs ;; pack) do_pack ;;
+  all) do_sdk; do_venv; do_west; do_blobs; do_pack ;;
   *) echo "unknown step $what" >&2; exit 2 ;;
 esac
 echo "setup-tools: $what done"
