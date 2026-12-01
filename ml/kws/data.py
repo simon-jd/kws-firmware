@@ -3,7 +3,7 @@
 train/val: the official validation_list.txt / testing_list.txt split of the main archive. test: the official 12-class
 test archive (speech_commands_test_set_v0.02), used unchanged. _unknown_ is downsampled to the mean keyword-class size,
 _silence_ clips are random 1 s crops of _background_noise_ (scaled), same count. Train gets augmented copies (random
-shift +-100 ms, background noise mixed in). Features are cached in build/ml/cache/.
+shift +-100 ms, background noise mixed in). Features are cached in build/ml/cache/, keyed by cache_key().
 
     uv run --directory ml python -m kws.data fetch
 
@@ -200,17 +200,34 @@ def _augment(x, noises, rng, shift=1600, p_noise=0.8, noise_max=0.1):
     return out
 
 
+# The cached features depend on these sources (MFCC front end; splits, balancing, silence and augmentation).
+CACHE_SOURCES = [Path(features.__file__), Path(__file__)]
+
+
+def cache_key(n_aug: int) -> str:
+    """Hash of everything the cached features depend on: the sources above, the seed, the augmentation count, the
+    labels and the dataset archive checksums."""
+    h = hashlib.sha256()
+    for p in CACHE_SOURCES:
+        h.update(p.name.encode() + b"\0" + p.read_bytes() + b"\0")
+    h.update(json.dumps({"seed": SEED, "n_aug": n_aug, "labels": LABELS, "archives": ARCHIVES},
+                        sort_keys=True).encode())
+    return h.hexdigest()[:16]
+
+
 def build(n_aug: int = 2, force: bool = False) -> dict:
-    """Build (or load) the feature cache. Returns dict of arrays + meta."""
+    """Build (or load) the feature cache. Returns dict of arrays + meta. The cache file is named by cache_key(), so
+    a change to any input builds a new one instead of reusing stale features."""
     CACHE.mkdir(parents=True, exist_ok=True)
-    f = CACHE / f"features_aug{n_aug}.npz"
-    if f.exists() and not force:
+    key = cache_key(n_aug)
+    f, fm = CACHE / f"features_aug{n_aug}_{key}.npz", CACHE / f"features_aug{n_aug}_{key}.json"
+    if f.exists() and fm.exists() and not force:
         z = np.load(f)
-        return {k: z[k] for k in z.files} | {"meta": json.loads((CACHE / "meta.json").read_text())}
+        return {k: z[k] for k in z.files} | {"meta": json.loads(fm.read_text())}
     rng = np.random.default_rng(SEED)
     noises = _noise_bank()
     lists = split_lists()
-    meta = {"seed": SEED, "labels": LABELS}
+    meta = {"seed": SEED, "labels": LABELS, "n_aug": n_aug, "cache_key": key}
     out = {}
     for split in ("train", "val"):
         items, n_per, n_unk_all = _balance(lists[split], rng)
@@ -239,8 +256,11 @@ def build(n_aug: int = 2, force: bool = False) -> dict:
     out["y_test"] = np.array([lab for _, lab in tl], dtype=np.int64)
     out["pcm_test"] = pcm
     meta["test"] = {lab: int((out["y_test"] == i).sum()) for i, lab in enumerate(LABELS)}
-    np.savez(f, **out)
-    (CACHE / "meta.json").write_text(json.dumps(meta, indent=1))
+    tmp = f.with_name(f.name + ".tmp")
+    with open(tmp, "wb") as fh:
+        np.savez(fh, **out)
+    fm.write_text(json.dumps(meta, indent=1))
+    tmp.replace(f)  # the .npz appears last, complete
     return out | {"meta": meta}
 
 
