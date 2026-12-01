@@ -7,6 +7,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+
+import numpy as np
 
 from . import data
 from . import features as F
@@ -15,6 +18,20 @@ from . import features as F
 def c_array(b: bytes, per_line: int = 16) -> str:
     rows = [", ".join(f"0x{v:02x}" for v in b[i : i + per_line]) for i in range(0, len(b), per_line)]
     return ",\n\t".join(rows)
+
+
+def committed() -> tuple[bytes, dict]:
+    """The shipped model read back from app/model (the root artefact; build/ml is git-ignored): the .tflite bytes
+    from model_data.c and the INT8 I/O quantisation from labels.h, as a quant.json-style dict."""
+    out = data.ROOT / "app/model"
+    src = (out / "model_data.c").read_text()
+    tfl = bytes(int(v, 16) for v in re.findall(r"0x([0-9a-f]{2})", src[src.index("{") :]))
+    h = dict(re.findall(r"#define (KWS_\w+) (\S+)", (out / "labels.h").read_text()))
+    scale = lambda k: float(np.float32(h[k].rstrip("f")))  # noqa: E731  %.9g round-trips the float32 exactly
+    zp = lambda k: int(h[k].strip("()"))  # noqa: E731
+    q = {"input_scale": scale("KWS_IN_SCALE"), "input_zero_point": zp("KWS_IN_ZP"),
+         "output_scale": scale("KWS_OUT_SCALE"), "output_zero_point": zp("KWS_OUT_ZP")}
+    return tfl, q
 
 
 def main():
