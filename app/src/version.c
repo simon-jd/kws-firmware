@@ -1,8 +1,8 @@
 /* Firmware identity: the "KWS V" line the host uses to know what is actually running. */
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>
-#include <zephyr/app_version.h>
 
+#include "kws_git.h" /* generated on every build: app/cmake/kws_git.cmake */
 #include "version.h"
 #include "model_data.h"
 
@@ -44,6 +44,6 @@ int kws_running_slot(void)
 void kws_print_version(void)
 {
 	printk("KWS V fw=%s git=%s slot=%d img=%s clk=%u model=%s\n", KWS_FW_VERSION,
-	       STRINGIFY(APP_BUILD_VERSION), kws_running_slot(), kws_image_state(),
+	       KWS_GIT_DESCRIBE, kws_running_slot(), kws_image_state(),
 	       (unsigned int)sys_clock_hw_cycles_per_sec(), KWS_MODEL_SHA8);
 }

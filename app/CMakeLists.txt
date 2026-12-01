@@ -54,6 +54,18 @@ target_include_directories(app PRIVATE src model)
 # Banner version = the version the image is signed with (app_version.h always reads app/VERSION).
 target_compile_definitions(app PRIVATE KWS_FW_VERSION="${APP_VERSION_STRING}")
 
+# Banner git= = the commit of this tree, -dirty with uncommitted changes. Recomputed on every build: Zephyr's
+# app_version.h (APP_BUILD_VERSION) is regenerated only when VERSION or Zephyr's own git index changes, so it stayed
+# at the commit of a build directory's first configure.
+find_package(Git QUIET)
+set(kws_git_h ${ZEPHYR_BINARY_DIR}/include/generated/kws_git.h)
+add_custom_target(kws_git_describe
+  COMMAND ${CMAKE_COMMAND} -DGIT=${GIT_EXECUTABLE} -DSRC=${CMAKE_CURRENT_SOURCE_DIR} -DOUT=${kws_git_h}
+          -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/kws_git.cmake
+  BYPRODUCTS ${kws_git_h}
+  COMMENT "Recording the source commit for the banner")
+add_dependencies(app kws_git_describe)
+
 if(CONFIG_KWS_SELFTEST)
   target_sources(app PRIVATE src/selftest.c)
   # Expected top label per window of the known clip, from the host evaluation.
