@@ -30,6 +30,7 @@ def test_banner(ctx, boot):
     assert str(v["clip"]) == CLIP_CRC, (
         f"clip={v['clip']}, app/audio/clip.bin is {CLIP_CRC}: program the audio partition "
         "(scripts/flash.sh --clip-only, or board-test.sh --flash-clip)")
+    assert v["slots"] >= 2, v
     if ctx.qemu:
         assert v["slot"] == -1 and v["img"] == "none"
     else:

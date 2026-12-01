@@ -44,7 +44,7 @@ int kws_running_slot(void)
 
 void kws_print_version(void)
 {
-	/* clip=: CRC-32 of the known clip the timer path replays (none on stream builds). */
+	/* clip=: CRC-32 of the known clip the timer path replays (none on stream builds); slots=: ring size. */
 #if defined(CONFIG_KWS_INPUT_TIMER)
 	char clip[9];
 
@@ -53,7 +53,8 @@ void kws_print_version(void)
 	const char *clip = "none";
 #endif
 
-	printk("KWS V fw=%s git=%s slot=%d img=%s clk=%u model=%s clip=%s\n", KWS_FW_VERSION,
+	printk("KWS V fw=%s git=%s slot=%d img=%s clk=%u model=%s clip=%s slots=%u\n", KWS_FW_VERSION,
 	       KWS_GIT_DESCRIBE, kws_running_slot(), kws_image_state(),
-	       (unsigned int)sys_clock_hw_cycles_per_sec(), KWS_MODEL_SHA8, clip);
+	       (unsigned int)sys_clock_hw_cycles_per_sec(), KWS_MODEL_SHA8, clip,
+	       (unsigned int)CONFIG_KWS_RING_SLOTS);
 }

@@ -13,7 +13,7 @@ tests:
     harness_config:
       type: one_line
       regex:
-        - "KWS V fw=0\\.1\\.0 git=\\S+ slot=-1 img=none clk=\\d+ model=\\S+ clip=[0-9a-f]{8}"
+        - "KWS V fw=0\\.1\\.0 git=\\S+ slot=-1 img=none clk=\\d+ model=\\S+ clip=[0-9a-f]{8} slots=\\d+"
   kws.app.pipeline:
     # Known clip through the whole pipeline; overload (kws inject) and recovery. See tests/app.
     platform_allow:
