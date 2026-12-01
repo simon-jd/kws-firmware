@@ -84,18 +84,15 @@ def test_trained_artifact_matches_export():
 
 
 @pytest.mark.skipif(not (data.ROOT / "app/audio/clip.bin").exists(), reason="clip not generated yet")
-def test_known_clip_artifacts():
-    """clip.bin fits the audio partition; expected_results.csv reproduces from clip.bin + the committed model."""
-    import csv
-
+def test_known_clip_artifacts(tmp_path):
+    """clip.bin fits the audio partition; both expected CSVs regenerate byte for byte from clip.bin + the committed
+    model (what `kws.clip --committed --expected-only` writes)."""
     from kws import clip
 
     pcm = np.frombuffer((data.ROOT / "app/audio/clip.bin").read_bytes(), dtype="<i2")
     assert len(pcm) == clip.N and pcm.nbytes <= clip.AUDIO_PARTITION
-    with open(data.ROOT / "app/audio/expected_results.csv") as f:
-        rows = list(csv.DictReader(f))
-    assert len(rows) == clip.N // clip.STRIDE
     tfl, q = export.committed()
-    again = clip.expected(pcm.copy(), tfl, q)
-    assert [r["top"] for r in rows] == [r["top"] for r in again]
-    assert [int(r["score"]) for r in rows] == [r["score"] for r in again]
+    rows = clip.write_expected(tmp_path, pcm, tfl, q)
+    assert len(rows) == clip.N // clip.STRIDE
+    for name in ("expected_results.csv", "expected_features.csv"):
+        assert (tmp_path / name).read_bytes() == (data.ROOT / "app/audio" / name).read_bytes(), name
