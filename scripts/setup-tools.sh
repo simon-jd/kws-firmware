@@ -17,22 +17,29 @@ SDK_DIR="$ROOT/.tools/zephyr-sdk-${SDK_VER}"
 PACK="NXP.MCXN947_DFP"            # pyocd target pack for mcxn947 (docs/versions.md)
 PACK_VER=26.09.00
 DL="$ROOT/.tools/dl"
+# sha256 of the SDK release assets, kept here (docs/versions.md) rather than trusted from the release's sha256.sum
+SDK_SUMS="ca9bc0ff66fafca1dac9d592a36d953cf16d096a9d09b1c0357f021cf9f6a7eb  zephyr-sdk-${SDK_VER}_linux-x86_64_minimal.tar.xz
+21b85981cb5a1818d9bc53d82af80f208946ec038b982ff1907287572ed3a634  toolchain_gnu_linux-x86_64_arm-zephyr-eabi.tar.xz
+4d90f2d9a42802bc76bfaacd2bb52e6c30a046a425148e1ed1a7311cb66bde60  hosttools_linux-x86_64.tar.xz"
 what="${1:-all}"
 
 fetch() {  # fetch <asset>
   local f="$1"
   if [ ! -f "$DL/$f" ]; then curl -fL --retry 3 -o "$DL/$f.part" "$SDK_URL/$f" && mv "$DL/$f.part" "$DL/$f"; fi
-  (cd "$DL" && grep " $f\$" sha256.sum | sha256sum -c --quiet -) || { echo "checksum FAILED for $f" >&2; exit 1; }
+  (cd "$DL" && grep " $f\$" <<<"$SDK_SUMS" | sha256sum -c --quiet -) || { echo "checksum FAILED for $f" >&2; exit 1; }
 }
 
 do_sdk() {
   mkdir -p "$DL"
-  [ -f "$DL/sha256.sum" ] || curl -fL --retry 3 -o "$DL/sha256.sum" "$SDK_URL/sha256.sum"
   fetch "zephyr-sdk-${SDK_VER}_linux-x86_64_minimal.tar.xz"
   fetch "toolchain_gnu_linux-x86_64_arm-zephyr-eabi.tar.xz"
   fetch "hosttools_linux-x86_64.tar.xz"
   if [ ! -d "$SDK_DIR" ]; then
-    tar -xf "$DL/zephyr-sdk-${SDK_VER}_linux-x86_64_minimal.tar.xz" -C "$ROOT/.tools"
+    # Extract beside it and move into place, so an interrupted extraction never leaves a partial $SDK_DIR.
+    local tmp="$ROOT/.tools/.sdk-extract"
+    rm -rf "$tmp" && mkdir -p "$tmp"
+    tar -xf "$DL/zephyr-sdk-${SDK_VER}_linux-x86_64_minimal.tar.xz" -C "$tmp"
+    mv "$tmp/zephyr-sdk-${SDK_VER}" "$SDK_DIR" && rmdir "$tmp"
   fi
   if [ ! -e "$SDK_DIR/.kws-arm-done" ]; then
     mkdir -p "$SDK_DIR/gnu"

@@ -7,7 +7,7 @@ manifest:
   projects:
     - name: zephyr
       remote: zephyrproject-rtos
-      revision: v4.5.0
+      revision: 41d10b59730406bbab4ca9f1fbbe9e96aafb4966  # v4.5.0 (pinned by commit; tags can move)
       path: zephyr
       import:
         path-prefix: external

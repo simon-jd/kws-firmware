@@ -9,7 +9,7 @@ name=$1; shift
 mkdir -p build/logs
 log=build/logs/$name.log
 set +e
-flock /var/tmp/rtx4090.lock uv run --directory ml python -m "$@" > "$log" 2>&1
+flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m "$@" > "$log" 2>&1
 rc=$?
 set -e
 echo "[$name] exit $rc, log $log"

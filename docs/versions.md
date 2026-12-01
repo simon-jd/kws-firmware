@@ -8,7 +8,7 @@ Every tool, firmware component, model and dataset used by this repo. Each task u
 | Python | 3.14.4 (system); uv 0.13.5 | system | 2026-11-25 |
 | CMake / Ninja | 4.2.3 / 1.13.2 | system | 2026-11-25 |
 | Zephyr | v4.5.0 = `41d10b59730406bbab4ca9f1fbbe9e96aafb4966` | github.com/zephyrproject-rtos/zephyr (manifest/west.yml) | 2026-11-25 |
-| Zephyr SDK | 1.0.1: minimal `ca9bc0ff…a7eb`, arm-zephyr-eabi `21b85981…a634`, hosttools `4d90f2d9…de60` (sha256, match release sha256.sum) | github.com/zephyrproject-rtos/sdk-ng releases | 2026-11-25 |
+| Zephyr SDK | 1.0.1: minimal `ca9bc0ff66fafca1dac9d592a36d953cf16d096a9d09b1c0357f021cf9f6a7eb`, arm-zephyr-eabi `21b85981cb5a1818d9bc53d82af80f208946ec038b982ff1907287572ed3a634`, hosttools `4d90f2d9a42802bc76bfaacd2bb52e6c30a046a425148e1ed1a7311cb66bde60` (sha256, match release sha256.sum; checked by `scripts/setup-tools.sh`) | github.com/zephyrproject-rtos/sdk-ng releases | 2026-11-25 |
 | arm-zephyr-eabi-gcc | 14.3.0 (Zephyr SDK 1.0.1) | SDK | 2026-11-25 |
 | QEMU | 10.0.2 (SDK host tools) | SDK | 2026-11-25 |
 | west / pyocd / pytest / pyserial | 1.5.0 / 0.46.1 / 9.2.0 / 3.5 (.venv, Python 3.12) | PyPI via uv | 2026-11-25 |

@@ -31,3 +31,40 @@ def test_constraints_cover_the_pins():
     for d in deps:
         name, ver = d.split("==")
         assert cons.get(name) == ver, name
+
+
+def _read(rel):
+    return (ROOT / rel).read_text()
+
+
+def test_zephyr_pinned_by_commit():
+    import yaml
+
+    projects = {p["name"]: p for p in yaml.safe_load(_read("manifest/west.yml"))["manifest"]["projects"]}
+    rev = projects["zephyr"]["revision"]
+    assert re.fullmatch(r"[0-9a-f]{40}", rev), rev
+    assert f"| Zephyr | v4.5.0 = `{rev}` |" in _read("docs/versions.md")
+
+
+def test_sdk_checksums_embedded_in_full():
+    """setup-tools checks the SDK archives against sha256 values of its own (not the release's sha256.sum alone),
+    and versions.md records the same full values."""
+    setup, versions = _read("scripts/setup-tools.sh"), _read("docs/versions.md")
+    sums = dict((f, h) for h, f in re.findall(r"\b([0-9a-f]{64})  (\S+\.tar\.xz)\b", setup))
+    assert set(sums) == {"zephyr-sdk-${SDK_VER}_linux-x86_64_minimal.tar.xz",
+                         "toolchain_gnu_linux-x86_64_arm-zephyr-eabi.tar.xz", "hosttools_linux-x86_64.tar.xz"}
+    for h in sums.values():
+        assert h in versions
+
+
+def test_uv_run_locked_and_twister_clobbers():
+    """ml/uv.lock is never re-locked silently, and twister output dirs are reused instead of piling up."""
+    for rel in ("scripts/ci.sh", "scripts/gpu.sh"):
+        for line in _read(rel).splitlines():
+            if "uv run" in line:
+                assert "uv run --locked" in line, (rel, line)
+    lines = _read("scripts/ci.sh").splitlines()
+    for i, line in enumerate(lines):
+        if "west twister" in line:
+            cmd = line + (lines[i + 1] if line.rstrip().endswith("\\") else "")
+            assert "--clobber-output" in cmd, cmd
