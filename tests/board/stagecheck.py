@@ -2,15 +2,23 @@
 
 No console and no board. The milestone test reads the lines; a host test can
 feed a synthetic console.
+
+The firmware reads rep_lost when it prints an S line, not when it takes the
+snapshot. A report lost between a snapshot and its print is counted on the
+other side of the capture. Near S0 this makes the checks stricter: the loss is
+not in the capture's rep_lost, so the R count fails instead of noting it. Near
+S1 a complete capture can carry rep_lost; the R count, the inf_us sum and the
+consecutive-window check are then skipped, and two notes say so.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 
 from checks import invariants
 from kwsboard import record
-from kwshost.stages import stage_breakdown
+from kwshost.stages import format_breakdown, stage_breakdown
 
 # Periodic S lines follow a result whose win_run is a multiple of CONFIG_KWS_STATS_EVERY
 # (the default is 10), same as the realtime board tests.
@@ -90,16 +98,33 @@ def check_capture(
     s0: dict,
     s1: dict,
     baud: int | None = None,
+    note: Callable[[str], None] | None = None,
 ) -> tuple[dict, list[str]]:
     """Stage breakdown of the capture, plus notes.
 
     Raises AssertionError naming the failing check and including the breakdown.
     `baud` is the board console baud; QEMU passes None and the UART ratio is
     not checked.
+
+    When `note` is given it is called with the breakdown, and then with the
+    UART ratio when `baud` is set, both before the checks. Each later note is
+    passed to it when produced. The returned list is the skip notes and, when
+    `baud` is set, the ratio note after them. The breakdown is not in that list.
     """
     rs = r_between(lines, s0_at, s1_at)
     b = stage_breakdown(s0, s1, rs)
     notes: list[str] = []
+    if note is not None:
+        note(format_breakdown(b))
+
+    ratio = 0.0
+    ratio_note: str | None = None
+    if baud is not None:
+        nbytes = report_bytes(lines, s0_at, s1_at)
+        ratio = b["rep_us"] / (nbytes * 10 / baud * 1e6)
+        ratio_note = f"rep/line={ratio:.3f} bytes={nbytes} baud={baud}"
+        if note is not None:
+            note(ratio_note)
 
     errs = invariants(s1, recovered=False)
     if errs:
@@ -127,9 +152,10 @@ def check_capture(
         if abs(b["inf_us"] - b["inf_us_sum"]) > b["windows"]:
             _fail("inf_us sum", b)
     else:
-        notes.append(
-            f"skip R count and inf_us sum: the report queue dropped {b['rep_lost']} messages"
-        )
+        text = f"skip R count and inf_us sum: the report queue dropped {b['rep_lost']} messages"
+        notes.append(text)
+        if note is not None:
+            note(text)
 
     if b["r_count"] > 0:
         if rs[-1] != last_r_before(lines, s1_at):
@@ -153,12 +179,13 @@ def check_capture(
                 why.append(f"drop {s0['drop']} -> {s1['drop']}")
             if b["rep_lost"] != 0:
                 why.append(f"rep_lost {b['rep_lost']}")
-            notes.append("consecutive-window check skipped: " + "; ".join(why))
+            text = "consecutive-window check skipped: " + "; ".join(why)
+            notes.append(text)
+            if note is not None:
+                note(text)
 
-    if baud is not None:
-        nbytes = report_bytes(lines, s0_at, s1_at)
-        ratio = b["rep_us"] / (nbytes * 10 / baud * 1e6)
-        notes.append(f"rep/line={ratio:.3f} bytes={nbytes} baud={baud}")
+    if ratio_note is not None:
+        notes.append(ratio_note)
         # t_rep covers S0 (printed after its snapshot) and every report line
         # before S1 (printed after its snapshot): the R, S and F lines and the
         # U verdict line. 10 bit times per byte at `baud`. No lower bound.
