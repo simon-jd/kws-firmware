@@ -13,7 +13,8 @@ probe_inventory() {
   awk -F '[[:blank:]][[:blank:]]+' '
     function finish_row() {
       if (row == "" || uid == "") return
-      if (frdm) state = failed ? "fault" : (target == "n/a" ? "check" : "ready")
+      if (incompatible_part) state = "other"
+      else if (frdm) state = failed ? "fault" : (target == "n/a" ? "check" : "ready")
       else if (foreign_model) state = "other"
       else state = failed ? "unknown-fault" : "unknown"
       print state "\t" uid "\t" row
@@ -32,7 +33,13 @@ probe_inventory() {
       failed = 0
       foreign_model = (name ~ /frdm-/)
       uid = $3
-      target = $4
+      target = tolower($4)
+      sub(/^[^[:alnum:]]+[[:blank:]]+/, "", target)  # Drop the optional target-pack availability mark.
+      # DAP_Info can supply a part number even when the board name is absent.
+      # A compatible chip alone does not identify the kit. A different part excludes it.
+      incompatible_part = (target ~ /^[a-z][a-z0-9_-]*[0-9][a-z0-9_-]*$/ &&
+                           target !~ /^(cortex|armcm|armv)/ &&
+                           target !~ /^mcxn947([^0-9]|$)/)
       frdm = (name ~ /(^| )frdm-mcxn947( |$)/)
       next
     }
@@ -108,18 +115,51 @@ read_usb_properties() {
   done < <(udevadm info --query=property --name="$1" 2>/dev/null)
 }
 
+# Match the selected VCOM to the current USB node, using both parent paths
+# when available. The sole MCU-Link is the fallback when no serial is known.
+vcom_matches_node() {
+  [[ -e "$tty" ]] || return 1
+  if [[ -n "$devpath" && -n "$tty_devpath" ]]; then
+    [[ "$tty_devpath" == "$devpath/"* ]]
+  elif [[ -z "$serial" ]]; then
+    (( link_count == 1 ))
+  elif [[ -n "$vcom_serial" ]]; then
+    [[ "$vcom_serial" == "$serial" ]]
+  else
+    [[ "$vcom_by_id" == *_"$serial" ]]
+  fi
+}
+
 absent() {
   echo "BOARD: absent ($1)"
   exit 2
 }
 
-usb=$(lsusb -d 1fc9: 2>&1)
-usb_rc=$?
-# usbutils returns 1 without a diagnostic when the filter has no matches.
-if (( usb_rc == 1 )) && [[ -z "$usb" ]]; then absent "lsusb -d 1fc9: is empty"; fi
+only_libusb_trace() {
+  awk '
+    /^[[:space:]]*$/ || /^-+$/ || /^\[timestamp\] \[threadID\] facility level / { next }
+    /^(\[[^]]+\][[:space:]]+)*libusb: (debug|info) / { next }
+    { exit 1 }
+  '
+}
+
+# Read one enumeration. fd 3 carries device rows directly, followed by the
+# separately captured stderr and exit status. NUL delimits the three fields.
+mapfile -d '' -t listing < <(
+  exec 3>&1
+  diagnostic=$(lsusb -d 1fc9: 2>&1 >&3)
+  printf '\0%s\0%d\0' "$diagnostic" "$?"
+)
+usb=${listing[0]}
+usb_error=${listing[1]}
+usb_rc=${listing[2]}
+if (( usb_rc == 1 )) && [[ -z "$usb" ]] && only_libusb_trace <<< "$usb_error"; then
+  absent "lsusb -d 1fc9: is empty"
+fi
 if (( usb_rc != 0 )); then
   echo "BOARD: USB enumeration failed (lsusb -d 1fc9:, exit $usb_rc)"
   [[ -z "$usb" ]] || printf '%s\n' "$usb"
+  [[ -z "$usb_error" ]] || printf '%s\n' "$usb_error"
   echo "BLOCKED: Check that lsusb is installed and libusb can enumerate USB devices, then retry."
   exit 3
 fi
@@ -139,16 +179,15 @@ fi
 
 # The VID is shared with downloaders. Even the MCU-Link PID is shared across
 # FRDM kits. Use the product descriptor, then the probe's board info if needed.
-link_count=0
+mapfile -t links < <(awk '$1 == "Bus" && $3 == "Device" && $5 == "ID" &&
+    ($6 == "1fc9:0143" || tolower($0) ~ /mcu-link/)' <<< "$usb")
+link_count=${#links[@]}
 candidates=()
 declare -A usb_rows usb_uids usb_models
 tty_parent=""
 target_model='(^|[^[:alnum:]])frdm-mcxn947([^[:alnum:]]|$)'
-while IFS= read -r line; do
-  read -r bus_label bus dev_label dev id_label vid_pid description <<< "$line"
-  [[ $bus_label == Bus && $dev_label == Device && $id_label == ID ]] || continue
-  [[ $vid_pid == 1fc9:0143 || ${description,,} == *mcu-link* ]] || continue
-  ((link_count++))
+for line in "${links[@]}"; do
+  read -r _ bus _ dev _ _ description <<< "$line"
   node=/dev/bus/usb/$bus/${dev%:}
   read_usb_properties "$node"
   if [[ -n "$devpath" ]]; then
@@ -156,7 +195,7 @@ while IFS= read -r line; do
     [[ ! -r "/sys$devpath/serial" ]] || IFS= read -r serial < "/sys$devpath/serial"
   fi
   model="${product,,} ${description,,}"
-  if [[ -n "$devpath" && "$tty_devpath" == "$devpath/"* ]]; then
+  if vcom_matches_node; then
     tty_parent=$node
     if [[ $model != *frdm-* ]]; then model+=" ${vcom,,}"; fi
     serial=${serial:-$vcom_serial}
@@ -171,7 +210,7 @@ while IFS= read -r line; do
   candidates+=("$node")
   usb_rows[$node]=$line
   usb_uids[$node]=$serial
-done <<< "$usb"
+done
 
 absent_reason="no FRDM-MCXN947 MCU-Link in lsusb -d 1fc9:"
 (( ${#candidates[@]} )) || absent "$absent_reason"

@@ -519,3 +519,75 @@ def test_list_failure_still_checks_usb_access_for_the_serial_in_by_id(tmp_path, 
     assert r.returncode == 3 and "backend unavailable" in r.stdout, r.stdout
     assert ("install this udev rule" in _hint(r.stdout)[0]) == permission_hint
     assert not any(line.startswith("USB:") and "/998 " in line for line in r.stdout.splitlines())
+
+
+@pytest.mark.parametrize("parent", [None, "999"], ids=["udev-unavailable", "usb-parent"])
+def test_single_named_vcom_identifies_inaccessible_generic_usb(tmp_path, parent):
+    devices = [("999", "MCU-Link", "")] if parent else []
+    error = "[Errno 13] Permission denied while trying to interrogate a USB device (VID=1fc9 PID=0143)"
+    r = _detect(tmp_path, usb=GENERIC_LINK, usb_products=devices, vcom_usb=parent,
+                property_rc=0 if parent else 1, access="r", probes=error)
+    assert r.returncode == 3 and r.stdout.startswith("BOARD: present"), r.stdout
+    assert "NOT writable" in r.stdout and error in r.stdout
+    assert all(rule in r.stdout for rule in RULES)
+    assert "install this udev rule" in _hint(r.stdout)[0]
+
+
+def test_named_vcom_does_not_identify_a_usb_node_with_a_different_serial(tmp_path):
+    r = _detect(tmp_path, usb=GENERIC_LINK, usb_products=[("999", "MCU-Link", "OTHER-UID")],
+                access="r", probes="No available debug probes are connected")
+    assert r.returncode == 3 and "NOT writable" in r.stdout, r.stdout
+    assert "install this udev rule" not in r.stdout
+
+
+@pytest.mark.parametrize("known_serial", [True, False], ids=["usb-serial", "no-properties"])
+@pytest.mark.parametrize("target", ["mcxn236", "✖︎ mcxn236vdft", "✔︎ lpc55s69"])
+def test_foreign_part_without_optional_board_name_is_absent(tmp_path, known_serial, target):
+    part = target.split()[-1].upper()
+    row = f"0   NXP MCU-Link CMSIS-DAP   OTHER-UID   {target}\n      NXP   Generic {part}"
+    devices = [("999", "MCU-Link", "OTHER-UID")] if known_serial else []
+    r = _detect(tmp_path, usb=GENERIC_LINK, usb_products=devices, probes=f"{HEADER}\n{row}",
+                vcom_names=(GENERIC_OTHER_PORT,), property_rc=0 if known_serial else 1)
+    assert r.returncode == 2 and r.stdout.startswith("BOARD: absent"), r.stdout
+
+
+@pytest.mark.parametrize("target", ["n/a", "unknown", "cortex_m", "✖︎ ARMCM33", "✖︎ mcxn947vdft"])
+def test_unidentified_kit_is_not_excluded_on_generic_or_compatible_target(tmp_path, target):
+    row = f"0   NXP MCU-Link   OTHER-UID   {target}"
+    r = _detect(tmp_path, usb=GENERIC_LINK, probes=f"{HEADER}\n{row}", vcom_names=(GENERIC_OTHER_PORT,))
+    assert r.returncode == 3 and r.stdout.startswith("BOARD: present"), r.stdout
+    assert "READY" not in r.stdout
+
+
+def test_unlisted_generic_node_is_not_excluded_by_one_foreign_part(tmp_path):
+    probes = f"{HEADER}\n0   NXP MCU-Link   OTHER-UID   ✖︎ mcxn236\n      NXP   Generic MCXN236"
+    r = _detect(tmp_path, usb=GENERIC_LINK + "\n" + GENERIC_PEER, probes=probes,
+                vcom_names=(GENERIC_OTHER_PORT,), property_rc=1)
+    assert r.returncode == 3 and r.stdout.startswith("BOARD: present"), r.stdout
+    assert "OTHER-UID" in r.stdout and "READY" not in r.stdout
+
+
+LIBUSB_DEBUG_LOG = (
+    "[timestamp] [threadID] facility level [function call] <message>\n"
+    "--------------------------------------------------------------------------------\n"
+    "[ 0.000014] [00242300] libusb: debug [libusb_get_device_list]  "
+)
+
+
+@pytest.mark.parametrize("error", ["", "unable to initialize libusb: -99",
+                                  "[ 0.000015] [00242300] libusb: error [op_init] cannot open usbfs"])
+def test_lsusb_empty_listing_with_debug_output(tmp_path, error):
+    diagnostic = LIBUSB_DEBUG_LOG + ("\n" + error if error else "")
+    r = _detect(tmp_path, usb="", usb_rc=1, usb_error=diagnostic)
+    assert not (tmp_path / "pyocd-called").exists()
+    if error:
+        assert r.returncode == 3 and error in r.stdout, r.stdout
+        assert "exit 1" in r.stdout and "lsusb" in _hint(r.stdout)[0]
+    else:
+        assert r.returncode == 2 and r.stdout.startswith("BOARD: absent"), r.stdout
+
+
+def test_debug_output_on_stderr_cannot_supply_a_usb_device(tmp_path):
+    r = _detect(tmp_path, usb="", usb_error=LIBUSB_DEBUG_LOG + "\n" + LSUSB)
+    assert r.returncode == 2 and r.stdout.startswith("BOARD: absent"), r.stdout
+    assert not (tmp_path / "pyocd-called").exists()
