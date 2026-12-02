@@ -283,11 +283,12 @@ class Console:
             self.note(f"{label}: {line}")
 
     def settle_as_notes(self, label: str, wait: float = SETTLE_S, late: float | None = None) -> None:
-        """Log lines as notes, like drain_as_notes, until no boot is printing its banner and none has started for
-        `late` seconds (default LATE_BOOT_S). A boot is printing its banner from a boot-start line until its KWS V
-        line; such a boot is waited for at most `wait` seconds from its start. A boot that starts within `late`
-        seconds (the runner's boot when its reset lands after flash.sh returns) is waited for the same way. A reset
-        after this does not catch a boot half way through its banner."""
+        """Log lines as notes, like drain_as_notes, until no boot is printing its banner and `late` seconds (default
+        LATE_BOOT_S) have passed since the call; there is no rolling quiet period after that. A boot is printing its
+        banner from a boot-start line until its KWS V line; such a boot is waited for at most `wait` seconds from its
+        start. A boot that starts within `late` seconds (the runner's boot when its reset lands after flash.sh
+        returns) is waited for the same way. A reset after this does not catch a boot half way through its
+        banner."""
         late = LATE_BOOT_S if late is None else late
         open_boot = False
         quiet_end = time.monotonic() + late  # no boot open: listen for a late boot-start until then
