@@ -36,8 +36,10 @@ REP_FE_SHARE = 0.05
 # injected when its inf_us is this far above the largest inject-0 inf_us.
 INJECT_SEEN_US = 40_000
 
-# Start of an R or S record anywhere on a line.
-_RS = re.compile(r"KWS [RS] ")
+# Start of an R or S record anywhere on a line: the type and its first field,
+# so that text such as the shell help for `kws stats` ("print a KWS S line")
+# is not taken for a record.
+_RS = re.compile(r"KWS R w=|KWS S rx=")
 
 
 def _record(line: str) -> tuple[str, dict] | None:
