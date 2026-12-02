@@ -46,12 +46,15 @@ HALTED, RUNNING = "halted", "running"
 
 class FakeTarget:
     """A core that, once resumed from reset, reaches ENTRY (lr = RET | 1) after `pre` cycles and then RET after the
-    run's call cycles. It halts only at a set breakpoint; CYCCNT counts only while running and only when DEMCR.TRCENA
-    and DWT_CTRL.CYCCNTENA are set. Runs listed in `miss_entry`/`miss_return` never reach that point."""
+    run's call cycles. It halts at a set breakpoint; CYCCNT counts only while running and only when DEMCR.TRCENA
+    and DWT_CTRL.CYCCNTENA are set. Runs listed in `miss_entry`/`miss_return` never reach that point. A run listed in
+    `halt_elsewhere` as {run: (phase, pc)} halts at that pc instead, half way to the point of that phase ("entry" or
+    "return"), the way a fault caught by the debugger or another debug halt would stop the core."""
 
-    def __init__(self, calls, starts=None, miss_entry=(), miss_return=(), pre=12_345):
+    def __init__(self, calls, starts=None, miss_entry=(), miss_return=(), halt_elsewhere=None, pre=12_345):
         self.calls, self.starts, self.pre = list(calls), list(starts or [0] * len(calls)), pre
         self.miss_entry, self.miss_return = set(miss_entry), set(miss_return)
+        self.halt_elsewhere = dict(halt_elsewhere or {})
         self.run = 0
         self.mem = {CLK_ADDR: CLK}
         self.bps: set[int] = set()
@@ -80,15 +83,29 @@ class FakeTarget:
         if self.mem[ic.DEMCR] & ic.TRCENA and self.mem[ic.DWT_CTRL] & ic.CYCCNTENA:
             self.mem[ic.DWT_CYCCNT] = (self.mem[ic.DWT_CYCCNT] + n) & 0xFFFFFFFF
 
+    def _halt_elsewhere(self, phase, cycles):
+        where = self.halt_elsewhere.get(self.run)
+        if where is None or where[0] != phase:
+            return False
+        self._tick(cycles // 2)
+        self.state, self.pc, self.lr = HALTED, where[1], 0xFFFFFFF9  # lr: an exception return value
+        del self.halt_elsewhere[self.run]  # once per run
+        return True
+
     def resume(self):
         self.state = RUNNING
-        if self.pc != ENTRY:
+        if self.pc != ENTRY:  # on to the entry
+            if self._halt_elsewhere("entry", self.pre):
+                return
             if ENTRY in self.bps and self.run not in self.miss_entry:
                 self._tick(self.pre)
                 self.state, self.pc, self.lr = HALTED, ENTRY, RET | 1
-        elif RET in self.bps and self.run not in self.miss_return:
-            self._tick(self.calls[self.run - 1])
-            self.state, self.pc = HALTED, RET
+        else:  # on to the return address
+            if self._halt_elsewhere("return", self.calls[self.run - 1]):
+                return
+            if RET in self.bps and self.run not in self.miss_return:
+                self._tick(self.calls[self.run - 1])
+                self.state, self.pc = HALTED, RET
 
     def get_state(self):
         return self.state
@@ -122,10 +139,36 @@ def test_a_run_that_misses_a_breakpoint_is_left_out_and_fails_the_verdict(capsys
     assert "runs 2/4" in capsys.readouterr().out
 
 
+FAULT = 0x10000A3C  # a HardFault handler, say: the debugger can halt there (vector catch) or anywhere else
+
+
+def test_a_halt_away_from_the_breakpoints_is_not_timed(capsys):
+    # run 2 halts before reaching the entry, run 3 inside the call: neither is a timed call, whatever CYCCNT says
+    t = FakeTarget([10, 20, 30_000, 40], halt_elsewhere={2: ("entry", FAULT), 3: ("return", FAULT)})
+    got, clk = ic.time_calls(t, ENTRY, CLK_ADDR, 4, 0.05, HALTED)
+    assert got == [10, 40]
+    out = capsys.readouterr().out
+    assert "run 2: no stop at the entry within 0.05 s" in out
+    assert f"run 3: no stop at the return address 0x{RET:08x} within 0.05 s" in out
+    assert "15000 cycles" not in out  # run 3's partial count
+    assert not t.bps
+    assert ic.verdict(ic.INVOKE, got, 4, clk) == 1
+
+
+def test_breakpoints_are_removed_when_the_last_run_misses_one():
+    for kw in ({"miss_entry": {2}}, {"halt_elsewhere": {2: ("entry", FAULT)}},
+               {"miss_return": {2}}, {"halt_elsewhere": {2: ("return", FAULT)}}):
+        t = FakeTarget([10, 20], **kw)
+        got, _ = ic.time_calls(t, ENTRY, CLK_ADDR, 2, 0.05, HALTED)
+        assert got == [10], kw
+        assert not t.bps, kw
+
+
 def test_no_timed_run_fails_and_no_clock_address_gives_no_time(capsys):
     t = FakeTarget([10], miss_entry={1})
     got, clk = ic.time_calls(t, ENTRY, None, 1, 0.05, HALTED)
     assert (got, clk) == ([], None)
+    assert not t.bps
     assert ic.verdict(ic.INVOKE, got, 1, clk) == 1
     t = FakeTarget([10])
     got, clk = ic.time_calls(t, ENTRY, None, 1, 0.05, HALTED)
