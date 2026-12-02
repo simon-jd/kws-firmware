@@ -128,6 +128,7 @@ def _run_flash(tmp_path: Path, args: list[str], fail_first: int = 0, fail_text: 
     env["FLASH_FAKE_LOG"] = str(log)
     env["FLASH_FAKE_FAIL_FIRST"] = str(fail_first)
     env["FLASH_FAKE_FAIL_TEXT"] = fail_text
+    env["KWS_FLASH_LOG"] = str(tmp_path / "flash.log")  # not the checkout's build/logs/flash.log
     result = subprocess.run(
         ["bash", "scripts/flash.sh", *args],
         cwd=ROOT, env=env, capture_output=True, text=True, timeout=60, check=False,
@@ -338,3 +339,18 @@ def test_flash_sh_does_not_repeat_other_programming_errors(tmp_path):
     result, calls = _run_flash(tmp_path, ["-r", "pyocd", "--clip", str(build)], 99, "No connected debug probes")
     assert result.returncode != 0
     assert len(_programmed(calls)) == 1 and _west(calls) == [], calls
+
+
+def test_flash_sh_log_goes_where_kws_flash_log_says(tmp_path):
+    """The tests point KWS_FLASH_LOG at tmp_path: a checkout's build/logs/flash.log keeps the last real
+    flash (bring-up evidence is taken from it) however often ci.sh fast runs these tests."""
+    real = ROOT / "build" / "logs" / "flash.log"
+    before = (real.stat().st_mtime_ns, real.read_bytes()) if real.exists() else None
+    build = tmp_path / "img"
+    _write(build, "sysbuild", _dts("0x194000"))
+    result, calls = _run_flash(tmp_path, ["-r", "pyocd", "--clip-only", str(build)])
+    assert result.returncode == 0, result.stdout + result.stderr
+    log = (tmp_path / "flash.log").read_text()
+    assert log.startswith("+ ") and "--base-address 0x194000" in log, log
+    after = (real.stat().st_mtime_ns, real.read_bytes()) if real.exists() else None
+    assert after == before

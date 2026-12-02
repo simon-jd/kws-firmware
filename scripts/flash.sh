@@ -5,7 +5,7 @@
 #   bash scripts/flash.sh [-r pyocd|linkserver] --reset                   reset, no programming
 # The clip (app/audio/clip.bin, raw int16) lives in the 'audio' partition. --clip and --clip-only take its
 # address from that build's zephyr.dts (scripts/lib/clip_addr.sh). --clip-only defaults to build/app-frdm-mcuboot.
-# Images never overwrite the clip. Log: build/logs/flash.log.
+# Images never overwrite the clip. Log: build/logs/flash.log, or $KWS_FLASH_LOG (the host tests use their own).
 set -uo pipefail
 cd "$(dirname "$0")/.."
 . scripts/env.sh
@@ -33,8 +33,8 @@ LS_DEVICE=MCXN947:FRDM-MCXN947    # LinkServer device:board
 # programming stops the core early in MCUboot, where programming works. Used for every pyocd programming call.
 PYOCD_PROG_OPTS=(-Oreset_type=hardware -Oload.pre_reset=hardware)
 DEFAULT_CLIP_BUILD=build/app-frdm-mcuboot
-log=build/logs/flash.log
-mkdir -p build/logs
+log=${KWS_FLASH_LOG:-build/logs/flash.log}
+mkdir -p "$(dirname "$log")"
 : > "$log"
 
 run() { echo "+ $*" >> "$log"; "$@" >> "$log" 2>&1; }
