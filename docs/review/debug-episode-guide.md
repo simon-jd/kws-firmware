@@ -386,9 +386,10 @@ To stop on one particular frame, add a condition, for example `break kws_ring_pr
 of a conditional breakpoint, or of one with an ignore count, still halts the core while gdb evaluates it, so on a
 path that runs 100 or more times a second it slows the target down.
 
-To trace the first missing frame, start a fresh run. Halt before enabling the timer overload or sending the
-stream clip. Use an unused GDB log filename for each run. Arm both producer probes and the consumer watch
-together, then resume:
+To trace the first missing frame, start a fresh run. On QEMU, enter `tbreak main` at the initial reset halt,
+then `continue` to that breakpoint. On the board, halt before enabling the timer overload or sending the stream
+clip. Use an unused GDB log filename for each run. Arm both producer probes and the consumer watch together,
+then resume:
 
 ```
 set logging file producer-before.txt
@@ -399,8 +400,10 @@ watch 'consumer.c'::sched.st.lost_seq
 continue
 ```
 
-Apply the overload from the console or sender. At the first increase in `lost_seq`, save the stack and the
-missing range as described in section 5. Keep the producer output leading up to that stop with the same run.
+On the timer image, enter `kws inject 250` as soon as the console prompt is available and check for
+`kws: inject 250 ms`. On the stream image, start the sender after `KWS I stream=ready`. At the first increase
+in `lost_seq`, save the stack and the missing range as described in section 5. Keep the producer output leading
+up to that stop with the same run.
 
 At a stop after ring initialization, inspect the ring, its level, the scheduler, the injection delay and
 the report queue. The scheduler's `inflight_seq` refers to the active inference only while `inflight` is set.
