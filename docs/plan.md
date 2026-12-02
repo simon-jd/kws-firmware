@@ -359,7 +359,10 @@ As built:
   program the clip with the first flash of a session; `--no-flash-clip` skips it), `--no-flash`, `--duration`,
   `--qemu <build dir>`, `--attach` (board: no flash and no reset; only the power-cycle check runs). The board's
   console logs go to `docs/results/<mN>/<stamp>-<test>.log` (stamp = session start, UTC, `YYYY-MM-DDTHHMMSSZ`;
-  `-2`, `-3` when the name is taken).
+  `-2`, `-3` when the name is taken). A board boot (flash, or reset only) reads only the boot that its own reset
+  started: what the console queued before (`during flash:`), and every line up to the first boot-start line that
+  arrived after the reset began (`before reset:`), is logged as a note. After a flash the harness first waits for a
+  boot still printing its banner.
 - `scripts/flash.sh [-r runner] [--clip] <dir> | --clip-only [dir] | --reset`. The clip goes to the audio partition
   at the address in that build's zephyr.dts (`--clip-only` defaults to `build/app-frdm-mcuboot`), with
   pyocd/LinkServer, because `west flash` does not program it. Fails fast with no probe.
@@ -367,7 +370,9 @@ As built:
   MCXN947 pack (NXP.MCXN947_DFP 26.09.00) is installed.
 - Tests: m0 banner/first results/reset, power-cycle check (`--attach`); m1 timer path, stream path, restart and
   garbage, alignment, timestamps after an idle, 2x stress; m2 timing + labels, features vs
-  `app/audio/expected_features.csv` (new: `ml/kws/ref_features.py`, all 120 windows), slow consumer at 50/120/250 ms;
+  `app/audio/expected_features.csv` (new: `ml/kws/ref_features.py`, all 120 windows), a `kws features` dump within
+  the deadline, slow consumer at 50/120/250 ms, `kws stats`/`kws reset` and the dropped-seq range under overload,
+  peak RAM (every stack's watermark from the kernel shell's `kernel thread stacks`, the arena in use);
   m3 self-test verdict (QEMU and board) and upgrade/revert (board only, Task 12); m4 runs with `--npu-build-dir`.
 - Self-test: `bash scripts/ci.sh board-selftest` runs every test that QEMU can run; it skips only the tests marked
   `board_only` and, unless `KWS_SELFTEST_SLOW=1`, the idle-wrap timestamp test. On QEMU the
