@@ -329,10 +329,13 @@ As built:
   field `rst`); a smaller backward step is `old` and discarded. The stride phase follows the first seq.
 - S line gained `rx_bad rx_ovr old rst` and `dfirst`/`dlast` (first and newest dropped seq since boot or the last
   `kws reset`, 0 when `drop` is 0); `rx_bad`/`rx_ovr` are cumulative (`kws reset` keeps them).
-- `bash scripts/qemu-stream.sh`: streams the clip twice (seq 0..1199, then a restart at 0) with garbage and a
-  broken-CRC frame in between. It waits for `KWS I stream=ready` after the banner before opening the stream pty
-  for writing. Result: 147/147 labels match (max diff 2), rx=1800 = proc+drop+lvl, lost=drop=9,
-  rx_bad=2, rst=1, old=0 at about 23.6 kB/s.
+- `tests/board/test_m1_input.py::test_stream_restart_and_garbage` sends the clip once (seq 0..1199), then
+  garbage bytes and one frame (seq 5000) whose COBS body has a flipped byte, then 600 frames from a new sender
+  at seq 0. It checks labels on every console line (no mismatches, no seq errors, max score diff at most 3),
+  that windows plus gap windows cover session 1 (windows 0..110) and session 2 (windows 0..50) minus `skip`,
+  that `rx` equals the frames sent, the stream accounting rules, `rx_bad` at least 1, `rst` 1 and `old` 0.
+  `bash scripts/ci.sh board-selftest` runs it on QEMU at 0.5x; the board runs it at 1x.
+  `bash scripts/qemu-stream.sh` runs it alone.
 
 ### Task 8: Board test harness [host]
 

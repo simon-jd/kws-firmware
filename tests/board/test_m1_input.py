@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 
 import pytest
-from checks import invariants, invariants_all, labels
+from checks import invariants, invariants_all, labels, s_lines
 from kwshost.cli import DEFAULT_BAUD  # CDC ACM ignores the line coding
 from kwshost.constants import FRAME_SAMPLES, FRAMES_PER_S
 
@@ -91,6 +91,55 @@ def test_stream_path(ctx, boot, clip_pcm, expected):
         assert s["drop"] == 0, s  # QEMU's pty delivers in bursts; the board must keep up at 1x
     c, err = labels(lines, expected)
     assert not err, err
+
+
+def test_stream_restart_and_garbage(ctx, boot, clip_pcm, expected):
+    """Session 1 is the clip, then garbage and a bad frame, then session 2 restarts at seq 0.
+
+    Session 1 sends the whole clip once (1200 frames, seq 0..1199). Garbage bytes and one
+    frame (seq 5000) with a flipped byte in its COBS body follow; that frame counts as
+    rx_bad and is not fed. Session 2 is a new sender from seq 0 for 600 frames, so it is one
+    restart and none of its frames are old. Labels of both sessions match
+    expected_results.csv. A ring drop just before the host stops or restarts never becomes
+    a hole, so lost == drop is not required.
+    """
+    import serial
+    from kwshost import frame
+    from kwshost.sender import FrameSender
+    from kwshost.seqcheck import check_log
+
+    con, port_name, _, _ = _open_stream(ctx, boot)
+    rate = _stream_rate(ctx, 1.0)
+    period = 0.010 / rate
+    with serial.Serial(port_name, DEFAULT_BAUD, timeout=0.1, write_timeout=5) as port:
+        s1 = FrameSender(port, period_s=period).send_pcm(clip_pcm)
+        port.write(b"\x00garbage\x17\x42\x00")
+        bad = bytearray(frame.encode(frame.Frame(frame.TYPE_AUDIO, 5000, 0, [1] * frame.SAMPLES)))
+        bad[5] ^= 0xFF  # inside the COBS body: CRC (or COBS) check fails
+        port.write(bytes(bad))
+        s2 = FrameSender(port, period_s=period).send_pcm(clip_pcm, max_frames=600)
+    con.note(f"sent {s1.frames}+{s2.frames} frames at {s1.bytes_per_s:.0f} B/s (rate {rate}x) on {port_name}")
+    con.collect(3.0)
+    s = con.stats()
+    con.note(f"S {s}")
+    sent = s1.frames + s2.frames
+    c, err = labels(con.lines, expected)
+    con.note(
+        f"labels windows={c.windows} matches={c.matches} gap_windows={c.gap_windows} "
+        f"max_score_diff={c.max_score_diff}"
+    )
+    assert s1.frames == 1200 and s2.frames == 600, (s1.frames, s2.frames)
+    assert not err, err
+    # session 1: windows 0..110 (seq 99..1199); session 2: windows 0..50 (seq 99..599)
+    assert c.windows + c.gap_windows >= 111 + 51 - s["skip"], (
+        f"too few windows: {c.windows + c.gap_windows} (skip {s['skip']})"
+    )
+    assert s["rx"] == sent, f"transport loss {sent - s['rx']} frames"
+    assert not invariants(s, transport=True), invariants(s, transport=True)
+    errs = check_log(s_lines(con.lines), "stream", sent=sent)
+    assert not errs, errs
+    assert s["rx_bad"] >= 1, "the broken frame was not counted as rx_bad"
+    assert s["rst"] == 1 and s["old"] == 0, f"second session: rst={s['rst']} old={s['old']} (want 1, 0)"
 
 
 def _pcm_for_seqs(clip_pcm, seq0: int, nframes: int) -> list[int]:
