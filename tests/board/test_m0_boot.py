@@ -24,10 +24,10 @@ CLIP_CRC = f"{zlib.crc32((ROOT / 'app/audio/clip.bin').read_bytes()):08x}"
 def test_banner(ctx, boot):
     v = boot().banner()
     assert v["fw"] == VERSION
-    assert re.fullmatch(r"[0-9a-f]{7,40}(-dirty)?|unknown", str(v["git"])), v["git"]
+    assert re.fullmatch(r"[0-9a-f]{7,40}(-dirty)?|unknown", v["git"]), v["git"]
     assert v["clk"] > 0
     # The timer path replays the audio partition (QEMU: the embedded copy); it must hold app/audio/clip.bin.
-    assert str(v["clip"]) == CLIP_CRC, (
+    assert v["clip"] == CLIP_CRC, (
         f"clip={v['clip']}, app/audio/clip.bin is {CLIP_CRC}: program the audio partition "
         "(scripts/flash.sh --clip-only, or board-test.sh without --no-flash/--no-flash-clip)")
     assert v["slots"] >= 2, v

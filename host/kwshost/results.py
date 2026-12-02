@@ -1,4 +1,4 @@
-"""Parser for the device output lines (KWS V / R / S / U / E; F and I are ignored) and latency statistics."""
+"""Parser for the device output lines (KWS V / R / S / U / F / E; I is ignored) and latency statistics."""
 
 from __future__ import annotations
 
@@ -14,7 +14,19 @@ _REQUIRED = {
     "U": {"st", "checked", "bad", "act"},  # upgrade self-test verdict
 }
 _STR = {"fw", "git", "img", "model", "clip", "lbl", "st", "act"}
-_IGNORED = {"F", "I"}  # F: feature dump rows (shell `kws features`); I: start-up information. Read by the board tests directly
+_IGNORED = {"I"}  # I: start-up information (`KWS I stream=ready`). The harness waits for it by substring.
+
+
+class MalformedLine(ValueError):
+    """A KWS line whose type was recognised but whose fields do not parse.
+
+    `typ` is the record letter, so a waiter can tell a bad line of the type it
+    asked for from a bad line of some other type.
+    """
+
+    def __init__(self, typ: str, message: str):
+        super().__init__(message)
+        self.typ = typ
 
 
 @dataclass
@@ -26,10 +38,36 @@ class ResultLog:
     malformed: int = 0
     other: int = 0  # non-KWS lines (boot banner, printk)
     e: list[str] = field(default_factory=list)  # text of KWS E lines, in order
+    f: list = field(default_factory=list)  # feature dumps: {"w": int, "vals": [int, ...]}
+
+
+def _parse_f(rest: str) -> dict:
+    """`KWS F w=<w> <int> ...`: window index and one INT8 value per model input."""
+    toks = rest.split()
+    if not toks or not toks[0].startswith("w=") or toks[0] == "w=":
+        raise MalformedLine("F", "missing w")
+    raw_w = toks[0][2:]
+    try:
+        w = int(raw_w, 0)
+    except ValueError as e:
+        raise MalformedLine("F", f"w={raw_w!r} not an integer") from e
+    if len(toks) < 2:
+        raise MalformedLine("F", "missing values")
+    vals: list[int] = []
+    for tok in toks[1:]:
+        try:
+            vals.append(int(tok, 0))
+        except ValueError as e:
+            raise MalformedLine("F", f"{tok!r} not an integer") from e
+    return {"w": w, "vals": vals}
 
 
 def parse_line(line: str):
-    """Return (type, dict) or None if the line is not a KWS record; raise ValueError if malformed."""
+    """Return (type, dict) or None if the line is not a KWS record.
+
+    Raise MalformedLine (a ValueError) if the line is a KWS record whose fields
+    do not parse. Its `typ` is the record letter.
+    """
     stripped = line.strip()
     # Harness notes ('# HH:MM:SS ...', including lines logged during flash) are not device output.
     if stripped.startswith("#"):
@@ -43,23 +81,29 @@ def parse_line(line: str):
     # 'KWS E' is free text, a device-side failure: keep it out of the key=value path below.
     if typ == "E":
         return "E", {"text": rest}
+    # 'KWS F w=<w>' then bare INT8 values, not key=value pairs. Text that only names the line
+    # type (the `kws features` reply "... follow as a KWS F line") is not a record.
+    if typ == "F":
+        if not rest.startswith("w="):
+            return None
+        return "F", _parse_f(rest)
     if typ not in _REQUIRED:
-        raise ValueError(f"unknown type {typ}")
+        raise MalformedLine(typ, f"unknown type {typ}")
     d = {}
     for tok in rest.split():
         k, sep, val = tok.partition("=")
         if not sep:
-            raise ValueError(f"bad token {tok!r}")
+            raise MalformedLine(typ, f"bad token {tok!r}")
         if k in _STR:
             d[k] = val
         else:
             try:
                 d[k] = int(val, 0)
             except ValueError as e:
-                raise ValueError(f"{k}={val!r} not an integer") from e
+                raise MalformedLine(typ, f"{k}={val!r} not an integer") from e
     missing = _REQUIRED[typ] - d.keys()
     if missing:
-        raise ValueError(f"missing {sorted(missing)}")
+        raise MalformedLine(typ, f"missing {sorted(missing)}")
     return typ, d
 
 
@@ -81,7 +125,7 @@ def parse_lines(lines) -> ResultLog:
         if typ == "E":
             log.e.append(d["text"])  # free text after "KWS E ", not a field dict
             continue
-        {"V": log.v, "R": log.r, "S": log.s, "U": log.u}[typ].append(d)
+        {"V": log.v, "R": log.r, "S": log.s, "U": log.u, "F": log.f}[typ].append(d)
     return log
 
 

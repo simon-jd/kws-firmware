@@ -1,12 +1,11 @@
 """M2: real-time measurements on the fixed model, clip and clock (Task 11)."""
 from __future__ import annotations
 
-import re
 import time
 
 import pytest
 from checks import STRIDE, invariants, invariants_all, labels, timing
-from kwsboard import F_RE, S_RE, kv
+from kwsboard import record
 from kwshost.constants import CLIP_WINDOWS, FE_COEFFS, FE_COLUMNS
 
 pytestmark = pytest.mark.m2
@@ -57,12 +56,10 @@ FEATURE_VALUES = FE_COLUMNS * FE_COEFFS
 # before a dump span well under 0.2 ms on QEMU. 0.8 ms sits between that span
 # and the dump, so this fails while the print still runs on the inference thread.
 LAT_MARGIN_US = 800
-R_RE = re.compile(r"KWS R (.*)")
 
 
-def _r_of(line: str) -> dict | None:
-    m = R_RE.search(line)
-    return kv(m.group(1)) if m else None
+def _r_of(line: str, note=None) -> dict | None:
+    return record(line, "R", note)
 
 
 def _lat_us(r: dict) -> int:
@@ -78,16 +75,31 @@ def _median(xs: list[int]) -> float:
     return (xs[mid - 1] + xs[mid]) / 2
 
 
-def _f_dump(line: str) -> dict | None:
-    """The F record on this line, or None when the line is not a feature dump."""
-    m = F_RE.search(line)
-    if m is None:
+def _f_dump(line: str, note=None) -> dict | None:
+    """The F record on this line, or None when the line is not a feature dump.
+
+    `tail` is whatever follows the values and `kws` counts KWS records from the
+    dump onward, so a line with other KWS text in it still fails the check. Other
+    KWS text inside the dump makes the line malformed for the parser; it is still
+    returned (no values, the whole text as `tail`), so the check names it instead
+    of waiting for a dump that will not come. A dump starts with `KWS F w=`; the
+    command's own reply only names the line type.
+    """
+    start = line.find("KWS F w=")
+    if start < 0:
         return None
+    body = line[start:]
+    rec = record(line, "F", note)
+    if rec is None:
+        return {"w": None, "vals": [], "tail": body.strip(), "kws": body.count("KWS"), "line": line}
+    tokens = body.split()
+    expect = ["KWS", "F", f"w={rec['w']}", *[str(v) for v in rec["vals"]]]
+    tail = "" if tokens == expect else body.strip()
     return {
-        "w": int(m.group(1)),
-        "vals": [int(x) for x in m.group(2).split()],
-        "tail": line[m.end() :].strip(),
-        "kws": line[m.start() :].count("KWS"),
+        "w": rec["w"],
+        "vals": rec["vals"],
+        "tail": tail,
+        "kws": body.count("KWS"),
         "line": line,
     }
 
@@ -112,9 +124,9 @@ def test_features_dump_keeps_deadline(ctx, boot):
         if line is None:
             continue
         if dump is None:
-            dump = _f_dump(line)
+            dump = _f_dump(line, con.note)
             continue
-        rr = _r_of(line)
+        rr = _r_of(line, con.note)
         if rr is not None and rr["w"] == dump["w"]:
             result = rr
     assert dump is not None, "no KWS F line after kws features"
@@ -153,7 +165,7 @@ def test_features_dump_keeps_deadline(ctx, boot):
     while time.monotonic() < end and again is None:
         line = con.readline(end - time.monotonic())
         if line is not None:
-            again = _f_dump(line)
+            again = _f_dump(line, con.note)
     assert again is not None, "no KWS F line after a second kws features"
     assert again["w"] > w, f"second dump w={again['w']}, first w={w}"
     assert len(again["vals"]) == FEATURE_VALUES, f"{len(again['vals'])} values, want {FEATURE_VALUES}"
@@ -175,8 +187,8 @@ def test_slow_consumer(ctx, boot, delay_ms):
     # recovered: backlog at most one stride and no new misses between two S lines
     recovered, prev = None, loaded
     for _ in range(60):
-        line = con.read_until(lambda l: S_RE.search(l) is not None, timeout=30)[-1]
-        s = kv(S_RE.search(line).group(1))
+        line = con.read_until(lambda l: _s_of(l, con.note) is not None, timeout=30)[-1]
+        s = _s_of(line)
         if s["lvl"] <= STRIDE and s["miss"] == prev["miss"] and s["drop"] == prev["drop"]:
             recovered = s
             break
@@ -193,24 +205,21 @@ def test_slow_consumer(ctx, boot, delay_ms):
         assert loaded["drop"] == 0, f"not overloaded ({inf_us} us + {delay_ms} ms) but frames dropped: {loaded}"
 
 
-def _s_of(line: str) -> dict | None:
-    m = S_RE.search(line)
-    return kv(m.group(1)) if m else None
+def _s_of(line: str, note=None) -> dict | None:
+    return record(line, "S", note)
 
 
 def _inf_us(line: str) -> int | None:
-    for part in line.split():
-        if part.startswith("inf_us="):
-            return int(part.split("=", 1)[1])
-    return None
+    rec = record(line, "R")
+    return None if rec is None else rec["inf_us"]
 
 
 # Periodic S lines follow a result whose win_run is a multiple of CONFIG_KWS_STATS_EVERY.
 STATS_EVERY = 10
 
 
-def _backed_up(line: str) -> bool:
-    s = _s_of(line)
+def _backed_up(line: str, note=None) -> bool:
+    s = _s_of(line, note)
     return s is not None and s["drop"] > 150 and s["lvl"] > STRIDE
 
 
@@ -233,7 +242,7 @@ def _next_s(con, deadline: float) -> dict | None:
     if left <= 0:
         return None
     try:
-        line = con.read_until(lambda l: _s_of(l) is not None, timeout=left)[-1]
+        line = con.read_until(lambda l: _s_of(l, con.note) is not None, timeout=left)[-1]
     except TimeoutError:
         return None
     return _s_of(line)
@@ -256,7 +265,7 @@ def test_stats_and_reset_under_overload(boot):
     assert overloaded, f"inject {delay_ms} ms is not an overload at inf_p50 {inf_us} us"
     con.command(f"kws inject {delay_ms}")
     built = con.collect(3.0)  # let the ring fill and stay full
-    got = con.read_until(_backed_up, timeout=30)
+    got = con.read_until(lambda l: _backed_up(l, con.note), timeout=30)
     sync = _s_of(got[-1])
     assert sync["run"] % STATS_EVERY == 0, f"sync line is not periodic: {sync}"
     slept = [n for n in (_inf_us(l) for l in built + got) if n is not None]
@@ -304,7 +313,7 @@ def test_stats_and_reset_under_overload(boot):
     while time.monotonic() < deadline:
         left = deadline - time.monotonic()
         try:
-            line = con.read_until(lambda l: _s_of(l) is not None, timeout=left)[-1]
+            line = con.read_until(lambda l: _s_of(l, con.note) is not None, timeout=left)[-1]
         except TimeoutError:
             break
         s = _s_of(line)
@@ -332,8 +341,8 @@ def test_stats_and_reset_under_overload(boot):
     con.command("kws inject 0")
     recovered, prev = None, restarted
     for _ in range(60):
-        line = con.read_until(lambda l: S_RE.search(l) is not None, timeout=30)[-1]
-        s = kv(S_RE.search(line).group(1))
+        line = con.read_until(lambda l: _s_of(l, con.note) is not None, timeout=30)[-1]
+        s = _s_of(line)
         if s["lvl"] <= STRIDE and s["miss"] == prev["miss"] and s["drop"] == prev["drop"]:
             recovered = s
             break
@@ -376,7 +385,7 @@ def test_dropped_seq_range(boot):
     con.banner()
     con.read_until(lambda l: "KWS R w=2 " in l, timeout=60)
     con.command("kws inject 250")
-    got = con.read_until(_backed_up, timeout=40)
+    got = con.read_until(lambda l: _backed_up(l, con.note), timeout=40)
     sync = _s_of(got[-1])
     assert sync["run"] % STATS_EVERY == 0, f"sync line is not periodic: {sync}"
     seen_runs = {
@@ -414,7 +423,7 @@ def test_dropped_seq_range(boot):
     while time.monotonic() < deadline:
         left = deadline - time.monotonic()
         try:
-            line = con.read_until(lambda l: _s_of(l) is not None, timeout=left)[-1]
+            line = con.read_until(lambda l: _s_of(l, con.note) is not None, timeout=left)[-1]
         except TimeoutError:
             break
         s = _s_of(line)
@@ -441,8 +450,8 @@ def test_dropped_seq_range(boot):
     con.command("kws inject 0")
     recovered, prev = None, restarted
     for _ in range(60):
-        line = con.read_until(lambda l: S_RE.search(l) is not None, timeout=30)[-1]
-        s = kv(S_RE.search(line).group(1))
+        line = con.read_until(lambda l: _s_of(l, con.note) is not None, timeout=30)[-1]
+        s = _s_of(line)
         if s["lvl"] <= STRIDE and s["miss"] == prev["miss"] and s["drop"] == prev["drop"]:
             recovered = s
             break

@@ -5,6 +5,7 @@ import time
 
 import pytest
 from checks import invariants, invariants_all, labels, s_lines
+from kwsboard import record
 from kwshost.cli import DEFAULT_BAUD  # CDC ACM ignores the line coding
 from kwshost.constants import FRAME_SAMPLES, FRAMES_PER_S
 
@@ -153,17 +154,8 @@ def _pcm_for_seqs(clip_pcm, seq0: int, nframes: int) -> list[int]:
 
 
 def _r_seq(line: str) -> int | None:
-    i = line.find("KWS R ")
-    if i < 0:
-        return None
-    s = line.find("seq=", i)
-    if s < 0:
-        return None
-    s += 4
-    e = s
-    while e < len(line) and line[e].isdigit():
-        e += 1
-    return int(line[s:e]) if e > s else None
+    rec = record(line, "R")
+    return None if rec is None else rec["seq"]
 
 
 def _partition_results(lines: list[str], hole_seq: int) -> list[list[str]]:

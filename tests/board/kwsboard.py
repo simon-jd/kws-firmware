@@ -12,30 +12,39 @@ import queue
 import re
 import signal
 import subprocess
+import sys
 import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+_HOST = str(ROOT / "host")
+if _HOST not in sys.path:
+    sys.path.insert(0, _HOST)
 
-S_RE = re.compile(r"KWS S (.*)")
-V_RE = re.compile(r"KWS V (.*)")
-U_RE = re.compile(r"KWS U (.*)")
-F_RE = re.compile(r"KWS F w=(\d+)((?: -?\d+)+)")
-KV_RE = re.compile(r"(\w+)=(\S+)")
+from kwshost.results import MalformedLine, parse_line  # noqa: E402
+
 PTY_RE = re.compile(r"char device redirected to (/dev/pts/\d+) \(label hostS0\)")
 NXP_VID = "1fc9"
 
 
-def kv(text: str) -> dict:
-    out = {}
-    for k, v in KV_RE.findall(text):
-        try:
-            out[k] = int(v, 0)
-        except ValueError:
-            out[k] = v
-    return out
+def record(line: str, typ: str, note=None) -> dict | None:
+    """Field dict of a valid `typ` record, or None.
+
+    A different line, a '#' note and an ignored line are None. A malformed line
+    of `typ` is None too: with `note`, it is written to the console log instead
+    of being accepted as a half-parsed record. The post-run parse still counts it.
+    """
+    try:
+        parsed = parse_line(line)
+    except MalformedLine as err:
+        if err.typ == typ and note is not None:
+            note(f"malformed KWS {typ}: {line}")
+        return None
+    if parsed is None or parsed[0] != typ:
+        return None
+    return parsed[1]
 
 
 def lsusb_nxp() -> str:
@@ -183,8 +192,8 @@ class Console:
         self._write(f"{cmd}\r".encode())
 
     def banner(self, timeout: float = 30.0) -> dict:
-        line = self.read_until(lambda l: V_RE.search(l) is not None, timeout)[-1]
-        return kv(V_RE.search(line).group(1))
+        line = self.read_until(lambda l: record(l, "V", self.note) is not None, timeout)[-1]
+        return record(line, "V")
 
     def stream_ready(self, timeout: float = 60.0) -> None:
         """Block until the firmware has enabled stream RX (`KWS I stream=ready`).
@@ -210,11 +219,11 @@ class Console:
             if left <= 0:
                 raise TimeoutError(f"no decided KWS U line within {timeout:.0f}s")
             try:
-                line = self.read_until(lambda l: U_RE.search(l) is not None, min(poll, left))[-1]
+                line = self.read_until(lambda l: record(l, "U", self.note) is not None, min(poll, left))[-1]
             except TimeoutError:
                 self.command("kws selftest")
                 continue
-            u = kv(U_RE.search(line).group(1))
+            u = record(line, "U")
             if u["st"] != "running":
                 return u
 
@@ -233,14 +242,14 @@ class Console:
     def stats(self, timeout: float = 30.0) -> dict:
         """Request an S line and return the first S line that follows (requested or periodic)."""
         self.command("kws stats")
-        line = self.read_until(lambda l: S_RE.search(l) is not None, timeout)[-1]
-        return kv(S_RE.search(line).group(1))
+        line = self.read_until(lambda l: record(l, "S", self.note) is not None, timeout)[-1]
+        return record(line, "S")
 
     def features(self, timeout: float = 30.0) -> tuple[int, list[int]]:
         self.command("kws features")
-        line = self.read_until(lambda l: F_RE.search(l) is not None, timeout)[-1]
-        m = F_RE.search(line)
-        return int(m.group(1)), [int(x) for x in m.group(2).split()]
+        line = self.read_until(lambda l: record(l, "F", self.note) is not None, timeout)[-1]
+        rec = record(line, "F")
+        return rec["w"], rec["vals"]
 
 
 def _pump(read_line, q: "queue.Queue[str]", stop: threading.Event) -> None:

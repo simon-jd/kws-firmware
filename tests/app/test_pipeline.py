@@ -7,10 +7,9 @@ gap (gap=1, silence-filled) are not scored.
 """
 from __future__ import annotations
 
-from conftest import R_RE
-
 from kwshost.compare import compare
 from kwshost.constants import SCORE_TOL, STRIDE_FRAMES, WINDOW_FRAMES
+from kwshost.results import parse_line
 from kwshost.seqcheck import check_accounting
 
 CLEAN_WINDOWS = 300  # 30 s of clip, 2.5 passes over the 12 s clip
@@ -42,7 +41,7 @@ def test_clean_run_matches_expected(console, expected):
     assert c.gap_windows == 0
     assert c.windows == CLEAN_WINDOWS
     assert_matches(lines, expected)
-    ws = [int(R_RE.search(l).group(1)) for l in lines]
+    ws = [parse_line(l)[1]["w"] for l in lines]
     assert ws == list(range(ws[0], ws[0] + CLEAN_WINDOWS)), "every window must run"
 
     s = console.stats()

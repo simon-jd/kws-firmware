@@ -1,4 +1,5 @@
-from kwshost.results import latency_stats, parse_lines, percentile
+from kwshost.compare import compare
+from kwshost.results import latency_stats, parse_line, parse_lines, percentile
 
 LOG = """\
 *** Booting Zephyr OS build 41d10b597304 ***
@@ -51,16 +52,17 @@ def test_latency_stats():
     assert st["gap_windows"] == 1
 
 
-def test_results_parse_selftest_verdict_and_ignore_feature_rows():
+def test_results_parse_selftest_verdict_and_feature_rows():
     log = parse_lines([
         "KWS U st=pass checked=30 bad=0 first_bad_w=-1 got=0 want=0 act=confirmed err=0",
-        "KWS F 3 -12 4 7",
+        "KWS F w=3 -12 4 7",
         "KWS U st=fail checked=3",
     ])
     assert log.u == [{"st": "pass", "checked": 30, "bad": 0, "first_bad_w": -1, "got": 0, "want": 0,
                       "act": "confirmed", "err": 0}]
+    assert log.f == [{"w": 3, "vals": [-12, 4, 7]}]
     assert log.malformed == 1  # second U line misses bad/act
-    assert log.other == 1      # the F row
+    assert log.other == 0
 
 
 def test_results_parse_optional_dropped_seq():
@@ -125,8 +127,8 @@ def test_harness_notes_are_skipped():
 def test_stream_ready_line_is_ignored():
     """`KWS I stream=ready` is start-up information: not a record and not malformed.
 
-    An ignored line counts in `other`, the same as an F row. The V, R and S
-    records match the same log without the I line, and `other` is one higher.
+    An ignored line counts in `other`. The V, R and S records match the same
+    log without the I line, and `other` is one higher.
     """
     base = [
         "KWS V fw=0.1.0 git=be2cb6732e04 slot=0 img=confirmed clk=150000000 model=1a2b3c4d",
@@ -138,3 +140,92 @@ def test_stream_ready_line_is_ignored():
     assert with_i.malformed == 0
     assert (with_i.v, with_i.r, with_i.s) == (plain.v, plain.r, plain.s)
     assert with_i.other == plain.other + 1
+
+
+# One KWS F line from a QEMU board-selftest console log (test_features_match_host, window 1), with the
+# shell's coloured prompt in front of it, as the console delivers it.
+REAL_F_LINE = (
+    "\x1b[1;32mkws> \x1b[mKWS F w=1 "
+    "82 46 46 46 45 42 44 44 43 44 85 49 48 46 44 44 46 45 45 44 82 47 47 45 45 45 48 44 46 44 83 46 "
+    "43 44 44 46 44 45 46 44 82 46 47 45 45 47 44 44 48 44 82 45 43 44 42 40 42 41 44 42 84 46 44 44 "
+    "43 44 45 44 42 42 83 48 45 45 44 42 44 45 44 44 87 50 47 47 46 43 44 42 44 44 86 52 46 45 44 44 "
+    "43 44 44 43 83 48 47 46 45 44 42 42 41 43 82 47 43 44 46 46 44 43 44 43 84 49 48 47 45 43 43 44 "
+    "44 42 85 47 45 45 42 44 45 47 48 46 85 47 46 45 45 42 42 42 44 44 85 50 48 45 43 44 45 43 42 43 "
+    "83 48 47 45 43 46 45 46 46 43 87 52 48 45 46 45 45 45 44 42 84 46 45 44 44 44 41 44 45 44 83 47 "
+    "45 45 44 45 43 44 46 42 83 48 48 45 45 45 45 45 42 43 84 48 48 46 45 45 44 44 43 44 87 49 47 44 "
+    "43 43 43 45 45 44 85 51 47 44 45 44 43 45 45 46 83 48 45 43 43 44 44 41 44 44 83 47 45 44 43 44 "
+    "44 45 45 42 82 50 49 45 42 43 46 48 45 43 85 47 46 45 44 44 44 42 42 42 86 49 46 43 45 45 44 44 "
+    "42 41 83 49 47 46 43 44 46 47 44 43 84 48 45 44 44 44 43 45 46 44 83 47 43 43 43 43 43 41 44 42 "
+    "84 46 44 44 44 45 45 45 44 43 83 46 44 45 44 43 44 44 45 44 83 47 46 45 45 47 44 45 44 43 86 49 "
+    "44 43 45 46 44 45 43 44 84 48 45 43 42 43 43 44 44 44 83 47 46 46 44 43 44 44 43 44 84 47 46 47 "
+    "47 45 44 46 44 42 83 46 47 47 45 43 44 43 44 44 83 49 46 45 44 44 46 45 45 47 83 50 47 46 46 43 "
+    "46 45 43 44 82 47 46 48 47 44 46 46 44 43 83 48 45 46 46 45 44 44 42 44 65 49 46 45 46 47 45 46 "
+    "45 43 -59 50 49 53 46 46 49 46 43 47 -62 43 42 48 46 48 47 48 48 46 -56 35 45 52 42 49 48 41 47 "
+    "46 -50 37 50 56 40 47 45 45 48 47"
+)
+
+
+def test_feature_line_round_trip():
+    line = REAL_F_LINE
+    typ, rec = parse_line(line)
+    assert typ == "F"
+    assert isinstance(rec["w"], int)
+    assert len(rec["vals"]) == 490
+    assert all(isinstance(v, int) for v in rec["vals"])
+    rendered = f"KWS F w={rec['w']}" + "".join(f" {v}" for v in rec["vals"])
+    assert parse_line(rendered) == ("F", rec)
+    assert parse_lines([line]).f == [rec]
+    # The values are the whole record: a shell prompt may precede `KWS F`, nothing follows.
+    tokens = line[line.find("KWS F "):].split()
+    assert tokens == ["KWS", "F", f"w={rec['w']}", *[str(v) for v in rec["vals"]]]
+
+
+def test_feature_line_non_integer_is_malformed():
+    bad = "KWS F w=4 1 2 abc"
+    try:
+        parse_line(bad)
+    except ValueError as err:
+        assert getattr(err, "typ", None) == "F"
+    else:
+        raise AssertionError("a non-integer feature value was accepted")
+    log = parse_lines([bad, "KWS F w=3", "KWS F w= 1 2 3", "KWS F w=x 1 2 3"])
+    assert log.f == []
+    assert log.malformed == 4
+    assert log.other == 0
+
+
+def test_features_reply_text_is_not_a_record():
+    """The `kws features` reply names the line type in prose (app/src/shell_cmds.c): not an F record."""
+    reply = "kws: next window's INT8 features follow as a KWS F line"
+    for line in (reply, f"\x1b[1;32mkws> \x1b[m{reply}"):
+        assert parse_line(line) is None
+    log = parse_lines([reply, REAL_F_LINE])
+    assert log.malformed == 0
+    assert log.other == 1
+    assert len(log.f) == 1
+
+
+def test_banner_all_digit_git_stays_text():
+    log = parse_lines([
+        "KWS V fw=0.1.0 git=123456789012 slot=0 img=confirmed clk=150000000 model=6d36665f"
+    ])
+    assert log.malformed == 0
+    git = log.v[0]["git"]
+    assert git == "123456789012" and isinstance(git, str)
+
+
+def test_compare_uses_the_same_r_values_as_parse_line():
+    line = (
+        "KWS R w=2 seq=119 top=5 lbl=yes score=-3 "
+        "t_last=1 t_res=2 inf_us=9 gap=0 miss=0"
+    )
+    rec = parse_line(line)[1]
+    rows = [{"w": str(i), "top_index": "0", "score": "0"} for i in range(3)]
+    rows[2] = {"w": "2", "top_index": str(rec["top"]), "score": str(rec["score"])}
+    got = compare([line], rows)
+    assert (got.windows, got.matches, got.max_score_diff, got.seq_errors, got.gap_windows) == (1, 1, 0, 0, 0)
+    # A harness note is not a result, and a line the parser rejects is not scored.
+    noted = compare([f"# 12:00:01 during flash: {line}"], rows)
+    assert noted.windows == 0 and noted.gap_windows == 0
+    partial = "KWS R w=2 seq=119 top=5 lbl=yes score=-3 gap=0"
+    assert compare([partial], rows).windows == 0
