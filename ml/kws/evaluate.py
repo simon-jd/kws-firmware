@@ -25,12 +25,18 @@ REPRODUCE_NOTE = [
     "Training is not bit-for-bit repeatable (the GPU kernels are nondeterministic and op determinism is not "
     "enabled), so rerunning the chain gives a different model with different weights and accuracies, and it "
     "replaces app/model and app/audio.",
-    "The numbers above belong to the shipped model (its sha256 is the one in the Model line and in "
-    "app/model/model.sha256). app/model/model_data.c is the root artefact: "
+    "The INT8 numbers above belong to the shipped model (its sha256 is the one in the Model line and in "
+    "app/model/model.sha256). The Float32 row belongs to the Keras model it was quantised from "
+    "(build/ml/dscnn_float.keras, not committed). app/model/model_data.c is the root artefact: "
     "`uv run --locked --directory ml python -m kws.clip --committed --expected-only` regenerates "
-    "app/audio/expected_results.csv and expected_features.csv from it and app/audio/clip.bin byte for byte "
-    "(ml/tests/test_model.py checks this).",
+    "app/audio/expected_results.csv and expected_features.csv byte for byte from it and app/audio/clip.bin "
+    "(which it keeps) (ml/tests/test_model.py checks this).",
 ]
+
+
+def reproduce_lines() -> list[str]:
+    """Reproduce block of docs/results/model.md: heading, fenced commands, then the note."""
+    return ["Reproduce:", "```", *REPRODUCE, "```", *REPRODUCE_NOTE]
 
 
 def int8_predict(tfl: bytes, x, q):
@@ -110,12 +116,21 @@ def fe_agreement(res) -> str:
 
     Counts come from `fe_q_values` / `fe_q_differ` when present. An older eval.json has only the
     shares: the differing count is then `round((1 - share) * n_test * NCOL * NMFCC)`.
+    When both counts and `fe_q_exact` are present they must agree
+    (`fe_q_differ == round((1 - fe_q_exact) * fe_q_values)`), or this raises ValueError.
     """
     from .features import NCOL, NMFCC
 
     per = NCOL * NMFCC
     n_test = int(res["n_test"])
     values = int(res["fe_q_values"]) if "fe_q_values" in res else n_test * per
+    if "fe_q_values" in res and "fe_q_differ" in res and "fe_q_exact" in res:
+        from_share = int(round((1.0 - float(res["fe_q_exact"])) * values))
+        if int(res["fe_q_differ"]) != from_share:
+            raise ValueError(
+                f"fe_q_differ {int(res['fe_q_differ'])} != round((1 - fe_q_exact) * fe_q_values) "
+                f"({from_share}) for fe_q_exact {float(res['fe_q_exact'])}"
+            )
     if "fe_q_differ" in res:
         differ = int(res["fe_q_differ"])
     else:
@@ -184,11 +199,7 @@ def write_report(res, q, meta):
         lines.append(f"| {L[i]} | " + " | ".join(str(v) for v in row) + " |")
     lines += [
         "",
-        "Reproduce:",
-        "```",
-        *REPRODUCE,
-        "```",
-        *REPRODUCE_NOTE,
+        *reproduce_lines(),
         f"Versions: Python {platform.python_version()}, TensorFlow {tf.__version__}, ai-edge-litert "
         f"{getattr(ai_edge_litert, '__version__', '?')}, numpy {np.__version__}.",
     ]

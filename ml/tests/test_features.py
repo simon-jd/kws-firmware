@@ -50,6 +50,16 @@ def test_features_main_writes_committed_tables(tmp_path):
     assert out.read_bytes() == (data.ROOT / "lib/kwscore/src/features_tables.h").read_bytes()
 
 
+def test_features_main_default_path_writes_committed_tables(tmp_path, monkeypatch):
+    """python -m kws.features with no argument writes lib/kwscore/src/features_tables.h under ROOT."""
+    assert F.ROOT == data.ROOT
+    monkeypatch.setattr(F, "ROOT", tmp_path)
+    (tmp_path / "lib/kwscore/src").mkdir(parents=True)
+    F.main()
+    out = tmp_path / "lib/kwscore/src/features_tables.h"
+    assert out.read_bytes() == (data.ROOT / "lib/kwscore/src/features_tables.h").read_bytes()
+
+
 def test_features_c_error_names_generator():
     """features.c tells you to regenerate with the features module entry point."""
     src = (data.ROOT / "lib/kwscore/src/features.c").read_text().splitlines()
