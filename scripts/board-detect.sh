@@ -56,11 +56,25 @@ fi
 stream=$(ls /dev/serial/by-id/ 2>/dev/null | grep -i 'kws-firmware_stream' | head -1)
 [ -n "$stream" ] && echo "STREAM: $(readlink -f "/dev/serial/by-id/$stream") ($stream)"
 
-pyocd_bin=${KWS_PYOCD:-pyocd}   # as in flash.sh
-if probes=$(timeout 30 "$pyocd_bin" list 2>&1); then  # list does not wait for a probe (and has no --no-wait)
-  # pyOCD numbers inaccessible probes too. Their next line contains an exception
-  # where a usable probe can have its optional board description.
-  probe=$(awk -F '[[:blank:]][[:blank:]]+' -v serial="$vcom_serial" '
+# Read each numbered row with its optional board description or exception.
+select_probe() {
+  awk -F '[[:blank:]][[:blank:]]+' -v serial="$vcom_serial" '
+    function finish_row() {
+      if (row == "") return
+      if (serial != "" && ("id:" uid) != ("id:" serial)) {
+        if (frdm) other_uid = uid
+        return
+      }
+      if (!frdm) {
+        if (serial != "") vcom_elsewhere = 1
+        return
+      }
+      if (selected == "" || (kind == "check" && target != "n/a")) {
+        selected = row
+        selected_uid = uid
+        kind = (target == "n/a" ? "check" : "ready")
+      }
+    }
     {
       gsub(/\033\[[0-9;]*m/, "")
       sub(/^[[:blank:]]+/, "")
@@ -69,25 +83,53 @@ if probes=$(timeout 30 "$pyocd_bin" list 2>&1); then  # list does not wait for a
     $1 == "#" && $2 == "Probe/Board" { table = 1; next }
     !table || !NF || /^-+$/ { next }
     $1 ~ /^[0-9]+$/ {
-      if (row && frdm) exit
+      finish_row()
       name = tolower($2)
-      row = ""
-      uid_matches = (serial == "" || $3 == sprintf("%s", serial))
-      if (NF == 4 && uid_matches && name ~ /(^| )mcu-link( |$)/) row = $0
+      row = (NF == 4 && name ~ /(^| )mcu-link( |$)/ ? $0 : "")
+      uid = $3
+      target = $4
       frdm = (name ~ /(^| )frdm-mcxn947( |$)/)
       next
     }
-    tolower($0) ~ /^(nxp( semiconductors)?[[:blank:]]+)?frdm-mcxn947$/ { frdm = 1; next }
-    { row = "" }
-    END { if (row && frdm) print row }
-  ' <<< "$probes")
-  if [ -n "$probe" ]; then
-    echo "PROBE: $probe"
-  else
-    echo "PROBE: pyocd sees no probe ready for the FRDM-MCXN947 MCU-Link${vcom_serial:+ (VCOM serial $vcom_serial)}"
-    [ -z "$probes" ] || sed 's/^/  /' <<< "$probes"
-    hint=$connection_hint
-  fi
+    $1 ~ /(Error|Failure)$/ || $1 == "ProbeDisconnected" { row = ""; next }
+    tolower($0) ~ /(^|[[:blank:]])frdm-mcxn947$/ { frdm = 1 }
+    END {
+      finish_row()
+      if (selected != "") print kind "\t" selected_uid "\t" selected
+      else if (vcom_elsewhere && other_uid != "") print "mismatch\t" other_uid
+    }
+  '
+}
+
+pyocd_bin=${KWS_PYOCD:-pyocd}   # as in flash.sh
+if probes=$(timeout 30 "$pyocd_bin" list 2>&1); then  # list does not wait for a probe (and has no --no-wait)
+  IFS=$'\t' read -r kind uid probe < <(select_probe <<< "$probes")
+  case "$kind" in
+    ready) echo "PROBE: $probe" ;;
+    check)
+      # An n/a row can come from USB descriptors alone when the first DAP_Info
+      # times out. Open only the probe, without initializing or halting the MCU.
+      response=$(timeout 30 "$pyocd_bin" commander --no-init --no-wait --no-config -t cortex_m -u "$uid" -c 'show uid' 2>&1)
+      rc=$?
+      answered_uid=$(sed -nE 's/^[[:blank:]]*Unique ID:[[:blank:]]+([^[:blank:]]+)[[:blank:]]*$/\1/p' <<< "$response")
+      if [ "$rc" -eq 0 ] && [ "$answered_uid" = "$uid" ]; then
+        echo "PROBE: $probe"
+      else
+        echo "PROBE: pyocd could not confirm MCU-Link UID $uid (exit $rc)"
+        [ -z "$response" ] || sed 's/^/  /' <<< "$response"
+        hint=$connection_hint
+        if [ "$rc" -eq 124 ]; then
+          hint="The MCU-Link UID check timed out after 30 seconds. $connection_hint"
+        fi
+      fi ;;
+    mismatch)
+      echo "PROBE: FRDM-MCXN947 MCU-Link UID $uid"
+      hint="Selected VCOM $tty ($vcom_serial) belongs to another MCU-Link. Disconnect that board so the FRDM-MCXN947 VCOM ($uid) is selected, then retry." ;;
+    *)
+      echo "PROBE: pyocd sees no probe ready for the FRDM-MCXN947 MCU-Link${vcom_serial:+ (VCOM serial $vcom_serial)}"
+      [ -z "$probes" ] || sed 's/^/  /' <<< "$probes"
+      hint=$connection_hint ;;
+  esac
 else
   rc=$?
   echo "PROBE: pyocd list failed (exit $rc)"

@@ -27,7 +27,7 @@ def _exe(path: Path, body: str) -> None:
 
 
 def _detect(tmp_path, groups="kwsuser users", *, usb=LSUSB, access="rw", probes=PROBES, probe_rc=0,
-            vcom_exists=True, vcom_serial=""):
+            vcom_exists=True, vcom_serial="", query_rc=0, query_output="Unique ID:    FAKEUID0"):
     # Run the real entry point with stand-ins for the host's commands and device nodes.
     scripts = tmp_path / "scripts"
     (scripts / "lib").mkdir(parents=True)
@@ -58,13 +58,27 @@ function [ {
 }
 """)
     pyocd = tmp_path / "pyocd"
-    _exe(pyocd, '[[ "$*" == list ]] || exit 99\n'
-         'echo called > "$FAKE_CALL"\n'
-         'if (( FAKE_RC )); then exec >&2; fi\n'
-         'echo "$FAKE_PROBES"\nexit "$FAKE_RC"\n')
+    _exe(pyocd, """
+case "$1" in
+  list)
+    [[ "$#" == 1 ]] || exit 99
+    echo called > "$FAKE_CALL"
+    if (( FAKE_RC )); then exec >&2; fi
+    echo "$FAKE_PROBES"
+    exit "$FAKE_RC" ;;
+  commander)
+    printf '%s\\n' "$@" > "$FAKE_QUERY_ARGS"
+    if (( FAKE_QUERY_RC )); then exec >&2; fi
+    echo "$FAKE_QUERY_OUTPUT"
+    exit "$FAKE_QUERY_RC" ;;
+  *) exit 99 ;;
+esac
+""")
     env = dict(os.environ, USER="kwsuser", KWS_PYOCD=str(pyocd), FAKE_VCOM=str(tty), FAKE_USB=usb,
                FAKE_GROUPS=groups, FAKE_ACCESS=access, FAKE_PROBES=probes, FAKE_RC=str(probe_rc),
-               FAKE_SERIAL=vcom_serial, FAKE_CALL=str(tmp_path / "pyocd-called"))
+               FAKE_SERIAL=vcom_serial, FAKE_CALL=str(tmp_path / "pyocd-called"),
+               FAKE_QUERY_ARGS=str(tmp_path / "query-args"), FAKE_QUERY_OUTPUT=query_output,
+               FAKE_QUERY_RC=str(query_rc))
     return subprocess.run(["bash", str(entry)], capture_output=True, text=True, env=env, timeout=120)
 
 
@@ -220,3 +234,49 @@ def test_ready_probe_after_an_unrelated_inaccessible_probe(tmp_path, row):
     chosen = next(line for line in r.stdout.splitlines() if line.startswith("PROBE:"))
     assert "FAKEUID0" in chosen and "OTHER-UID" not in chosen
     assert r.stdout.splitlines()[-1] == "READY"
+
+
+AMBIGUOUS = f"{HEADER}\n  0   {TARGET}   FAKEUID0   n/a"
+
+
+def test_legacy_probe_without_board_info_answers_without_target_init(tmp_path):
+    r = _detect(tmp_path, probes=AMBIGUOUS, vcom_serial="FAKEUID0")
+    assert r.returncode == 0 and r.stdout.splitlines()[-1] == "READY", r.stdout
+    assert (tmp_path / "query-args").read_text().splitlines() == [
+        "commander", "--no-init", "--no-wait", "--no-config", "-t", "cortex_m",
+        "-u", "FAKEUID0", "-c", "show uid",
+    ]
+
+
+@pytest.mark.parametrize(("rc", "reply"), [
+    (4, "Error while initing target: Timeout reading from probe FAKEUID0"),
+    (124, ""),
+    (0, "Unique ID:    FAKEUID01"),  # pyOCD's UID selector accepts substrings.
+])
+def test_unconfirmed_probe_with_same_list_entry_is_blocked(tmp_path, rc, reply):
+    r = _detect(tmp_path, probes=AMBIGUOUS, vcom_serial="FAKEUID0", query_rc=rc, query_output=reply)
+    assert r.returncode == 3, r.stdout
+    assert "FAKEUID0" in r.stdout and "READY" not in r.stdout and "udev" not in r.stdout
+    if rc:
+        assert f"exit {rc}" in r.stdout
+    if reply:
+        assert reply in r.stdout
+    assert any("USB" in line and "kernel" in line for line in _hint(r.stdout))
+
+
+@pytest.mark.parametrize("description", ["NXP   Generic MCXN947VDFT", "Generic MCXN947VDFT"])
+def test_optional_board_name_can_be_absent(tmp_path, description):
+    probes = f"{HEADER}\n  0   {TARGET}   FAKEUID0   ✖︎ mcxn947vdft\n      {description}"
+    r = _detect(tmp_path, probes=probes, vcom_serial="FAKEUID0")
+    assert r.returncode == 0 and r.stdout.splitlines()[-1] == "READY", r.stdout
+    assert not (tmp_path / "query-args").exists()
+
+
+def test_selected_vcom_matches_another_listed_board(tmp_path):
+    probes = (f"{HEADER}\n  0   NXP MCU-Link FRDM-MCXN236   OTHER-UID   ✖︎ mcxn236\n"
+              f"      NXP   FRDM-MCXN236\n  1   {TARGET}   FAKEUID0   ✖︎ mcxn947vdft")
+    r = _detect(tmp_path, probes=probes, vcom_serial="OTHER-UID")
+    assert r.returncode == 3 and "READY" not in r.stdout, r.stdout
+    hint = _hint(r.stdout)[0]
+    assert all(word in hint for word in ("VCOM", "OTHER-UID", "FRDM-MCXN947", "FAKEUID0")), hint
+    assert "udev" not in r.stdout and not (tmp_path / "query-args").exists()
