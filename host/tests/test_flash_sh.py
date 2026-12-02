@@ -105,7 +105,9 @@ def _programmer_ready() -> None:
         pytest.fail("flash.sh still assigns CLIP_ADDR instead of reading the devicetree")
 
 
-def _run_flash(tmp_path: Path, args: list[str]):
+def _run_flash(tmp_path: Path, args: list[str], fail_first: int = 0, fail_text: str = ""):
+    """Run flash.sh with a fake programmer that records each call. The first `fail_first` calls print
+    `fail_text` and exit 1."""
     _programmer_ready()
     fake = tmp_path / "fake-prog"
     log = tmp_path / "prog.log"
@@ -114,12 +116,18 @@ def _run_flash(tmp_path: Path, args: list[str]):
         "import os, shlex, sys\n"
         "from pathlib import Path\n"
         "Path(os.environ['FLASH_FAKE_LOG']).open('a').write(shlex.join(sys.argv[1:]) + '\\n')\n"
+        "n = len(Path(os.environ['FLASH_FAKE_LOG']).read_text().splitlines())\n"
+        "if n <= int(os.environ.get('FLASH_FAKE_FAIL_FIRST', '0')):\n"
+        "    print(os.environ['FLASH_FAKE_FAIL_TEXT'], file=sys.stderr)\n"
+        "    sys.exit(1)\n"
     )
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     env = os.environ.copy()
     env["KWS_PYOCD"] = str(fake)
     env["KWS_WEST"] = str(fake)
     env["FLASH_FAKE_LOG"] = str(log)
+    env["FLASH_FAKE_FAIL_FIRST"] = str(fail_first)
+    env["FLASH_FAKE_FAIL_TEXT"] = fail_text
     result = subprocess.run(
         ["bash", "scripts/flash.sh", *args],
         cwd=ROOT, env=env, capture_output=True, text=True, timeout=60, check=False,
@@ -289,3 +297,44 @@ def test_flash_sh_programs_after_a_hardware_reset(tmp_path):
     for opt in ("-Oreset_type=hardware", "-Oload.pre_reset=hardware"):
         assert opt in shlex.split(programmed[0]), (opt, programmed[0])
         assert f"--flash-opt={opt}" in shlex.split(west[0]), (opt, west[0])
+
+
+_TIMEOUT = "0006946 C flash init timed out [__main__]"
+
+
+def test_flash_sh_repeats_a_clip_programming_after_flash_init_timeout(tmp_path):
+    """The hardware reset does not always stop the core early enough (2 of about 25 programming calls on the board
+    still hit the flash init timeout). That error, and only that one, repeats the call, at most three calls."""
+    build = tmp_path / "img"
+    _write(build, "sysbuild", _dts("0x194000"))
+    result, calls = _run_flash(tmp_path, ["-r", "pyocd", "--clip-only", str(build)], 1, _TIMEOUT)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "flash OK" in result.stdout
+    assert len(_programmed(calls)) == 2 and calls[0] == calls[1], calls
+
+
+def test_flash_sh_repeats_west_flash_after_flash_init_timeout(tmp_path):
+    build = tmp_path / "img"
+    _write(build, "sysbuild", _dts("0x194000"))
+    result, calls = _run_flash(tmp_path, ["-r", "pyocd", str(build)], 1, _TIMEOUT)
+    assert result.returncode == 0, result.stdout + result.stderr
+    west = _west(calls)
+    assert len(west) == 2 and west[0] == west[1], calls
+
+
+def test_flash_sh_gives_up_after_three_flash_init_timeouts(tmp_path):
+    build = tmp_path / "img"
+    _write(build, "sysbuild", _dts("0x194000"))
+    result, calls = _run_flash(tmp_path, ["-r", "pyocd", "--clip", str(build)], 99, _TIMEOUT)
+    assert result.returncode != 0
+    assert "flash FAILED" in result.stdout
+    assert len(_programmed(calls)) == 3, calls
+    assert _west(calls) == [], calls
+
+
+def test_flash_sh_does_not_repeat_other_programming_errors(tmp_path):
+    build = tmp_path / "img"
+    _write(build, "sysbuild", _dts("0x194000"))
+    result, calls = _run_flash(tmp_path, ["-r", "pyocd", "--clip", str(build)], 99, "No connected debug probes")
+    assert result.returncode != 0
+    assert len(_programmed(calls)) == 1 and _west(calls) == [], calls

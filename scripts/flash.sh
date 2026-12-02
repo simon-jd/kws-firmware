@@ -39,6 +39,21 @@ mkdir -p build/logs
 
 run() { echo "+ $*" >> "$log"; "$@" >> "$log" 2>&1; }
 
+# Even after the hardware reset, pyocd's flash algorithm sometimes never returns from its init (the halt lands too
+# late in MCUboot's start-up: 2 of about 25 programming calls on the board). That error, and only that one, repeats
+# the programming call, at most PROG_TRIES calls in all.
+PROG_TRIES=3
+run_prog() {
+  local i mark
+  for i in $(seq 1 "$PROG_TRIES"); do
+    mark=$(wc -l < "$log")
+    run "$@" && return 0
+    tail -n +"$((mark + 1))" "$log" | grep -q 'flash init timed out' || return 1
+    [ "$i" -lt "$PROG_TRIES" ] && echo "# flash init timed out: call $((i + 1)) of $PROG_TRIES" >> "$log"
+  done
+  return 1
+}
+
 flash_clip() {
   local addr
   if ! addr=$(kws_clip_addr "$dir" 2>>"$log"); then
@@ -53,7 +68,7 @@ flash_clip() {
        return 1 ;;
   esac
   case "$runner" in
-    pyocd) run timeout 300 "$pyocd_bin" flash --no-wait -t "$TARGET" "${PYOCD_PROG_OPTS[@]}" --base-address "$addr" app/audio/clip.bin ;;
+    pyocd) run_prog timeout 300 "$pyocd_bin" flash --no-wait -t "$TARGET" "${PYOCD_PROG_OPTS[@]}" --base-address "$addr" app/audio/clip.bin ;;
     linkserver) run timeout 300 LinkServer flash "$LS_DEVICE" load --addr "$addr" app/audio/clip.bin ;;
     *) echo "unknown runner $runner"; return 2 ;;
   esac
@@ -81,7 +96,9 @@ else
   if [ "$clip" = 1 ]; then flash_clip || rc=1; fi
   west_opts=()
   [ "$runner" = pyocd ] && for o in "${PYOCD_PROG_OPTS[@]}"; do west_opts+=("--flash-opt=$o"); done
-  [ "$rc" = 0 ] && { run timeout 600 "$west_bin" flash -d "$dir" -r "$runner" "${west_opts[@]}" || rc=1; }
+  prog=run
+  [ "$runner" = pyocd ] && prog=run_prog
+  [ "$rc" = 0 ] && { $prog timeout 600 "$west_bin" flash -d "$dir" -r "$runner" "${west_opts[@]}" || rc=1; }
 fi
 if [ "$rc" = 0 ]; then echo "flash OK ($runner)"; else echo "flash FAILED ($runner): tail of $log:"; tail -15 "$log"; fi
 exit "$rc"
