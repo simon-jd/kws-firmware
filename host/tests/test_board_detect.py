@@ -1,15 +1,11 @@
-"""scripts/board-detect.sh, blocked case: the udev rule and group it prints are the ones that work on the host.
-
-The rule is the one installed on the build host (/etc/udev/rules.d/50-nxp-mcu-link.rules): the MCU-Link USB node,
-its hidraw node and its VCOM tty all go to group plugdev. The usermod line adds plugdev only, and only when the user
-is not in that group yet (a new group applies to new logins, so it says so). lsusb, id and pyocd are stand-ins here
-(lsusb and id on PATH, pyocd through KWS_PYOCD), so nothing opens a probe.
-"""
+"""Offline checks of board detection, probe diagnostics and the plugdev recovery instructions."""
 
 import os
 import stat
 import subprocess
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 DETECT = ROOT / "scripts" / "board-detect.sh"
@@ -19,7 +15,6 @@ RULES = [
     'KERNEL=="hidraw*", ATTRS{idVendor}=="1fc9", MODE="0660", GROUP="plugdev", TAG+="uaccess"',
     'SUBSYSTEM=="tty", ATTRS{idVendor}=="1fc9", MODE="0660", GROUP="plugdev", TAG+="uaccess"',
 ]
-# A bus/device pair with no node under /dev/bus/usb: the USB check reports it not writable, so the script is blocked.
 LSUSB = "Bus 999 Device 999: ID 1fc9:0143 NXP Semiconductors MCU-LINK FRDM-MCXN947 (r0E7) CMSIS-DAP V3.128"
 PROBES = "  #   Probe/Board   Unique ID   Target\n  0   NXP Semiconductors MCU-LINK FRDM-MCXN947   FAKEUID0   mcxn947"
 
@@ -29,14 +24,42 @@ def _exe(path: Path, body: str) -> None:
     path.chmod(path.stat().st_mode | stat.S_IXUSR)
 
 
-def _run_blocked(tmp_path: Path, groups: str) -> subprocess.CompletedProcess:
-    fake = tmp_path / "bin"
-    fake.mkdir()
-    _exe(fake / "lsusb", f"echo '{LSUSB}'\n")
-    _exe(fake / "id", f'[ "$1" = -nG ] && echo "{groups}" && exit 0\nexec /usr/bin/id "$@"\n')
-    _exe(fake / "pyocd", f"cat <<'EOF'\n{PROBES}\nEOF\n")
-    env = dict(os.environ, PATH=f"{fake}:{os.environ['PATH']}", KWS_PYOCD=str(fake / "pyocd"), USER="kwsuser")
-    return subprocess.run(["bash", str(DETECT)], capture_output=True, text=True, env=env, timeout=120)
+def _detect(tmp_path, groups="kwsuser users", *, usb=LSUSB, access="rw", probes=PROBES, probe_rc=0,
+            vcom_exists=True):
+    # Run the real entry point with stand-ins for the host's commands and device nodes.
+    scripts = tmp_path / "scripts"
+    (scripts / "lib").mkdir(parents=True)
+    entry = scripts / DETECT.name
+    entry.symlink_to(DETECT)
+    (scripts / "lib/vcom.sh").write_text('kws_vcom_port() { echo "$FAKE_VCOM"; }\n')
+    tty = tmp_path / "ttyACM0"
+    if vcom_exists:
+        tty.touch()
+    (scripts / "env.sh").write_text("""
+lsusb() { [[ "$*" == '-d 1fc9:' ]] && echo "$FAKE_USB"; }
+id() { [[ "$*" == '-nG' ]] && echo "$FAKE_GROUPS"; }
+ls() { [[ "$1" == /dev/serial/by-id/ ]]; }  # no stream port
+# Model access(2) even when the tests run as root. All other predicates use bash's builtin.
+function [ {
+  if [[ "${2-}" == /dev/bus/usb/999/999 ]]; then
+    case "$1" in
+      -e) [[ -n "$FAKE_ACCESS" ]]; return ;;
+      -r) [[ "$FAKE_ACCESS" == *r* ]]; return ;;
+      -w) [[ "$FAKE_ACCESS" == *w* ]]; return ;;
+    esac
+  fi
+  builtin [ "$@"
+}
+""")
+    pyocd = tmp_path / "pyocd"
+    _exe(pyocd, '[[ "$*" == list ]] || exit 99\n'
+         'echo called > "$FAKE_CALL"\n'
+         'if (( FAKE_RC )); then exec >&2; fi\n'
+         'echo "$FAKE_PROBES"\nexit "$FAKE_RC"\n')
+    env = dict(os.environ, USER="kwsuser", KWS_PYOCD=str(pyocd), FAKE_VCOM=str(tty), FAKE_USB=usb,
+               FAKE_GROUPS=groups, FAKE_ACCESS=access, FAKE_PROBES=probes, FAKE_RC=str(probe_rc),
+               FAKE_CALL=str(tmp_path / "pyocd-called"))
+    return subprocess.run(["bash", str(entry)], capture_output=True, text=True, env=env, timeout=120)
 
 
 def _hint(out: str) -> list[str]:
@@ -45,7 +68,7 @@ def _hint(out: str) -> list[str]:
 
 
 def test_blocked_hint_prints_the_installed_rule_with_plugdev(tmp_path):
-    r = _run_blocked(tmp_path, "kwsuser adm plugdev users")
+    r = _detect(tmp_path, "kwsuser adm plugdev users", access="r")
     assert r.returncode == 3, r.stdout + r.stderr
     assert "USB: /dev/bus/usb/999/999 NOT writable" in r.stdout, r.stdout
     probe = [line for line in r.stdout.splitlines() if line.startswith("PROBE:")]
@@ -60,7 +83,7 @@ def test_blocked_hint_prints_the_installed_rule_with_plugdev(tmp_path):
 
 
 def test_blocked_hint_adds_plugdev_only_when_missing(tmp_path):
-    r = _run_blocked(tmp_path, "kwsuser users")
+    r = _detect(tmp_path, "kwsuser users", access="r")
     assert r.returncode == 3, r.stdout + r.stderr
     usermod = [line.strip() for line in _hint(r.stdout) if "usermod" in line]
     assert len(usermod) == 1, r.stdout
@@ -71,7 +94,7 @@ def test_blocked_hint_adds_plugdev_only_when_missing(tmp_path):
 
 
 def test_blocked_hint_skips_usermod_when_already_in_plugdev(tmp_path):
-    r = _run_blocked(tmp_path, "kwsuser adm plugdev users")
+    r = _detect(tmp_path, "kwsuser adm plugdev users", access="r")
     assert r.returncode == 3, r.stdout + r.stderr
     hint = _hint(r.stdout)
     assert not [line for line in hint if "usermod" in line], hint
@@ -81,3 +104,75 @@ def test_blocked_hint_skips_usermod_when_already_in_plugdev(tmp_path):
 def test_board_detect_has_no_dialout_hint():
     """The VCOM tty is plugdev too (the rule above): no message points at dialout."""
     assert "dialout" not in DETECT.read_text()
+
+
+def test_absent_board_exits_before_listing_probes(tmp_path):
+    r = _detect(tmp_path, usb="")
+    assert r.returncode == 2
+    assert r.stdout.startswith("BOARD: absent")
+    assert not (tmp_path / "pyocd-called").exists()
+
+
+def test_accessible_usb_and_listed_probe_are_ready(tmp_path):
+    r = _detect(tmp_path)
+    assert r.returncode == 0, r.stdout
+    assert r.stdout.startswith("BOARD: present")
+    assert "USB: /dev/bus/usb/999/999 writable" in r.stdout
+    assert f"VCOM: {tmp_path}/ttyACM0" in r.stdout
+    assert "FAKEUID0" in r.stdout
+    assert r.stdout.splitlines()[-1] == "READY"
+
+
+@pytest.mark.parametrize("output", [
+    "No available debug probes are connected",
+    "0000123 E CMSIS-DAP transport failed [usb]\nNo available debug probes are connected",
+    "Warning: MCU-Link stopped responding\nNo available debug probes are connected",
+])
+def test_accessible_usb_without_a_listed_probe(tmp_path, output):
+    r = _detect(tmp_path, probes=output)
+    assert r.returncode == 3, r.stdout
+    assert "PROBE: pyocd sees no probe" in r.stdout
+    assert all(line in r.stdout for line in output.splitlines()), r.stdout
+    assert any("USB" in line and "kernel" in line for line in _hint(r.stdout))
+    assert "udev" not in r.stdout
+
+
+def test_list_failure_preserves_exit_status_and_diagnostics(tmp_path):
+    output = "USB backend initialization failed\nSee backend diagnostic above"
+    r = _detect(tmp_path, probes=output, probe_rc=7)
+    assert r.returncode == 3, r.stdout
+    assert "pyocd list failed" in r.stdout and "exit 7" in r.stdout
+    assert all(line in r.stdout for line in output.splitlines()), r.stdout
+    assert any("pyocd" in line for line in _hint(r.stdout))
+    assert "udev" not in r.stdout
+
+
+def test_missing_usb_node_after_enumeration(tmp_path):
+    r = _detect(tmp_path, access="")
+    assert r.returncode == 3, r.stdout
+    assert "USB: /dev/bus/usb/999/999 missing" in r.stdout
+    assert any("USB" in line for line in _hint(r.stdout))
+    assert "udev" not in r.stdout
+
+
+def test_write_only_usb_node_reports_permission_block(tmp_path):
+    r = _detect(tmp_path, access="w")
+    assert r.returncode == 3, r.stdout
+    assert "USB: /dev/bus/usb/999/999 NOT readable" in r.stdout
+    assert "install this udev rule" in _hint(r.stdout)[0]
+
+
+def test_vcom_node_disappears_after_lookup(tmp_path):
+    r = _detect(tmp_path, vcom_exists=False)
+    assert r.returncode == 3, r.stdout
+    assert f"VCOM: {tmp_path}/ttyACM0 missing" in r.stdout
+    assert any("USB" in line for line in _hint(r.stdout))
+    assert "udev" not in r.stdout
+
+
+def test_list_timeout_without_diagnostics(tmp_path):
+    r = _detect(tmp_path, probes="", probe_rc=124)
+    assert r.returncode == 3, r.stdout
+    assert "exit 124" in r.stdout
+    assert any("timed out" in line and "USB" in line for line in _hint(r.stdout))
+    assert "udev" not in r.stdout
