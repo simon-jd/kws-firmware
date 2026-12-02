@@ -4,7 +4,8 @@
  *
  *   UART ISR --bytes--> rx byte ring --> stream thread: kws_wire_rx_feed() --frames--> kws_ring
  *
- * The ISR only moves bytes (bytes that do not fit are counted as rx_ovr). The stream thread runs at a
+ * The ISR only moves bytes (bytes that do not fit are counted as rx_ovr), and wakes the thread only when a
+ * frame delimiter arrives or the byte ring is half full (kws/stream_rx.h). The stream thread runs at a
  * higher priority than the inference thread, so it is the ring's single producer exactly like the timer
  * ISR: a full ring drops the incoming frame (drop-newest) and counts it. Frames with bad COBS, magic,
  * version, length or CRC are counted by the decoder (rx_bad) and never reach the ring. The frame seq is
@@ -20,6 +21,7 @@
 #include <zephyr/sys/ring_buffer.h>
 
 #include <kws/frame_wire.h>
+#include <kws/stream_rx.h>
 
 #include "kws_app.h"
 
@@ -38,6 +40,7 @@ static struct kws_wire_rx wire;
 static void uart_isr(const struct device *dev, void *user_data)
 {
 	ARG_UNUSED(user_data);
+	bool delim = false;
 
 	uart_irq_update(dev);
 	while (uart_irq_rx_ready(dev) > 0) {
@@ -56,12 +59,15 @@ static void uart_isr(const struct device *dev, void *user_data)
 			n = uart_fifo_read(dev, p, room);
 			if (n > 0) {
 				ring_buf_commit(&rx_bytes, (size_t)n);
+				delim = delim || kws_stream_rx_delim(p, (size_t)n);
 			}
 		}
-		k_sem_give(&rx_sem);
 		if (n <= 0) {
 			break;
 		}
+	}
+	if (kws_stream_rx_wake(delim, ring_buf_size_get(&rx_bytes), CONFIG_KWS_STREAM_RX_BUF)) {
+		k_sem_give(&rx_sem);
 	}
 }
 
