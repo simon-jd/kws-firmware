@@ -14,36 +14,55 @@ import time
 
 from twister_harness.exceptions import TwisterHarnessTimeoutException
 
-from conftest import R_RE, S_RE, parse_s
+from kwshost.results import MalformedLine, parse_line
 
 # Per field, for flooring and the snapshot gap. Three summed fields, so the
 # t_fe + t_inf + t_rep side may sit SLACK_US * 3 above t_busy.
 SLACK_US = 4
 FIELDS = ("t_up", "t_busy", "t_fe", "t_inf", "t_rep")
+# Upper bounds on this image (timer input, QEMU, kws inject 0), as shares:
+# - t_busy - t_fe - t_inf - t_rep against t_up. The rest is the shell, the
+#   scheduler and the timer interrupts that land outside the consumer: about
+#   0.06 %. Front-end work (build_input, say) counted nowhere would add about
+#   0.6 %.
+# - t_rep against t_fe. QEMU's UART takes a byte at once, so printing costs
+#   about 0.2 % of the front end; the two fields swapped would be about 500x.
+REST_SHARE = 0.003
+REP_FE_SHARE = 0.05
 
 
-def _inf_us(line: str) -> int:
-    for tok in line.split():
-        if tok.startswith("inf_us="):
-            return int(tok.split("=", 1)[1])
-    raise AssertionError(f"no inf_us in {line.strip()}")
+def _record(line: str) -> tuple[str, dict] | None:
+    """('R' or 'S', fields) for a KWS R or S line, else None.
+
+    A malformed R or S line fails the test: the checks count every R line and
+    read every S line. Other KWS lines (V, F, E, ...) are skipped.
+    """
+    try:
+        parsed = parse_line(line)
+    except MalformedLine as err:
+        if err.typ in ("R", "S"):
+            raise
+        return None
+    if parsed is None or parsed[0] not in ("R", "S"):
+        return None
+    return parsed
 
 
 class _Log:
-    """R and S lines in console order."""
+    """R and S records (parsed fields) in console order."""
 
     def __init__(self):
-        self.events: list[tuple[str, object]] = []
+        self.events: list[tuple[str, dict]] = []
 
     def note(self, line: str) -> None:
-        if R_RE.search(line):
-            self.events.append(("R", line))
+        rec = _record(line)
+        if rec is None:
             return
-        if S_RE.search(line):
-            parsed = parse_s(line)
-            missing = [name for name in FIELDS if name not in parsed]
+        typ, fields = rec
+        if typ == "S":
+            missing = [name for name in FIELDS if name not in fields]
             assert not missing, f"S line missing {missing}: {line.strip()}"
-            self.events.append(("S", parsed))
+        self.events.append((typ, fields))
 
     def samples(self) -> list[dict]:
         return [ev for kind, ev in self.events if kind == "S"]
@@ -90,9 +109,12 @@ def _check_ordered(samples: list[dict]) -> None:
         assert s["t_fe"] + s["t_inf"] + s["t_rep"] <= s["t_busy"] + 3 * SLACK_US, s
         assert s["t_busy"] <= s["t_up"] + SLACK_US, s
         assert s["t_fe"] > 0 and s["t_rep"] > 0, s
+        rest = s["t_busy"] - s["t_fe"] - s["t_inf"] - s["t_rep"]
+        assert rest <= REST_SHARE * s["t_up"] + 3 * SLACK_US, (rest, s)
+        assert s["t_rep"] <= REP_FE_SHARE * s["t_fe"], s
 
 
-def _r_before(events, index: int) -> list[str]:
+def _r_before(events, index: int) -> list[dict]:
     return [ev for kind, ev in events[:index] if kind == "R"]
 
 
@@ -167,7 +189,7 @@ def test_stage_timing(console):
         # The shell shares the one-byte UART with printk. Wait until a result
         # has been printed so the shell is past its prompt, then send one
         # command at a time.
-        read(lambda line: R_RE.search(line) is not None, 60)
+        read(lambda line: (rec := _record(line)) is not None and rec[0] == "R", 60)
         _command_until(console, log, read, "kws inject 0", "inject 0 ms", 30)
         if not any(s["t_up"] >= PRE_RESET_US for s in log.samples()):
             read(lambda _line: any(s["t_up"] >= PRE_RESET_US for s in log.samples()), 60)
@@ -197,7 +219,7 @@ def test_stage_timing(console):
                 continue
             lines = _r_before(log.events, index)[-s["run"]:]
             assert len(lines) == s["run"], (s["run"], len(lines), s)
-            inf_sum = sum(_inf_us(line) for line in lines)
+            inf_sum = sum(r["inf_us"] for r in lines)
             assert abs(s["t_inf"] - inf_sum) <= s["run"], (s["t_inf"], inf_sum, s)
 
         n_at_stats = len(log.events)
@@ -215,7 +237,7 @@ def test_stage_timing(console):
         reply_at = _index_of(log.events, reply)
         reply_lines = _r_before(log.events, reply_at)[-reply["run"]:]
         assert len(reply_lines) == reply["run"], reply
-        reply_inf = sum(_inf_us(line) for line in reply_lines)
+        reply_inf = sum(r["inf_us"] for r in reply_lines)
         assert abs(reply["t_inf"] - reply_inf) <= reply["run"], (reply["t_inf"], reply_inf, reply)
 
         # About 3 s of kws inject 50. The sleep is idle time, and inf_us
@@ -232,8 +254,8 @@ def test_stage_timing(console):
         after_at = _index_of(log.events, after)
         between = [ev for kind, ev in log.events[before_at + 1:after_at] if kind == "R"]
         assert between, "inject 50 produced no result"
-        assert any(_inf_us(line) >= 50_000 for line in between), between[-3:]
-        inf_sum = sum(_inf_us(line) for line in between)
+        assert any(r["inf_us"] >= 50_000 for r in between), between[-3:]
+        inf_sum = sum(r["inf_us"] for r in between)
         dt_busy = after["t_busy"] - before["t_busy"]
         dt_up = after["t_up"] - before["t_up"]
         dt_inf = after["t_inf"] - before["t_inf"]

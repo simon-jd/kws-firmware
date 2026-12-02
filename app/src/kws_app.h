@@ -74,7 +74,8 @@ struct kws_msg {
 
 void kws_report_post(const struct kws_msg *m);
 /* Cycles the report thread has spent inside print() since boot (0 when stage
- * timing is off). Not atomic: take the same lock the report thread updates it under.
+ * timing is off). Read under the lock the report thread updates it under (a
+ * 64-bit read is not atomic on Cortex-M33).
  */
 uint64_t kws_report_print_cycles(void);
 /* Copy one INT8 window into the feature-dump buffer and queue KWS_MSG_FEATURES.
