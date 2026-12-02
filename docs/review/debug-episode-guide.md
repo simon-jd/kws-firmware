@@ -65,12 +65,15 @@ Flashing (pyOCD by default; pass `-r linkserver` to `scripts/flash.sh` for LinkS
 bash scripts/board-test.sh m0 -m m0 --build-dir build/app-frdm-mcuboot
 # (board) an image without MCUboot, and the clip into the audio partition of that build's layout
 bash scripts/flash.sh --clip build/app-frdm
-# (board) the stream image
+# (board) choose the stream image for the data cable in use
 bash scripts/flash.sh build/app-frdm-stream
+# (board) VCOM alternative
+bash scripts/flash.sh build/app-frdm-stream-vcom
 ```
 
-The console is the MCU-Link VCOM at 115200 Bd (`scripts/lib/vcom.sh` finds it). Keep a log of every run: the host
-checks read it.
+For timer and USB CDC input, the console is the MCU-Link VCOM at 115200 Bd
+(`scripts/lib/vcom.sh` finds it). Keep a log of every run. For VCOM input, use section 3.3's
+921600 Bd capture on the shared data and console port.
 
 ```bash
 # (board)
@@ -148,8 +151,8 @@ bash scripts/qemu-run.sh 55 build/app-qemu-m33 /tmp/overload.txt     # log: buil
 
 `kwshost send` paces frames on an absolute schedule (`--rate 1.0` is one frame per 10 ms, `2.0` one per 5 ms) and
 numbers them from seq 0. Start each manual send from a fresh boot with its own console log, including the V line.
-Wait for `KWS I stream=ready`. For an overload, send faster than real time, or set `kws inject <ms>` on the console
-first and send at 1x. Leave the counters running until the final snapshot.
+Wait for `KWS I stream=ready`. For an overload, send faster than real time. Images with a shell can also
+set `kws inject <ms>` on the console first and send at 1x. Leave the counters running until the final snapshot.
 
 ```bash
 # (board) frdm-stream: console on the VCOM, frames on the CDC ACM port
@@ -167,7 +170,40 @@ If the final `rx` is below `N`, record the deficit at that observation time and 
 receiver errors. Only enter an exact loss in section 6 if you can account for all arrivals through the end of the
 run. Without that evidence, keep the raw counts and omit `--sent` from the comparison.
 
-**VCOM without a shell.** On `frdm-stream-vcom` you cannot request stats. A manual send has zero extra frames
+**Manual VCOM capture and send (`frdm-stream-vcom`).** Use Bash from the repository root in both serial
+terminals. Close any other console reader. Start this read-only logger before the target boot you want to
+trace. Use a fresh logfile for each boot.
+
+```bash
+# (board) manual VCOM log terminal
+port=$(. scripts/lib/vcom.sh && kws_vcom_port)
+(stty 921600 raw -echo -crtscts && cat) <"$port" | tee run-before.log
+```
+
+Prepare the VCOM image in section 2 before the measured run. With the logger listening and the probe free,
+start one fresh boot:
+
+```bash
+# (board) before attaching GDB
+bash scripts/flash.sh --reset
+```
+
+Check this boot's V line and `KWS I stream=ready` in the log. For a debugger run, attach using the VCOM
+pair in section 4.6, arm the probes and continue. If GDB is already attached to this logged boot and
+the probes are armed, go directly to the sender. With the core running, send from a separate terminal.
+Keep the logger and debugger connected throughout.
+
+```bash
+# (board) manual VCOM sender terminal
+port=$(. scripts/lib/vcom.sh && kws_vcom_port)
+(cd host && python -m kwshost send --port "$port" --baud 921600 --clip ../app/audio/clip.bin --rate 2.0)
+```
+
+Save the sender's count. At a watchpoint, record the stop and resume to collect subsequent output. End
+the logger with Ctrl-C after recording the last periodic S. A second boot banner after arming the probes
+means the trace and sender counts need a fresh run.
+
+**VCOM accounting.** On `frdm-stream-vcom` you cannot request stats. A manual send has zero extra frames
 and can finish between two periodic S lines. In the harness log, the `2x: sent` note gives the initial count
 and the extra frames sent at 1x. Add them to get the total. Record all three numbers and the last observed
 S line's `rx` and `lvl`.
@@ -183,7 +219,7 @@ S line's `rx` and `lvl`.
 # (board) frdm-stream, after confirming the snapshot covers the whole send in run-before.log
 read -rp 'Frame count printed by send: ' N
 (cd host && python -m kwshost check --log ../run-before.log --sent "$N")
-# (board) the harness version: 10 s at 2x, then the accounting checks
+# (board) independent harness runs: release the debugger and close the console logger first
 bash scripts/board-test.sh m1 -m m1 -k test_stream_2x
 bash scripts/board-test.sh m1 -m m1 --stream-transport vcom -k test_stream_2x
 ```
@@ -345,8 +381,10 @@ Static names are qualified with their file in gdb (`'consumer.c'::sched`); the t
 ### 4.6 Debugger
 
 Choose the image that supplies the audio for this run. On QEMU, build that target as in section 2. On the
-board, use the exact build that was flashed, including its original ELF. Even symbols shared by the timer
-and stream images can have different addresses. Run `. scripts/env.sh` from the repository root in each
+board, keep the build directory and the original ELF from the flash. The attach and server commands below
+skip rebuilding so pending source edits cannot replace that ELF. If the directory has already been rebuilt,
+recover the saved artifacts for this flash or start a new run with a known image. Even symbols shared by the
+timer and stream images can have different addresses. Run `. scripts/env.sh` from the repository root in each
 terminal. For a separate server and client, start the server in terminal 1 and its matching GDB in terminal 2.
 
 **QEMU timer input (`qemu-m33`).**
@@ -374,18 +412,18 @@ the PTY open, wait and send commands in section 3.3. Use the `hostS0` PTY printe
 
 ```bash
 # (board) attach to the running application
-west attach -d build/app-frdm-mcuboot --domain app -r pyocd
+west attach -d build/app-frdm-mcuboot --domain app -r pyocd --no-rebuild
 ```
 
 **Board timer input without MCUboot (`frdm`).** Choose one of the three connection methods.
 
 ```bash
 # (board) attach with LinkServer
-west attach -d build/app-frdm -r linkserver
+west attach -d build/app-frdm -r linkserver --no-rebuild
 # (board) flash, then debug
 west debug -d build/app-frdm -r pyocd
 # (board) separate pyOCD server in terminal 1 and GDB in terminal 2
-west debugserver -d build/app-frdm -r pyocd
+west debugserver -d build/app-frdm -r pyocd --no-rebuild
 "$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb" build/app-frdm/zephyr/zephyr.elf -ex 'target remote :3333'
 ```
 
@@ -393,20 +431,21 @@ west debugserver -d build/app-frdm -r pyocd
 
 ```bash
 # (board) attach with LinkServer
-west attach -d build/app-frdm-stream -r linkserver
+west attach -d build/app-frdm-stream -r linkserver --no-rebuild
 # (board) flash, then debug
 west debug -d build/app-frdm-stream -r pyocd
 # (board) separate pyOCD server in terminal 1 and GDB in terminal 2
-west debugserver -d build/app-frdm-stream -r pyocd
+west debugserver -d build/app-frdm-stream -r pyocd --no-rebuild
 "$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb" build/app-frdm-stream/zephyr/zephyr.elf -ex 'target remote :3333'
 ```
 
-**Board streamed clip over VCOM (`frdm-stream-vcom`).** If this is the flashed image, use its ELF and the
-VCOM capture procedure in section 3.3.
+**Board streamed clip over VCOM (`frdm-stream-vcom`).** Keep the manual VCOM logger from section 3.3
+running. After it captures this boot's ready line, connect with the pair below. Arm the probes, continue,
+then run the manual VCOM sender from section 3.3. The board-test harness starts a separate boot.
 
 ```bash
 # (board) separate pyOCD server in terminal 1 and GDB in terminal 2
-west debugserver -d build/app-frdm-stream-vcom -r pyocd
+west debugserver -d build/app-frdm-stream-vcom -r pyocd --no-rebuild
 "$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb" build/app-frdm-stream-vcom/zephyr/zephyr.elf -ex 'target remote :3333'
 ```
 

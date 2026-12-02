@@ -13,7 +13,8 @@ longer exists, so a rename in the code fails here instead of leaving the guide w
   repository paths, `kwshost` subcommands and options and its CHECK INCOMPLETE exit code, options passed to
   scripts/flash.sh and scripts/board-test.sh, shell functions used after sourcing a script, board test names;
 - board-only commands sit under a "(board)" mark; each separate debug server is followed by a GDB
-  client for the same image and port.
+  client for the same image and port. Connections to flashed images preserve their ELF, and the
+  manual VCOM capture and sender use the same port and the board's baud rate.
 
 Not checked: what the prose says a name means, names written without backticks and without an underscore in running
 text, and fields of Zephyr's own structs (`report_q.used_msgs` is struct k_msgq's), which are not in this repository.
@@ -558,7 +559,7 @@ def test_guide_pairs_debug_server_with_its_elf(guide, image):
         server = f"west build -d {directory} -t debugserver_qemu"
         port = 1234
     else:
-        server = f"west debugserver -d {directory} -r pyocd"
+        server = f"west debugserver -d {directory} -r pyocd --no-rebuild"
         port = 3333
     debugger = _section(guide, "4.6 Debugger")
     heading = re.search(rf"^\*\*[^*\n]*`{re.escape(image)}`[^*\n]*\*\*", debugger, re.M)
@@ -571,6 +572,39 @@ def test_guide_pairs_debug_server_with_its_elf(guide, image):
     gdb = "$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb"
     assert shlex.split(commands[client_index]) == [gdb, f"{directory}/zephyr/zephyr.elf", "-ex",
                                                    f"target remote :{port}"]
+
+
+def test_guide_preserves_flashed_elf_on_attach(guide):
+    commands = [shlex.split(line) for block in _code_blocks(guide) for line in block.splitlines()
+                if line.startswith("west attach ")]
+    images = set()
+    for cmd in commands:
+        assert "--no-rebuild" in cmd and "--rebuild" not in cmd, cmd
+        image = cmd[cmd.index("-d") + 1]
+        images.add(image)
+        if image == "build/app-frdm-mcuboot":
+            assert cmd[cmd.index("--domain") + 1] == "app"
+    assert images == {"build/app-frdm-mcuboot", "build/app-frdm", "build/app-frdm-stream"}
+
+
+def test_guide_sends_on_the_logged_vcom_without_rebooting(guide):
+    section = _section(guide, "3.3 Stream path: the same clip from the host")
+    blocks = [b for b in _code_blocks(section) if b.startswith("# (board) manual VCOM")]
+    assert len(blocks) == 2, "expected a VCOM log terminal and a sender terminal"
+    capture, send = blocks
+    lookup = "port=$(. scripts/lib/vcom.sh && kws_vcom_port)"
+    for block in blocks:
+        assert lookup in block.splitlines()
+        assert not re.search(r"board-test\.sh|flash\.sh|\b(reset|west|pyocd|LinkServer)\b", block)
+    overlay = ROOT / "app/boards/frdm_mcxn947_mcxn947_cpu0_stream_vcom.overlay"
+    baud = re.search(r"current-speed\s*=\s*<(\d+)>", overlay.read_text()).group(1)
+    assert f'(stty {baud} raw -echo -crtscts && cat) <"$port" | tee run-before.log' in capture.splitlines()
+    command = next(line for line in send.splitlines() if line.startswith("(cd host && "))
+    argv = shlex.split(command.removeprefix("(cd host && ").removesuffix(")"))
+    assert argv[:3] == ["python", "-m", "kwshost"]
+    args = cli.build_parser().parse_args(argv[3:])
+    assert (args.cmd, args.port, args.baud, args.clip, args.rate) == (
+        "send", "$port", int(baud), "../app/audio/clip.bin", 2.0)
 
 
 def test_guide_repository_paths_exist(guide):
