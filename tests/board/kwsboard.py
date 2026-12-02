@@ -51,6 +51,7 @@ def record(line: str, typ: str, note=None) -> dict | None:
 
 
 FRAME_S = 0.010  # one 160-sample frame at 16 kHz
+WRITE_TIMEOUT_S = 5  # a serial write the device side does not take fails after this, instead of hanging the session
 FLASH_LOG = ROOT / "build" / "logs" / "flash.log"  # scripts/flash.sh's log, overwritten by its next call
 
 
@@ -554,7 +555,7 @@ class BoardTarget:
 
         self.close()
         self._stop = threading.Event()
-        self.serial = serial.Serial(self.port, baud or self.baud, timeout=0.1)
+        self.serial = serial.Serial(self.port, baud or self.baud, timeout=0.1, write_timeout=WRITE_TIMEOUT_S)
         self.serial.reset_input_buffer()
         q: "queue.Queue[tuple[float, str]]" = queue.Queue()
         self._reader = threading.Thread(target=_pump, args=(self.serial.readline, q, self._stop), daemon=True)

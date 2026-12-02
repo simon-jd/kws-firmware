@@ -142,6 +142,8 @@ def test_vcom_stream_writes_through_the_console_port(board_present, fake_serial,
     try:
         console_port = ctx.target.serial
         assert (console_port.port, console_port.baud) == ("/dev/ttyACM0", 921600)
+        # The frames go through this port: a write the probe does not take must fail, not hang the session.
+        assert console_port.kw.get("write_timeout") == kwsboard.WRITE_TIMEOUT_S
         with ctx.open_stream(ctx.stream_port()) as port:
             assert port is console_port
             port.write(b"\x00frame\x00")
@@ -157,6 +159,7 @@ def test_cdc_stream_opens_its_own_port(board_present, fake_serial):
     ctx = conftest.Ctx(_Config([]))
     with ctx.open_stream("/dev/ttyACM1") as port:
         assert (port.port, port.baud) == ("/dev/ttyACM1", 1_000_000)
+        assert port.kw.get("write_timeout") == kwsboard.WRITE_TIMEOUT_S
     assert port.closed
 
 

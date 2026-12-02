@@ -20,6 +20,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).parent))
 from kwsboard import (  # noqa: E402
     ROOT,
+    WRITE_TIMEOUT_S,
     BoardTarget,
     QemuTarget,
     default_results_dir,
@@ -149,7 +150,7 @@ class Ctx:
         import serial
         from kwshost.cli import DEFAULT_BAUD
 
-        with serial.Serial(port_name, DEFAULT_BAUD, timeout=0.1, write_timeout=5) as port:
+        with serial.Serial(port_name, DEFAULT_BAUD, timeout=0.1, write_timeout=WRITE_TIMEOUT_S) as port:
             yield port
 
 
