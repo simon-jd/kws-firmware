@@ -162,7 +162,8 @@ config KWS_REPORT_WAIT_MS
 	  report thread prints in that time, the inference thread falls behind by it, and the
 	  scheduler skips windows (win_skip), so overload stays within the two written levels
 	  instead of computed results being dropped. A message is lost, and counted in rep_lost,
-	  only when no slot frees within this time: a console that cannot take one line in it.
+	  only when no slot frees within this time (the report thread could not print one line
+	  in it).
 	  The longest line, a KWS F feature dump (at most 2,469 characters with the newline),
 	  takes 0.21 s at 115200 Bd.
 
