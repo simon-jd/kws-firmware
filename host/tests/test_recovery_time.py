@@ -220,3 +220,18 @@ def test_overload_recovery_thresholds_are_inclusive_and_exact():
     records[10] = _r(10, 2_000_000, 10_000, 100_000, 0)
     found = checks.overload_recovery(records, 0, baseline)
     assert (found.t_effect, found.t_recovered, found.recovery_ms) == (1_100_000, 1_100_000, 0.0)
+
+
+def test_reboot_times_from_a_reset_call_are_upper_bounds_with_the_call_time():
+    """The probe reset runs pyocd: the reset happens somewhere inside that call, so times from the
+    call's start are upper bounds, and the call's own length is kept (subtract it for a lower bound)."""
+    t0 = 1_000.0
+    timed = [(t0 + 0.4, "pyocd still connecting"), (t0 + 2.0, _V), (t0 + 3.5, _U_PASS)]
+    got = checks.reboot_times(t0, timed, action_done=t0 + 1.25)
+    assert (got.banner_s, got.verdict_s, got.action_s) == (2.0, 3.5, 1.25)
+    assert checks.reboot_note("reset", got) == "reboot reset: banner_s<=2.000 verdict_s<=3.500 reset_call_s=1.250"
+    plain = checks.reboot_times(t0, timed)
+    assert plain.action_s is None
+    assert checks.reboot_note("smp-upgrade", plain) == "reboot smp-upgrade: banner_s=2.000 verdict_s=3.500"
+    asked = checks.reboot_times(t0, timed, [(t0 + 1.5, "kws version")])
+    assert checks.reboot_note("fault", asked) == "reboot fault: banner_s<=2.000 verdict_s=3.500"

@@ -17,7 +17,7 @@ from __future__ import annotations
 import time
 
 import pytest
-from checks import reboot_times
+from checks import reboot_note, reboot_times
 from kwsboard import record
 
 pytestmark = [pytest.mark.m3]
@@ -39,21 +39,20 @@ def _after_smp_reset(ctx, log_path, timeout=SELFTEST_S):
     return con, con.version(timeout=timeout)
 
 
-def _note_reboot(con, label: str, t_action: float) -> None:
+def _note_reboot(con, label: str, t_action: float, action_done: float | None = None) -> None:
     """Host time from the reboot action to the V line and the decided U line.
 
-    `<=` marks a line that came after a `kws version` / `kws selftest` request: it may be the
-    reply, because the boot banner or the verdict printed before the console was reopened
-    (after smpmgr's reset), so the time is an upper bound.
+    `<=` marks an upper bound: a line that came after a `kws version` / `kws selftest` request
+    may be the reply, because the boot banner or the verdict printed before the console was
+    reopened (after smpmgr's reset); and with `action_done` the action was a probe reset call
+    that started at `t_action`, so the reset itself came later (checks.RebootTimes).
     """
     assert len(con.times) == len(con.lines)
-    got = reboot_times(t_action, list(zip(con.times, con.lines)), con.requests)
+    got = reboot_times(t_action, list(zip(con.times, con.lines)), con.requests, action_done)
     assert got is not None, (
         f"reboot {label}: no V line and decided U line after the action (last: {con.lines[-3:]})"
     )
-    banner = f"banner_s{'<=' if got.banner_requested else '='}{got.banner_s:.3f}"
-    verdict = f"verdict_s{'<=' if got.verdict_requested else '='}{got.verdict_s:.3f}"
-    con.note(f"reboot {label}: {banner} {verdict}")
+    con.note(reboot_note(label, got))
 
 
 def _last_verdict_time(con) -> float:
@@ -105,12 +104,13 @@ def test_upgrade_and_revert(ctx, boot, log_path):
         # the confirmed upgrade survives a reset
         con = ctx.target.attach(log_path)
         t_reset = time.time()
-        ctx.target.reset()
+        ctx.target.reset()  # pyocd starts, connects, resets: the reset is somewhere inside
+        t_reset_done = time.time()
         v = con.banner(timeout=SELFTEST_S)
         assert v["fw"] == NEXT, v
         u = con.selftest(SELFTEST_S)
         assert u["act"] == "none"
-        _note_reboot(con, "reset", t_reset)
+        _note_reboot(con, "reset", t_reset, t_reset_done)
         con.note(f"smp upgrade {fault}")
         con.close()
 

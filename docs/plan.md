@@ -445,9 +445,12 @@ As built before the board (commit `h2: upgrade self-test and SMP (host side)`):
   on QEMU; `test_upgrade_and_revert` (upload 0.1.1 → confirm → reset survives → upload 0.1.2 → fail → revert) is board-only.
 - Reboot times are recorded by the harness. `test_upgrade_and_revert` notes
   `reboot <label>: banner_s=<host s> verdict_s=<host s>` for the SMP upgrade reset, the plain reset, the reboot of
-  the faulty image and the revert (host time from the reset, or from smpmgr returning, to the V line and to the U
-  verdict). `<=` instead of `=` marks a line that came after a `kws version` / `kws selftest` request: the boot
-  banner or the verdict may have printed before the console was reopened, so that time is an upper bound.
+  the faulty image and the revert (host time from smpmgr returning, from the start of the probe reset call, or from
+  the failing verdict, to the V line and to the U verdict). `<=` instead of `=` marks an upper bound: a line that
+  came after a `kws version` / `kws selftest` request (the boot banner or the verdict may have printed before the
+  console was reopened), and both times of the plain reset, whose start includes starting pyocd and connecting to
+  the probe. That row also notes `reset_call_s=<host s>`, the length of the reset call: minus it, the times are
+  lower bounds.
 - Reset during an upgrade (via the debugger) and power-loss recovery remain open board checks.
 
 ### Task 13: Milestone 4 — CPU vs Neutron NPU [board]

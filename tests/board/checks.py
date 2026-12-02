@@ -112,12 +112,17 @@ class RebootTimes:
     `banner_requested` / `verdict_requested`: a `kws version` / `kws selftest` request went out
     between the action and that line, so the line may be the reply (the boot banner or the
     spontaneous verdict printed before the console was reopened). The time is then an upper bound.
+
+    `action_s`: the action was a call that took this long (a reset through the probe), and the
+    reboot started somewhere inside it. Both times count from the call's start, so they are
+    upper bounds; minus `action_s` they are lower bounds. None when the action is one instant.
     """
 
     banner_s: float
     verdict_s: float
     banner_requested: bool = False
     verdict_requested: bool = False
+    action_s: float | None = None
 
 
 def r_baseline(records: list[dict]) -> RecoveryBaseline | None:
@@ -193,8 +198,11 @@ def recovery_failure(r_records, n: int = 5) -> str:
     return f"no overload recovery ({len(r_records)} R lines); last R: " + "; ".join(parts)
 
 
-def reboot_times(t_action: float, timed_lines, requests=()) -> RebootTimes | None:
+def reboot_times(t_action: float, timed_lines, requests=(), action_done: float | None = None) -> RebootTimes | None:
     """Host seconds from `t_action` to the next V line and the next decided U line.
+
+    `action_done`: the host time the action's call returned, when the action is a call that
+    takes time (RebootTimes.action_s).
 
     `timed_lines` is `(host_time, line)` in arrival order. Lines at or before
     `t_action` belong to the previous boot. A U line with st=running is not a
@@ -227,4 +235,14 @@ def reboot_times(t_action: float, timed_lines, requests=()) -> RebootTimes | Non
         verdict_s=verdict_at - t_action,
         banner_requested=requested("kws version", banner_at),
         verdict_requested=requested("kws selftest", verdict_at),
+        action_s=None if action_done is None else action_done - t_action,
     )
+
+
+def reboot_note(label: str, got: RebootTimes) -> str:
+    """The board-log note for one reboot: `<=` marks an upper bound (see RebootTimes)."""
+    span = got.action_s is not None
+    banner = f"banner_s{'<=' if got.banner_requested or span else '='}{got.banner_s:.3f}"
+    verdict = f"verdict_s{'<=' if got.verdict_requested or span else '='}{got.verdict_s:.3f}"
+    call = f" reset_call_s={got.action_s:.3f}" if span else ""
+    return f"reboot {label}: {banner} {verdict}{call}"
