@@ -87,7 +87,11 @@ front end within 0.5 point of INT8 with the Python front end. Training uses the 
      windows stay time-aligned; every result whose window overlaps a gap carries `gap=1`.
 3. **Accounting.** `rx` (frames the producer offered), `proc`, `drop_ring`, `lost_seq` (gaps seen by the consumer),
    `ring_hwm`, `win_run`, `win_skip`, `win_miss`. Invariant checked in tests and on the board:
-   `rx == proc + drop_ring + ring_level`. Deadline of window *w* = receive time of its last frame + 100 ms; a result
+   `rx == proc + drop_ring + ring_level`. On the timer path, once the ring has drained, `lost_seq` is at least
+   `drop_ring`: every offered frame has the next seq and frames keep coming, so the consumer has seen the frame
+   after every hole. On the stream path `lost_seq` may stay below `drop_ring` with the ring empty, because the host
+   decides the next seq: a drop just before the host stops, or just before a restart, is not counted as a hole.
+   Deadline of window *w* = receive time of its last frame + 100 ms; a result
    after that is a miss.
 4. **Upgrade self-test.** A test image is confirmed only after it has processed the known clip and produced the
    expected label sequence (Task 12).
@@ -240,7 +244,11 @@ update `.gitignore` (`external/`, `.west/`), `docs/versions.md`.
   (a stream restart or a reboot). A segment's phase is its first non-gap window; a non-gap window off that phase
   modulo the stride is misaligned and fails the check. `skipped` counts windows that printed nothing between
   consecutive R lines of a segment. A gap window is exempt and does not change the phase: it is the newest window
-  that closed inside a hole, run on the next frame, so its seq is off the grid.
+  that closed inside a hole, run on the next frame, so its seq is off the grid. On the timer path, with the ring
+  drained, `check` rejects `lost` below `drop`: every offered frame has the next seq and frames keep coming, so the
+  consumer has seen the frame after every hole. On the stream path that comparison is not applied, because the host
+  decides the next seq and a drop just before the host stops, or just before a restart, leaves `lost` below `drop`
+  with the ring empty.
 - [x] Verify: `.venv/bin/pytest host/tests -q`; twister wire tests pass. Commit `h2: wire format and host tools`.
 
 ### Task 5: Model, features, INT8 quantisation, host accuracy check [host]
@@ -377,7 +385,10 @@ As built:
 
 - [ ] Path 1 (timer + flash clip) for 10 min; path 2 (host stream at 100 frames/s) for 10 min; both report `S`
   lines every second; `kwshost check` verifies window alignment (per segment, gap windows exempt, a restart starts
-  a new segment) and `rx == proc + drop + level`; ring HWM recorded.
+  a new segment) and `rx == proc + drop + level`; ring HWM recorded. On the timer path a drained ring must have
+  `lost` at least `drop`, since every offered frame has the next seq and frames keep coming. On the stream path
+  `lost` may stay below `drop` at level 0: the host decides the next seq, so a drop just before the host stops, or
+  just before a restart, is not a sequence hole.
 - [ ] Stress path 2 at 2× rate briefly to show where loss happens (transport vs ring), counted on both sides.
 - [ ] `docs/results/m1.md`. Commit `h2: milestone 1 input paths`.
 

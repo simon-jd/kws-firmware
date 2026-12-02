@@ -2,7 +2,7 @@
 
   python -m kwshost send --port /dev/ttyACM1 --wav clip.wav [--rate 1.0] [--loops 1]
   python -m kwshost throughput --port /dev/ttyACM1 [--seconds 10]
-  python -m kwshost check --log run.log [--stride 10] [--sent N]
+  python -m kwshost check --log run.log [--stride 10] [--sent N] [--path auto|timer|stream]
   python -m kwshost report --log run.log [--title ...]   (markdown on stdout)
   python -m kwshost gen-vectors [--out tests/vectors]
 """
@@ -90,9 +90,23 @@ def cmd_check(a) -> int:
     ok &= w.misaligned == 0
     if log.s:
         s = log.s[-1]
-        errs = seqcheck.check_accounting(s, sent=a.sent)
+        # auto: stream builds print clip=none; timer builds print an 8-digit clip CRC.
+        # A log with no V line keeps the timer rules.
+        if a.path == "auto":
+            if not log.v:
+                path, path_note = "timer", "path=timer (no V line)"
+            elif log.v[-1].get("clip") == "none":
+                path, path_note = "stream", "path=stream"
+            else:
+                path, path_note = "timer", "path=timer"
+        else:
+            path, path_note = a.path, f"path={a.path}"
+        errs = seqcheck.check_accounting(s, path=path, sent=a.sent)
         tl = f" transport_loss={a.sent - s['rx']}" if a.sent is not None else ""
-        print(f"last S: rx={s['rx']} proc={s['proc']} drop={s['drop']} lvl={s.get('lvl')} lost={s['lost']}{tl}")
+        print(
+            f"last S: rx={s['rx']} proc={s['proc']} drop={s['drop']} lvl={s.get('lvl')} "
+            f"lost={s['lost']}{tl} {path_note}"
+        )
         for e in errs:
             print(f"ACCOUNTING ERROR: {e}")
         ok &= not errs
@@ -172,6 +186,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--log", required=True)
     p.add_argument("--stride", type=int, default=10)
     p.add_argument("--sent", type=int)
+    p.add_argument(
+        "--path",
+        choices=("auto", "timer", "stream"),
+        default="auto",
+        help="accounting rules: auto is stream when the last V line has clip=none, "
+        "timer when it has a clip CRC, and timer when the log has no V line",
+    )
     p.set_defaults(fn=cmd_check)
     p = sub.add_parser("report")
     p.add_argument("--log", required=True)

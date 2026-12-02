@@ -1,3 +1,5 @@
+import pytest
+
 from kwshost import cli
 from kwshost.seqcheck import check_accounting, check_sequence, check_windows
 
@@ -132,3 +134,30 @@ def test_check_accounting():
     assert check_accounting(dict(ok, lost=5)) == [], "frame after the hole may still be queued while lvl > 0"
     errs = check_accounting(ok, sent=1004)
     assert errs == [], "transport loss is reported, not an accounting error"
+
+
+# Stream at 1x, inject 400, host sends 1000 frames and stops. The last dropped frame has no
+# later frame of the same stream, so the hole is never counted and lost stays one behind drop.
+_STREAM_TAIL = {"rx": 1000, "proc": 673, "drop": 327, "lvl": 0, "lost": 326}
+
+
+def test_check_accounting_stream_allows_trailing_drop():
+    assert check_accounting(_STREAM_TAIL, path="stream") == []
+    for errs in (check_accounting(_STREAM_TAIL, path="timer"), check_accounting(_STREAM_TAIL)):
+        assert any("lost 326 < drop 327" in e for e in errs)
+
+
+def test_check_accounting_stream_keeps_identity_and_sent():
+    bad = dict(_STREAM_TAIL, proc=672)
+    errs = check_accounting(bad, path="stream")
+    assert any("rx 1000 !=" in e for e in errs)
+    assert check_accounting(_STREAM_TAIL, path="stream", sent=1000) == []
+    assert check_accounting(_STREAM_TAIL, path="stream", sent=1001) == []
+    assert check_accounting(_STREAM_TAIL, path="stream", sent=999) == [
+        "device rx 1000 > host sent 999"
+    ]
+
+
+def test_check_accounting_unknown_path():
+    with pytest.raises(ValueError):
+        check_accounting(_STREAM_TAIL, path="other")

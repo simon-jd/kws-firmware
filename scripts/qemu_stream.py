@@ -109,8 +109,11 @@ def main() -> int:
         errors.append("the broken frame was not counted as rx_bad")
     if s["rst"] != 1 or s["old"] != 0:
         errors.append(f"second session: rst={s['rst']} old={s['old']} (want 1, 0)")
-    if s["lost"] != s["drop"]:
-        errors.append(f"lost {s['lost']} != drop {s['drop']}: holes other than ring drops")
+    # rx == sent is required above, so a hole that is not a ring drop is still an error.
+    # lost below drop is a drop with no later frame of this stream (the host stopped, or
+    # the next frame restarted the stream) and is not one.
+    if s["lost"] > s["drop"]:
+        errors.append(f"lost {s['lost']} > drop {s['drop']}: holes other than ring drops")
     for e in errors:
         print("FAIL", e)
     print("qemu stream check", "FAILED" if errors else "OK", f"({LOG})")

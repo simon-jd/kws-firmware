@@ -67,6 +67,8 @@ def _option(parser, flag: str):
 
 
 def _placeholder(action) -> str:
+    if action.choices:
+        return str(next(iter(action.choices)))
     if action.type is int:
         return "0"
     if action.type is float:
@@ -209,3 +211,47 @@ def test_check_ok_without_a_device_error(tmp_path, capsys):
     assert rc == 0 and out.strip().endswith("CHECK OK"), out
     assert "DEVICE ERROR" not in out
     assert "malformed=0" in out
+
+
+def _v_line(clip: str) -> str:
+    return (
+        "KWS V fw=0.1.0 git=abc123 slot=0 img=confirmed clk=150000000 "
+        f"model=1a2b3c4d clip={clip} slots=32\n"
+    )
+
+
+# Same trailing drop as test_check_accounting_stream_allows_trailing_drop.
+_TRAILING_DROP = "KWS S rx=1000 proc=673 drop=327 lvl=0 lost=326 hwm=32 run=60 skip=0 miss=0\n"
+
+
+def test_check_clip_none_uses_stream_path(tmp_path, capsys):
+    rc, out = _run(tmp_path, ["check"], _v_line("none") + _TRAILING_DROP, capsys)
+    assert rc == 0 and "CHECK OK" in out, out
+    assert "path=stream" in out, out
+    assert "ACCOUNTING ERROR" not in out
+
+
+def test_check_path_timer_rejects_trailing_drop(tmp_path, capsys):
+    rc, out = _run(tmp_path, ["check", "--path", "timer"], _v_line("none") + _TRAILING_DROP, capsys)
+    assert rc == 1 and "CHECK FAILED" in out, out
+    assert "path=timer" in out and "(no V line)" not in out, out
+
+
+def test_check_clip_crc_uses_timer_path(tmp_path, capsys):
+    rc, out = _run(tmp_path, ["check"], _v_line("a1b2c3d4") + _TRAILING_DROP, capsys)
+    assert rc == 1 and "CHECK FAILED" in out, out
+    assert "path=timer" in out and "path=stream" not in out, out
+
+
+def test_check_without_v_line_uses_timer_path(tmp_path, capsys):
+    rc, out = _run(tmp_path, ["check"], _TRAILING_DROP, capsys)
+    assert rc == 1 and "CHECK FAILED" in out, out
+    assert "path=timer (no V line)" in out, out
+
+
+def test_check_auto_follows_the_last_v_line(tmp_path, capsys):
+    # A log can hold more than one boot; the image that printed the S lines is the last one.
+    rc, out = _run(tmp_path, ["check"], _v_line("a1b2c3d4") + _v_line("none") + _TRAILING_DROP, capsys)
+    assert rc == 0 and "path=stream" in out, out
+    rc, out = _run(tmp_path, ["check"], _v_line("none") + _v_line("a1b2c3d4") + _TRAILING_DROP, capsys)
+    assert rc == 1 and "path=timer" in out and "path=stream" not in out, out

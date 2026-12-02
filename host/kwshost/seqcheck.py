@@ -104,15 +104,31 @@ def check_windows(rs, stride: int) -> WindowReport:
     return r
 
 
-def check_accounting(s: dict, sent: int | None = None) -> list:
-    """Errors in one KWS S line. Transport loss (sent - rx) is not an error here; report it separately."""
+def check_accounting(s: dict, path: str = "timer", sent: int | None = None) -> list:
+    """Errors in one KWS S line. path is "timer" or "stream".
+
+    Both paths require rx == proc + drop + lvl. When sent is given, rx > sent is an error.
+    Transport loss (sent - rx) is not an error here; report it separately.
+
+    On the timer path every offered frame has the next seq and frames keep coming, so once
+    the ring has drained (lvl == 0) the consumer has seen the frame after every hole.
+    lost < drop is then an error.
+
+    On the stream path the host decides what comes next. Drops just before the host stops
+    have no later frame of the same stream to reveal the hole, and drops just before a
+    restart vanish because a restart counts no missing frames. lost < drop at lvl == 0 is
+    correct there, and this path does not apply that rule.
+    """
     # dfirst/dlast are not checked here. On the stream path a restart between two drops makes the
     # range span two streams, so dlast - dfirst means nothing there.
+    if path not in ("timer", "stream"):
+        raise ValueError(f"unknown path {path!r}")
     errs = []
     if s["rx"] != s["proc"] + s["drop"] + s.get("lvl", 0):
         errs.append(f"rx {s['rx']} != proc {s['proc']} + drop {s['drop']} + lvl {s.get('lvl', 0)}")
-    # The frame after a drop hole is still queued while lvl > 0; once the ring has drained the consumer has seen it.
-    if s.get("lvl", 0) == 0 and s.get("lost", s["drop"]) < s["drop"]:
+    # While lvl > 0 the frame after a hole may still be queued. A drained timer ring has seen it.
+    # A stream drop at the end of a session, or just before a restart, never gets that frame.
+    if path == "timer" and s.get("lvl", 0) == 0 and s.get("lost", s["drop"]) < s["drop"]:
         errs.append(f"lost {s['lost']} < drop {s['drop']}: ring drops must show up as sequence holes")
     if sent is not None and s["rx"] > sent:
         errs.append(f"device rx {s['rx']} > host sent {sent}")
