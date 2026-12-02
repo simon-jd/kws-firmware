@@ -20,5 +20,6 @@ dependencies = [
 managed = false
 
 [tool.pytest.ini_options]
+# rootdir is this directory, so pytest's cache is ./.pytest_cache (git-ignored); the scripts' runs pass
+# -p no:cacheprovider, under which a cache_dir option here would only raise PytestConfigWarning.
 testpaths = ["host/tests"]
-cache_dir = "build/.pytest_cache"

@@ -13,6 +13,19 @@ def test_pytest_uses_repo_config(request):
     assert request.config.inipath == ROOT / "pyproject.toml"
 
 
+def test_pytest_config_has_no_unknown_options(tmp_path):
+    """The repo config loads without PytestConfigWarning, also under -p no:cacheprovider (board-test.sh, ml)."""
+    import subprocess
+    import sys
+
+    (tmp_path / "pyproject.toml").write_text((ROOT / "pyproject.toml").read_text())
+    (tmp_path / "test_ok.py").write_text("def test_ok():\n    pass\n")
+    for extra in ([], ["-p", "no:cacheprovider"]):
+        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-W", "error::pytest.PytestConfigWarning", *extra,
+                            "test_ok.py"], cwd=tmp_path, capture_output=True, text=True)
+        assert r.returncode == 0, (extra, (r.stdout + r.stderr).splitlines()[-1:])
+
+
 def test_host_tools_pinned_as_recorded():
     deps = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["dependencies"]
     pins = dict(d.split("==") for d in deps)
