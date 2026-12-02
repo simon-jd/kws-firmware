@@ -57,7 +57,7 @@ def test_invariants_final_matches_seqcheck():
     for s in _SNAPSHOTS + [_SETTLED]:
         for transport, path in ((False, "timer"), (True, "stream")):
             got = checks.invariants(s, transport=transport, final=True)
-            want = check_accounting(s, path=path, final=True, report_lost=True)
+            want = check_accounting(s, path=path, final=True, report_lost=True, settled=True)
             assert got == want, (s, transport, got, want)
 
 
@@ -98,3 +98,22 @@ def test_missing_frozen_s_fields_fail_the_board_checks():
     assert checks.invariants(no_rep, recovered=False) == []
     line = "KWS S rx=3000 proc=3000 drop=0 lost=0 hwm=3 run=291 skip=0 miss=0 rep_lost=0"
     assert checks.invariants_all([line]) == ["S line 0 (rx=3000): S line has no lvl"]
+
+
+def test_a_recovered_line_with_frames_still_queued_gets_the_lower_bound():
+    """The reviewer's QEMU line: drained to lvl 7, no new drop since the S line before, lost 0 against drop 887.
+    recovered() accepts it, and invariants(final=True) must then report the uncounted drops."""
+    before = {"rx": 4980, "proc": 4086, "drop": 887, "lvl": 7, "lost": 0, "miss": 50, "rep_lost": 0}
+    line = {"rx": 5057, "proc": 4163, "drop": 887, "lvl": 7, "lost": 0, "miss": 50, "rep_lost": 0}
+    assert checks.recovered(before, line)
+    assert checks.invariants(line, final=True) == [
+        "lost 0 < drop 887: ring drops must show up as sequence holes"
+    ]
+    assert checks.invariants(dict(line, lost=887), final=True) == []
+    # fewer frames received since `before` than the ring holds: not settled, so not recovered yet
+    assert not checks.recovered(before, dict(line, rx=4987, proc=4093))
+    assert not checks.settled_last([_line(before), _line(dict(line, rx=4987, proc=4093))])
+
+
+def _line(s):
+    return " ".join(["KWS S"] + [f"{k}={v}" for k, v in s.items()] + ["hwm=8", "run=1", "skip=0"])

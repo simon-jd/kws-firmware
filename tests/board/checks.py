@@ -20,24 +20,25 @@ def invariants(s: dict, transport: bool = False, recovered: bool = True, final: 
     """Accounting for one S snapshot. The rules live in kwshost.seqcheck.
 
     Identity, lost <= drop on the timer path, and rep_lost == 0 when recovered. `final` adds
-    the final-line rules (on the timer path: lvl == 0 implies lost >= drop). Pass it only
-    for a line that is settled (kwshost.seqcheck.settled against the S line before it, as
+    the final-line rules (on the timer path: lost >= drop, at any lvl). Pass it only for a
+    line that is settled (kwshost.seqcheck.settled against the S line before it, as
     `recovered` and `settled_last` check): mid-run the ring can drain before the frame after
-    the last drop has arrived.
+    the last drop has arrived, and frames still queued may include it.
     """
     return check_accounting(
         s,
         path="stream" if transport else "timer",
         final=final,
         report_lost=recovered,
+        settled=final,
     )
 
 
 def recovered(prev: dict, s: dict) -> bool:
     """`s` shows a drained backlog: at most one stride queued, and no new miss or drop since `prev`.
 
-    `prev` is the S line read before `s`. Frames were received between the two
-    (kwshost.seqcheck.settled), so `s` is settled and takes the final-line rules.
+    `prev` is the S line read before `s`. More frames were received between the two than
+    `s` has queued (kwshost.seqcheck.settled), so `s` is settled and takes the final-line rules.
     """
     return s["lvl"] <= STRIDE and s["miss"] == prev["miss"] and settled(prev, s)
 
@@ -48,7 +49,7 @@ def s_lines(lines) -> list[dict]:
 
 
 def settled_last(lines) -> bool:
-    """True when the last S line in `lines` is settled against the S line before it."""
+    """True when the last S line in `lines` is settled against the S line before it (adjacent S lines)."""
     s = s_lines(lines)
     return len(s) >= 2 and settled(s[-2], s[-1])
 

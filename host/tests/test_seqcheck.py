@@ -291,3 +291,27 @@ def test_check_accounting_unknown_path_keeps_the_rules_of_both_paths():
         "lost 50 > drop 0 + transport 0",
     ]
     assert check_accounting(holes, path="unknown", sent=6050) == []
+
+
+def test_settled_needs_more_frames_received_than_the_ring_holds():
+    """Every frame received since `earlier` entered the ring (drop unchanged). Only once more arrived than the ring
+    holds now has the first of them been consumed, and with it the frame after the last drop."""
+    from kwshost.seqcheck import settled
+
+    earlier = {"rx": 4980, "proc": 4086, "drop": 887, "lvl": 7, "lost": 887}
+    assert settled(earlier, {"rx": 5057, "proc": 4163, "drop": 887, "lvl": 7, "lost": 887})  # 77 > 7
+    assert not settled(earlier, {"rx": 4987, "proc": 4093, "drop": 887, "lvl": 7, "lost": 887})  # 7 = lvl
+    assert settled(earlier, {"rx": 4988, "proc": 4094, "drop": 887, "lvl": 7, "lost": 887})  # 8 > 7
+    assert not settled(earlier, {"rx": 4985, "proc": 4091, "drop": 887, "lvl": 7, "lost": 887})
+
+
+def test_a_settled_line_takes_the_timer_lower_bound_at_any_lvl():
+    """The recovered S lines of the slow-consumer tests have lvl 7 on QEMU and about 5 on the board, so a lower
+    bound gated on lvl == 0 never ran there. `settled=True` (the caller checked `settled`) applies it at any lvl."""
+    s = {"rx": 5057, "proc": 4163, "drop": 887, "lvl": 7, "lost": 0}
+    want = ["lost 0 < drop 887: ring drops must show up as sequence holes"]
+    assert check_accounting(s, final=True, settled=True) == want
+    assert check_accounting(s, final=True) == []  # not shown settled: lvl 7 may still hold the frame after a drop
+    assert check_accounting(s, final=False, settled=True) == []  # final gates every final-line rule
+    assert check_accounting(dict(s, lost=887), final=True, settled=True) == []
+    assert check_accounting(s, path="stream", final=True, settled=True) == []  # no lower bound on the stream path
