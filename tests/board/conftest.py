@@ -51,17 +51,29 @@ def pytest_addoption(parser):
     g.addoption("--qemu", default=None, metavar="BUILD_DIR", help="self-test against a QEMU build instead")
     g.addoption("--duration", type=float, default=None, help="seconds per long run (default 600 board, 30 QEMU)")
     g.addoption("--results-dir", default=None)
+    g.addoption("--attach", action="store_true",
+                help="board: no flash and no reset; only the power-cycle check runs, on the image already running")
 
 
 def pytest_configure(config):
     for m in ("m0", "m1", "m2", "m3", "m4"):
         config.addinivalue_line("markers", f"{m}: milestone {m[1]} test")
     config.addinivalue_line("markers", "board_only: needs the real board (skipped in the QEMU self-test)")
+    config.addinivalue_line("markers", "attach: runs only with --attach (no flash, no reset)")
 
 
 def flash_clip_wanted(getoption) -> bool:
     """Program the clip with the first flash: the default (--flash-clip); --no-flash-clip skips it."""
     return bool(getoption("--flash-clip")) and not getoption("--no-flash-clip")
+
+
+def attach_skip_reason(attach_only: bool, attach_test: bool) -> str | None:
+    """--attach runs only the tests marked attach, which neither flash nor reset; without --attach they skip."""
+    if attach_only and not attach_test:
+        return "--attach: only the power-cycle check runs (no flash, no reset)"
+    if attach_test and not attach_only:
+        return "power-cycle check: unplug and replug the board by hand, then run with --attach"
+    return None
 
 
 def _abs(p: str | None) -> Path | None:
@@ -84,6 +96,7 @@ class Ctx:
         self.stamp = session_stamp()
         self.skip_reason = None
         self.stream_port_opt = o("--stream-port")
+        self.attach_only = bool(o("--attach"))
         if self.qemu:
             self.target = QemuTarget(self.build_dir)
             return
@@ -124,6 +137,9 @@ def _skip_without_board(request, ctx):
         pytest.skip(ctx.skip_reason)
     if ctx.qemu and request.node.get_closest_marker("board_only"):
         pytest.skip("needs the real board (QEMU self-test)")
+    reason = attach_skip_reason(ctx.attach_only, request.node.get_closest_marker("attach") is not None)
+    if reason:
+        pytest.skip(reason)
 
 
 @pytest.fixture

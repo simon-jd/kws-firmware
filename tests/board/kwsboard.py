@@ -49,6 +49,14 @@ def record(line: str, typ: str, note=None) -> dict | None:
     return parsed[1]
 
 
+FRAME_S = 0.010  # one 160-sample frame at 16 kHz
+
+
+def timer_uptime_s(seq: int) -> float:
+    """How long the timer path has run when it produced frame `seq` (one frame per 10 ms from 0, never reset)."""
+    return (seq + 1) * FRAME_S
+
+
 def lsusb_nxp() -> str:
     """`lsusb -d 1fc9:` output ('' when no NXP device is attached or lsusb is missing)."""
     try:
