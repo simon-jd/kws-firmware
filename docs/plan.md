@@ -428,8 +428,8 @@ As run (details and logs in `docs/results/m1.md`):
 - The first harness run failed path 2: the stream UART ISR woke the decoder thread for every byte, which on the VCOM's
   LPUART (one interrupt per byte) took most of the CPU (1x: 1,614 deadline misses, 8 ring drops, 864 report lines
   lost in 10 min). The ISR now wakes it on a frame delimiter or a half-full byte ring; after that 1x had no drop, no
-  skip, at most two misses in 6,000 windows (both after one stall of the host's sender) and ring HWM 8 to 15 over
-  three sessions (timer path: HWM 5).
+  skip, at most two misses in 6,000 windows (both after one stall on the host side of the VCOM link) and ring HWM 8
+  to 15 over three sessions (timer path: HWM 5).
 - 2x: no transport loss, no ring drop, 87 windows skipped by the scheduler, and no result lost. Before, the
   report queue lost 82 lines at 2x: the report thread, below an inference thread that always has work at 2x, did not
   run until the stream stopped. A post that finds the queue full now waits for a slot (`KWS_REPORT_WAIT_MS`), so
