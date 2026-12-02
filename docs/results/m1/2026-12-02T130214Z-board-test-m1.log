@@ -1,0 +1,133 @@
+# pytest output of board-test.sh m1 -m m1 --stream-transport vcom (session 2026-12-02T130214Z); the host checkout path is shortened to .
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: .
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 21 items / 15 deselected / 6 selected
+
+tests/board/test_m1_input.py FF....                                      [100%]
+
+=================================== FAILURES ===================================
+_______________________________ test_timer_path ________________________________
+
+ctx = <conftest.Ctx object at 0x741c46ade630>
+boot = <function boot.<locals>._boot at 0x741c46acdda0>
+expected = [{'w': '0', 'end_sample': '16000', 'end_seq': '99', 'wraps': '0', ...}, {'w': '1', 'end_sample': '17600', 'end_seq': '...00', 'end_seq': '139', 'wraps': '0', ...}, {'w': '5', 'end_sample': '24000', 'end_seq': '149', 'wraps': '0', ...}, ...]
+
+    def test_timer_path(ctx, boot, expected):
+        """Path 1: known clip from flash at 10 ms per frame, --duration seconds, no loss expected."""
+>       con = boot()
+              ^^^^^^
+
+tests/board/test_m1_input.py:22: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/board/conftest.py:190: in _boot
+    con = ctx.target.boot(log_path, build_dir, **kw)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/board/kwsboard.py:544: in boot
+    self.flash(want, clip=self.clip_pending)  # the runner resets the target after programming
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <kwsboard.BoardTarget object at 0x741c46ab4560>
+build_dir = PosixPath('./build/app-frdm-mcuboot')
+clip = True
+
+    def flash(self, build_dir: Path, clip: bool = False) -> None:
+        args = ["bash", "scripts/flash.sh", "-r", self.runner]
+        if clip:
+            args.append("--clip")
+        args.append(str(build_dir))
+        self.flash_notes = []
+        r = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=600)
+        try:
+            self.flash_notes = flash_log_notes(Path(self.flash_log).read_text(errors="replace"))
+        except OSError as e:
+            self.flash_notes = [f"no flash log: {e}"]
+        if r.returncode != 0:
+>           raise RuntimeError(f"flash failed ({' '.join(args)}):\n{r.stdout[-2000:]}{r.stderr[-2000:]}")
+E           RuntimeError: flash failed (bash scripts/flash.sh -r pyocd --clip ./build/app-frdm-mcuboot):
+E           flash FAILED (pyocd): tail of build/logs/flash.log:
+E           [1/9] Recording the source commit for the banner
+E           [1/6] Performing build step for 'mcuboot'
+E           ninja: no work to do.
+E           [3/6] Completed 'app'
+E           [5/6] No install step for 'mcuboot'
+E           [6/6] Completed 'mcuboot'
+E           WARNING: Specifying runner options for multiple domains is experimental.
+E           If problems are experienced, please specify a single domain using '--domain <domain>'
+E           -- west flash: using runner pyocd
+E           Flashing file: ./build/app-frdm-mcuboot/mcuboot/zephyr/zephyr.bin
+E           0002859 I Loading ./build/app-frdm-mcuboot/mcuboot/zephyr/zephyr.bin at 0x10000000 [load_cmd]
+E           0002859 I Erasing... [loader]
+E           [---|---|---|---|---|---|---|---|---|----]
+E           [0007896 C flash init timed out [__main__]
+E           FATAL ERROR: command exited with status 1: pyocd flash -e sector -a 0x10000000 -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware ./build/app-frdm-mcuboot/mcuboot/zephyr/zephyr.bin
+
+tests/board/kwsboard.py:499: RuntimeError
+_______________________________ test_stream_path _______________________________
+
+ctx = <conftest.Ctx object at 0x741c46ade630>
+boot = <function boot.<locals>._boot at 0x741c45dac220>
+clip_pcm = [-11326, -14522, -11476, -8769, -6138, -3581, ...]
+expected = [{'w': '0', 'end_sample': '16000', 'end_seq': '99', 'wraps': '0', ...}, {'w': '1', 'end_sample': '17600', 'end_seq': '...00', 'end_seq': '139', 'wraps': '0', ...}, {'w': '5', 'end_sample': '24000', 'end_seq': '149', 'wraps': '0', ...}, ...]
+
+    def test_stream_path(ctx, boot, clip_pcm, expected):
+        """Path 2: host stream at 100 frames/s: every frame arrives, is processed, labels match."""
+>       con, st, lines, s, sent = _stream_session(ctx, boot, clip_pcm, 1.0, ctx.duration)
+                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/board/test_m1_input.py:109: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/board/test_m1_input.py:92: in _stream_session
+    con, port_name, _, _ = _open_stream(ctx, boot)
+                           ^^^^^^^^^^^^^^^^^^^^^^^
+tests/board/test_m1_input.py:46: in _open_stream
+    con = boot(ctx.stream_build_dir)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/board/conftest.py:190: in _boot
+    con = ctx.target.boot(log_path, build_dir, **kw)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/board/kwsboard.py:544: in boot
+    self.flash(want, clip=self.clip_pending)  # the runner resets the target after programming
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <kwsboard.BoardTarget object at 0x741c46ab4560>
+build_dir = PosixPath('./build/app-frdm-stream-vcom')
+clip = True
+
+    def flash(self, build_dir: Path, clip: bool = False) -> None:
+        args = ["bash", "scripts/flash.sh", "-r", self.runner]
+        if clip:
+            args.append("--clip")
+        args.append(str(build_dir))
+        self.flash_notes = []
+        r = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=600)
+        try:
+            self.flash_notes = flash_log_notes(Path(self.flash_log).read_text(errors="replace"))
+        except OSError as e:
+            self.flash_notes = [f"no flash log: {e}"]
+        if r.returncode != 0:
+>           raise RuntimeError(f"flash failed ({' '.join(args)}):\n{r.stdout[-2000:]}{r.stderr[-2000:]}")
+E           RuntimeError: flash failed (bash scripts/flash.sh -r pyocd --clip ./build/app-frdm-stream-vcom):
+E           flash FAILED (pyocd): tail of build/logs/flash.log:
+E           [---|---|---|---|---|---|---|---|---|----]
+E           [0008498 C flash init timed out [__main__]
+E           FATAL ERROR: command exited with status 1: pyocd flash -e sector -a 0x10000000 -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware ./build/app-frdm-stream-vcom/zephyr/zephyr.bin
+E           # flash init timed out: call 3 of 3
+E           + timeout 600 west flash -d ./build/app-frdm-stream-vcom -r pyocd --flash-opt=-Oreset_type=hardware --flash-opt=-Oload.pre_reset=hardware
+E           -- west flash: rebuilding
+E           [0/2] Re-checking globbed directories...
+E           [1/9] Recording the source commit for the banner
+E           -- west flash: using runner pyocd
+E           Flashing file: ./build/app-frdm-stream-vcom/zephyr/zephyr.bin
+E           0002601 I Loading ./build/app-frdm-stream-vcom/zephyr/zephyr.bin at 0x10000000 [load_cmd]
+E           0002604 I Erasing... [loader]
+E           [---|---|---|---|---|---|---|---|---|----]
+E           [0007638 C flash init timed out [__main__]
+E           FATAL ERROR: command exited with status 1: pyocd flash -e sector -a 0x10000000 -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware ./build/app-frdm-stream-vcom/zephyr/zephyr.bin
+
+tests/board/kwsboard.py:499: RuntimeError
+============ 2 failed, 4 passed, 15 deselected in 237.41s (0:03:57) ============

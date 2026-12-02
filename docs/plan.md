@@ -420,9 +420,11 @@ As run (details and logs in `docs/results/m1.md`):
 - The first harness run failed path 2: the stream UART ISR woke the decoder thread for every byte, which on the VCOM's
   LPUART (one interrupt per byte) took most of the CPU (1x: 1,614 deadline misses, 8 ring drops, 864 report lines
   lost in 10 min). The ISR now wakes it on a frame delimiter or a half-full byte ring; after that 1x had no drop, no
-  skip, one miss in 6,000 windows and ring HWM 15 (timer path: HWM 5).
-- 2x: no transport loss and no ring drop; the scheduler skipped 86 windows and the report queue lost 82 lines (the
-  inference thread always has work at 2x). The 2x test counts report-queue loss rather than failing on it.
+  skip, at most one miss in 6,000 windows and ring HWM 8 to 15 over two sessions (timer path: HWM 5).
+- 2x: no transport loss, no ring drop, 87 windows skipped by the scheduler, and no result lost. Before, the
+  report queue lost 82 lines at 2x: the report thread, below an inference thread that always has work at 2x, did not
+  run until the stream stopped. A post that finds the queue full now waits for a slot (`KWS_REPORT_WAIT_MS`), so
+  overload stays within the two written levels, and the 2x test requires `rep_lost 0` like the 1x tests.
 
 ### Task 11: Milestone 2 — real-time firmware measurements [board]
 
