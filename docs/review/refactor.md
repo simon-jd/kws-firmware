@@ -66,7 +66,7 @@ fix commit, with the same outcome.
 | F20 | Board logs named by date and appended | `91d793b` | 7 tests in `host/tests/test_board_logs.py` fail first |
 | F21 | The `*.log` ignore rule kept `docs/results` logs out of git | `473c69e`, `c8339da` | `host/tests/test_repo_config.py::test_board_evidence_logs_are_not_ignored` fails first |
 | F22 | The ML tests read git-ignored `build/ml`, so `ci.sh all` stopped | `7bc3c34` | `ml/tests/test_model.py::test_committed_model` fails first in a `git archive` copy |
-| F23 | Dataset download and checksum existed only in docs | `7b55811`, `bb75df5`, `b280c04` | The 5 tests of `ml/tests/test_data.py` fail or error first (with a local fake archive). The real download is open (below) |
+| F23 | Dataset download and checksum existed only in docs | `7b55811`, `bb75df5`, `b280c04` | The 5 tests that `7b55811` adds to `ml/tests/test_data.py` fail or error first (with a local fake archive). The real download is open (below) |
 | F24 | The committed model could not be regenerated; the Reproduce block was partial | `ebe873b`, `e584a95` | Documented: model.md's Reproduce block is generated from the pipeline commands and pinned by `ml/tests/test_docs.py` (both tests fail first); `app/model/model_data.c` is the root artefact (training code unchanged, see Decisions) |
 | F25 | The GitHub workflow drifted from `ci.sh` (old SDK, twister only) | `fc30dc4`, `7fa8337` | `host/tests/test_repo_config.py::test_workflow_follows_ci_sh_and_zephyr_ci` fails first. The workflow has never run (no remote), as the file says |
 
@@ -85,7 +85,7 @@ fix commit, with the same outcome.
 | F34 | As-built notes, test references and how-to comments drifted | documented | `83e38b0`, `ebe873b`, `7fa8337`, `4acebb5`, `b3635db` |
 | F35 | README placeholder; README and STATUS claimed an NPU build | documented | `4acebb5`, `83120b6` |
 | F36 | model.md rounded 99.9993 % to "100.00 %"; GPU commands without the lock | fixed | `3eff0b8`, `e584a95` |
-| F37 | Stride, window and slot constants hard-coded; hwm check vacuous | fixed (`slots=`; proof: the pipeline test passes at 16 and 8 slots, no failing-first run) + refactored | `b3683ac`, `c85d037` |
+| F37 | Stride, window and slot constants hard-coded; hwm check vacuous | fixed (`slots=` on the V line; the pipeline test passes at 16 slots; no failing-first run; at 8 slots it fails, see below) + refactored | `b3683ac`, `c85d037` |
 | F38 | `KWS_FRAME_F_STREAM` never set; `inflight_seq` undocumented | refactored | `d8d93a1` |
 | F39 | Host tools unpinned; pytest rootdir was `$HOME` | fixed | `d7cdc47`, `d3dfb51` |
 | F40 | Pinning and idempotence gaps (manifest, setup, CI) | fixed | `11aa54b`, `fc30dc4`; this pass: the plan's `uv run` lines under the lock test |
@@ -122,6 +122,17 @@ Minor 12 fixed, 5 refactored, 4 documented, 3 open.
   S lines that `test_slow_consumer` reads as recovered are printed right after an inference, with 5 to 7 frames
   queued, so the bound never fires there. `test_stats_and_reset_under_overload` and `tests/app/test_pipeline.py`
   assert `lost == drop` after recovery; `test_slow_consumer` does not yet. Taken up with milestone 2.
+- **8-slot ring after an overload** (found while checking F37): on QEMU, a build with `CONFIG_KWS_RING_SLOTS=8`
+  recovers after `kws inject 0`, but more slowly than `tests/app/test_pipeline.py::test_overload_then_recovery`
+  allows, so that test fails. Frames keep being dropped for about 6 s of emulated time after `kws inject 0` (the last
+  dropped frame is seq 1819); then the ring drains, `drop` stops growing, `rep_lost` stays 0 and every window from 182
+  on is `gap=0 miss=0`. The test reads 30 results after `kws inject 0` and then expects 150 windows with no gap; the
+  first 40 of those windows (141 to 181) still carry one. Builds with 16 slots and the default 32 recover within that
+  budget and pass. A likely cause of the slow catch-up: every dropped frame is still silence-filled at a real frame's
+  front-end cost, and an 8-slot ring (80 ms) leaves little room for that fill plus an inference, so the ring keeps
+  overflowing for a while before the consumer gets ahead. QEMU timing is not the board's, so this is taken up with
+  milestone 2: recovery with 8 slots is measured on the board, and if needed the build states the smallest slot count
+  it accepts. The default image is not affected.
 - **F23 residual**: the real download from the dataset's host has not been run here; the data were already on the
   build host, and `kws.data fetch` was tested with a fake archive and adopts a complete extraction.
 
@@ -188,14 +199,16 @@ Numbers the refactor could have changed:
 
 ## Commit range
 
-The refactor is `2ba1ffd` (the review) up to the last commit of this pass. The plan's phases were merged as
-`6ef222b` (phase 1a, 8 commits), `d1cabca` (phase 1b, 9), `effadd4` (phase 2, 7), `c52f253` (phase 3, 36,
-including the first board bring-up fixes), `8efe958` (ML pipeline follow-ups, 5) and `44f8bfa` (phase 4, 4);
-`f73fe75` (one command for the per-commit fast tests) went in directly before them. Milestone work is merged in
-the same range and is not part of the refactor: `759b5b8`, `62baef9`, `3eedc8b` (milestone 4, host side),
-`db3100f` (milestone 0) and `63db994` (milestone 1).
+The refactor is `2ba1ffd..` the commit that merges this pass into `main` (`2ba1ffd` adds the review itself).
+`f73fe75` (one command for the per-commit fast tests) went in directly before the plan's phases, which were merged
+as `6ef222b` (phase 1a, 8 commits), `d1cabca` (phase 1b, 9), `effadd4` (phase 2, 7), `c52f253` (phase 3, 36,
+including the first board bring-up fixes), `8efe958` (ML pipeline follow-ups, 5) and `44f8bfa` (phase 4, 4), then
+`83120b6` (the STATUS update for F35). Milestone and test-harness work is merged in the same range and is not part of
+the refactor: `759b5b8`, `62baef9`, `3eedc8b` (milestone 4, host side), `db3100f` (milestone 0), `63db994`
+(milestone 1), and `e863b24`, `f1850ed`, `9224430` (QEMU stream self-tests and the milestone 4 capture checks).
 
-This pass (Step 3 and this summary): the plan's Task 12 `act=` values, the plan's `uv run` lines under the lock
-test, the `lost_seq` and `missing` comments in `sched.h`, the stream producer's restart comment, the report-queue
-wait in the plan's overload policy, the footprint remeasurement and this page (two commits: this page, then its
-Step 3 results and this range).
+This pass (Step 3 and this summary) is based on `63db994`: the plan's Task 12 `act=` values, the plan's `uv run`
+lines under the lock test, the `lost_seq` and `missing` comments in `sched.h`, the stream producer's restart
+comment, the report-queue wait in the plan's overload policy, the footprint remeasurement, and this page (three
+commits: this page; its Step 3 results and this range; then the F37 correction, the 8-slot entry above and the
+plan's design risk 1 figure).

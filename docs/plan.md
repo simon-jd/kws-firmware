@@ -419,8 +419,9 @@ reference FFT on host), `ml/csrc/` host build of `features.c` (shared library fo
 - [x] Commit `h2: reference builds and stream input path`.
 
 As built:
-- `scripts/build-refs.sh [neutron|mcuboot|cdc|all]`. Sizes and the design risk 1 verdict (about 350 K of 768 K
-  with the sample's 95 K model as a stand-in; the layout stands) are in `docs/results/footprint.md`.
+- `scripts/build-refs.sh [neutron|mcuboot|cdc|all]`. Sizes and the design risk 1 verdict (about 500 K of 768 K,
+  two thirds of the slot, with the sample's 95 K model as a stand-in; the layout stands) are in
+  `docs/results/footprint.md`.
 - The stream UART is a devicetree chosen node `kws,stream-uart`. Build targets in `scripts/build.sh`:
   `frdm-stream` (CDC ACM, `boards/*_stream_cdc.overlay` + `boards/*_stream.conf`), `frdm-stream-vcom`
   (LPUART4 at 921600 Bd, shell off, `stream_vcom.conf`) and `qemu-m33-stream` (an521 uart1 = host pty).
