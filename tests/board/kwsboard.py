@@ -29,6 +29,9 @@ from kwshost.constants import STRIDE_FRAMES  # noqa: E402
 from kwshost.results import MalformedLine, parse_line  # noqa: E402
 
 PTY_RE = re.compile(r"char device redirected to (/dev/pts/\d+) \(label hostS0\)")
+# QEMU's pty backend reads the host side only once it has seen the slave open, and it looks once a second. The
+# harness opens the slave at boot and writes nothing before this long after (QemuTarget.wait_stream_connected).
+QEMU_PTY_WAIT_S = 1.5
 NXP_VID = "1fc9"
 
 
@@ -458,6 +461,8 @@ class QemuTarget:
         self.proc: subprocess.Popen | None = None
         self.stream_port: str | None = None
         self._stop = threading.Event()
+        self._pty_hold: int | None = None  # our fd on the stream pty's slave, open from boot to close()
+        self._pty_held_at: float | None = None  # time.monotonic() when boot opened it
 
     def boot(self, log_path: Path, build_dir: Path | None = None, timeout: float = 120.0) -> Console:
         self.close()
@@ -480,12 +485,36 @@ class QemuTarget:
             m = PTY_RE.search(line)
             if m:
                 self.stream_port = m.group(1)
+                self._hold_stream_pty()
             elif "KWS V " in line:
                 con.unread(line)
         return con
 
+    def _hold_stream_pty(self) -> None:
+        """Open the stream pty's slave now and keep it open until close().
+
+        QEMU's pty backend (`-chardev pty`) reads the host side only after it has seen the slave open, and it
+        looks once a second. Frames written before that wait in the tty and then reach the guest in one burst at
+        emulation speed, far faster than a UART line: the UART ISR reads them in one long run while the stream
+        thread waits, and what does not fit in the device's byte buffer counts as rx_ovr. Holding the slave from
+        boot, and writing only after wait_stream_connected(), removes that burst. The test's own port is a second
+        open of the same slave; closing it leaves this one, so QEMU keeps reading.
+        """
+        self._pty_hold = os.open(self.stream_port, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
+        self._pty_held_at = time.monotonic()
+
+    def wait_stream_connected(self) -> None:
+        """Return once QEMU reads the stream pty: QEMU_PTY_WAIT_S after boot opened it (one QEMU check, margin)."""
+        if self._pty_held_at is not None:
+            left = self._pty_held_at + QEMU_PTY_WAIT_S - time.monotonic()
+            if left > 0:
+                time.sleep(left)
+
     def close(self) -> None:
         self._stop.set()
+        if self._pty_hold is not None:
+            os.close(self._pty_hold)
+            self._pty_hold = self._pty_held_at = None
         pidfile = self.build_dir / "qemu.pid"
         if pidfile.exists() and pidfile.read_text().strip():
             try:

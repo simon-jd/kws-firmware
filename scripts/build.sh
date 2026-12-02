@@ -24,7 +24,7 @@ log="build/logs/build-$t.log"; mkdir -p build/logs
 case "$t" in
   qemu-m33) west build -p always -b mps2/an521/cpu0 -d build/app-qemu-m33 app "$@" > "$log" 2>&1 ;;
   qemu-m33-stream)
-    west build -p always -b mps2/an521/cpu0 -d build/app-qemu-m33-stream app -DEXTRA_CONF_FILE=stream.conf \
+    west build -p always -b mps2/an521/cpu0 -d build/app-qemu-m33-stream app -DEXTRA_CONF_FILE="stream.conf;boards/mps2_an521_cpu0_stream.conf" \
       -DEXTRA_DTC_OVERLAY_FILE=boards/mps2_an521_cpu0_stream.overlay "$@" > "$log" 2>&1 ;;
   frdm-stream)
     west build -p always -b frdm_mcxn947/mcxn947/cpu0 -d build/app-frdm-stream app \

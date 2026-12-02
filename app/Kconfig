@@ -28,7 +28,8 @@ config KWS_STREAM_RX_BUF
 	default 4096
 	help
 	  About 12 wire frames (339 B each). Bytes that do not fit are counted (rx_ovr) and
-	  show up as bad frames.
+	  show up as bad frames. The QEMU stream image sets 24576
+	  (boards/mps2_an521_cpu0_stream.conf: QEMU has no line rate).
 
 config KWS_STREAM_STACK
 	int "Stream (decoder) thread stack size"

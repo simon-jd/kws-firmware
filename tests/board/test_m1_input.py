@@ -210,9 +210,8 @@ def test_stream_alignment(ctx, boot, clip_pcm, expected):
       columns on even seqs after a restart at seq 0.
     - Session 2 restarts at seq 0, so the front end must be reset or re-aligned on the restart.
     - Session 3 restarts on an odd seq after session 2 ended on an odd seq, so resetting the
-      front end without aligning it is also off by one frame. QEMU loses frames at the very
-      start of a boot, and that hole re-aligns session 1 by itself; session 3 is the odd start
-      that QEMU can check. On the board session 1 checks it as well.
+      front end without aligning it is also off by one frame. Session 1's odd start and
+      session 3 both check it, on QEMU and on the board.
     Every non-gap window matches expected_results.csv. Lost frames become gap windows and are
     not scored, and the windows after them still have to line up.
     """
