@@ -21,7 +21,7 @@ RULES = [
 ]
 # A bus/device pair with no node under /dev/bus/usb: the USB check reports it not writable, so the script is blocked.
 LSUSB = "Bus 999 Device 999: ID 1fc9:0143 NXP Semiconductors MCU-LINK FRDM-MCXN947 (r0E7) CMSIS-DAP V3.128"
-PROBES = "  #   Probe/Board   Unique ID   Target\n  0   NXP Semiconductors MCU-LINK FRDM-MCXN947   X   mcxn947"
+PROBES = "  #   Probe/Board   Unique ID   Target\n  0   NXP Semiconductors MCU-LINK FRDM-MCXN947   FAKEUID0   mcxn947"
 
 
 def _exe(path: Path, body: str) -> None:
@@ -48,6 +48,8 @@ def test_blocked_hint_prints_the_installed_rule_with_plugdev(tmp_path):
     r = _run_blocked(tmp_path, "kwsuser adm plugdev users")
     assert r.returncode == 3, r.stdout + r.stderr
     assert "USB: /dev/bus/usb/999/999 NOT writable" in r.stdout, r.stdout
+    probe = [line for line in r.stdout.splitlines() if line.startswith("PROBE:")]
+    assert probe and "FAKEUID0" in probe[0], r.stdout  # the stand-in answered, not a real probe
     hint = _hint(r.stdout)
     rules = [line.strip().removeprefix("echo '").removesuffix(
         "' | sudo tee /etc/udev/rules.d/50-nxp-mcu-link.rules") for line in hint if "1fc9" in line]
