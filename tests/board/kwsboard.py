@@ -29,6 +29,13 @@ from kwshost.constants import STRIDE_FRAMES  # noqa: E402
 from kwshost.results import MalformedLine, parse_line  # noqa: E402
 
 PTY_RE = re.compile(r"char device redirected to (/dev/pts/\d+) \(label hostS0\)")
+# The first line of a boot: MCUboot prints `*** Using Zephyr OS build` and `*** Booting MCUboot`, an image without
+# MCUboot (the VCOM stream image) `*** Booting Zephyr OS build`. A reset can cut a line, so the text may follow
+# other output on the same line.
+BOOT_START = ("*** Using Zephyr OS build", "*** Booting MCUboot", "*** Booting Zephyr OS build")
+# After flash.sh, how long boot() waits for a boot still printing its banner (a boot-start line, no KWS V line yet)
+# before it resets the target.
+SETTLE_S = 5.0
 NXP_VID = "1fc9"
 
 
@@ -194,6 +201,11 @@ def format_host_time(host_time: float) -> str:
     return f"{dt.strftime('%H:%M:%S')}.{dt.microsecond // 1000:03d}"
 
 
+def boot_start(line: str) -> bool:
+    """True when `line` contains the first line of a boot (BOOT_START)."""
+    return any(m in line for m in BOOT_START)
+
+
 def _queued_line(item) -> tuple[float, str]:
     """`(host time, device line)` as the reader queued it.
 
@@ -222,6 +234,8 @@ class Console:
 
     `shell` is False for an image without the Zephyr shell (the VCOM stream image reads the console UART as the
     stream): command() then refuses, so no command bytes reach its stream decoder.
+
+    After skip_to_boot(), lines from an earlier boot are notes: the first readable line is a boot-start line.
     """
 
     def __init__(self, source: "queue.Queue[str | tuple[float, str]]", write, log_path: Path, shell: bool = True):
@@ -232,6 +246,8 @@ class Console:
         self.lines: list[str] = []
         self.times: list[float] = []
         self.requests: list[tuple[float, str]] = []  # (host time, command) of every command() sent
+        self._gate: float | None = None  # skip_to_boot(): host time of the reset
+        self._gate_label = ""
         log_path.parent.mkdir(parents=True, exist_ok=True)
         self.log_path = log_path
         self.log = open(log_path, "a", buffering=1)
@@ -258,6 +274,37 @@ class Console:
             _arrived, line = _queued_line(item)
             self.note(f"{label}: {line}")
 
+    def settle_as_notes(self, label: str, wait: float = SETTLE_S) -> None:
+        """Log lines already queued as notes, like drain_as_notes. If the newest boot among them has not printed its
+        KWS V line yet (a boot-start line and no V line after it), keep logging lines as notes until it does, at
+        most `wait` seconds. A reset after this does not catch that boot half way through its banner."""
+        open_boot = False
+        end = time.monotonic() + wait
+        while True:
+            try:
+                if open_boot:
+                    item = self.q.get(timeout=max(0.01, end - time.monotonic()))
+                else:
+                    item = self.q.get_nowait()
+            except queue.Empty:
+                if open_boot and time.monotonic() < end:
+                    continue
+                if open_boot:
+                    self.note(f"{label}: no KWS V line within {wait:g} s of that boot's start")
+                return
+            _arrived, line = _queued_line(item)
+            self.note(f"{label}: {line}")
+            if boot_start(line):
+                open_boot = True
+            elif "KWS V " in line:
+                open_boot = False
+
+    def skip_to_boot(self, since: float, label: str) -> None:
+        """From now on, until a boot-start line that arrived at or after `since` (host time, e.g. just before a
+        reset), log every line as a note `<label>: <line>` and do not return it. That boot-start line is the first
+        line readline() returns; lines and times start there."""
+        self._gate, self._gate_label = since, label
+
     def unread(self, line: str) -> None:
         """Give a line back: the next readline returns it again (not logged twice)."""
         self._back.append(line)
@@ -265,11 +312,21 @@ class Console:
     def readline(self, timeout: float) -> str | None:
         if self._back:
             return self._back.pop()
-        try:
-            item = self.q.get(timeout=max(0.01, timeout))
-        except queue.Empty:
-            return None
-        host_time, line = _queued_line(item)
+        end = time.monotonic() + timeout
+        while True:
+            try:
+                item = self.q.get(timeout=max(0.01, end - time.monotonic()))
+            except queue.Empty:
+                return None
+            host_time, line = _queued_line(item)
+            if self._gate is None:
+                break
+            if host_time >= self._gate and boot_start(line):
+                self._gate = None
+                break
+            self.note(f"{self._gate_label}: {line}")
+            if time.monotonic() >= end:
+                return None
         self.lines.append(line)
         self.times.append(host_time)
         self.log.write(f"{format_host_time(host_time)} {line}\n")
@@ -584,13 +641,16 @@ class BoardTarget:
                 for line in self.flash_notes:
                     con.note(f"flash.sh: {line}")
             self.clip_pending = False
-            # Slot 0 boots between programming steps and prints into this console. Drop those
-            # lines, then reset: the image just programmed prints its banner again afterwards.
-            con.drain_as_notes("during flash")
-            self.reset()
+            # Slot 0 boots between programming steps, and the runner's reset boots the image just
+            # programmed; both print into this console. Log those lines as notes (waiting for a boot
+            # still printing its banner), then reset.
+            con.settle_as_notes("during flash")
         else:
             con.note(f"reset ({self.runner}), image {self.flashed or 'as flashed'}")
-            self.reset()
+        # The boot being reset keeps printing until the reset (a probe subprocess) takes effect, and a
+        # reset-only boot attached to a running image. Read from the boot this reset starts.
+        con.skip_to_boot(time.time(), "before reset")
+        self.reset()
         return con
 
     def close(self) -> None:

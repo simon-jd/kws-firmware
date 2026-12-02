@@ -4,7 +4,8 @@ BoardTarget.boot opens the console, then flash.sh. The runner resets after each
 programming step, so the image still in slot 0 boots and prints its KWS V and KWS U
 lines into that console. banner() and selftest() return the first match. Those lines
 are logged as notes and are not readable; the target is then reset, and the lines
-after that reset are the new image.
+from that reset's boot-start line on are the new image (host/tests/test_board_boot.py
+covers lines that arrive while the reset runs).
 """
 
 import argparse
@@ -27,6 +28,7 @@ _NEW_U = "KWS U st=pass checked=30 bad=0 first_bad_w=-1 got=0 want=0 act=confirm
 # The image an earlier upgrade left in slot 0. Same shape, different firmware and verdict.
 _STALE_V = "KWS V fw=0.1.1 git=be2cb6732e04 slot=0 img=confirmed clk=150000000 model=1a2b3c4d"
 _STALE_U = "KWS U st=pass checked=11 bad=0 first_bad_w=-1 got=0 want=0 act=none err=0"
+_BOOT = "*** Booting Zephyr OS build 41d10b597304 ***"  # the first line after a reset
 _NOTE = re.compile(r"^# \d{2}:\d{2}:\d{2}\.\d{3} during flash: ")
 
 
@@ -51,7 +53,7 @@ class _Board(kwsboard.BoardTarget):
 
     def reset(self) -> None:
         self.calls.append(("reset",))
-        for line in (_NEW_V, _NEW_U):
+        for line in (_BOOT, _NEW_V, _NEW_U):
             self.queued.put(line)
 
 
@@ -67,7 +69,7 @@ def test_lines_printed_while_flashing_are_not_the_banner(tmp_path):
         assert v["git"] == "be2cb6732e04" and v["slot"] == 0 and v["img"] == "confirmed", v
         u = con.selftest(timeout=2, poll=1)
         assert (u["st"], u["checked"], u["act"]) == ("pass", 30, "confirmed"), u
-        assert con.lines == [_NEW_V, _NEW_U]
+        assert con.lines == [_BOOT, _NEW_V, _NEW_U]
         assert _STALE_V not in con.lines and _STALE_U not in con.lines
         logged = log.read_text().splitlines()
         for stale in (_STALE_V, _STALE_U):
