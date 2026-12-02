@@ -127,7 +127,11 @@ def check_accounting(
     report_lost: bool = False,
     strict: bool = True,
 ) -> list[str]:
-    """Errors in one KWS S line. path is "timer" or "stream".
+    """Errors in one KWS S line. path is "timer", "stream" or "unknown".
+
+    "unknown" (the input path is not known, e.g. a log with no V line) applies only the
+    rules that hold on both paths: identity, and with `sent` both sent bounds (on the timer
+    path lost <= drop implies the transport bound). The timer bounds on lost are left out.
 
     strict (the default): a field a rule reads must be in the line, else the only error
     is "S line has no <field>" (rx, proc, drop, lost, lvl; hwm with `slots`; rep_lost with
@@ -163,7 +167,7 @@ def check_accounting(
     """
     # dfirst/dlast are not checked here. On the stream path a restart between two drops makes the
     # range span two streams, so dlast - dfirst means nothing there.
-    if path not in ("timer", "stream"):
+    if path not in ("timer", "stream", "unknown"):
         raise ValueError(f"unknown path {path!r}")
     if strict:
         need = ["rx", "proc", "drop", "lost", "lvl"]
@@ -188,7 +192,7 @@ def check_accounting(
         errs.append(f"lost {lost} < drop {drop}: ring drops must show up as sequence holes")
     if sent is not None and s["rx"] > sent:
         errs.append(f"device rx {s['rx']} > host sent {sent}")
-    if sent is not None and path == "stream":
+    if sent is not None and path in ("stream", "unknown"):
         transport = max(sent - s["rx"], 0)
         if lost > drop + transport:
             errs.append(f"lost {lost} > drop {drop} + transport {transport}")

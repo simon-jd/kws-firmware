@@ -113,11 +113,15 @@ def cmd_check(a) -> int:
     if log.s:
         s = log.s[-1]
         # auto: stream builds print clip=none; timer builds print an 8-digit clip CRC.
-        # A log with no V line keeps the timer rules.
+        # With no V line (a capture started mid-run), or a V line from before clip= existed,
+        # the path is unknown and only the rules of both paths apply.
         if a.path == "auto":
+            unknown = "only the rules of both paths; pass --path timer|stream for the rest"
             if not log.v:
-                path, path_note = "timer", "path=timer (no V line)"
-            elif log.v[-1].get("clip") == "none":
+                path, path_note = "unknown", f"path=unknown (no V line: {unknown})"
+            elif "clip" not in log.v[-1]:
+                path, path_note = "unknown", f"path=unknown (V line has no clip=: {unknown})"
+            elif log.v[-1]["clip"] == "none":
                 path, path_note = "stream", "path=stream"
             else:
                 path, path_note = "timer", "path=timer"
@@ -228,7 +232,8 @@ def build_parser() -> argparse.ArgumentParser:
         choices=("auto", "timer", "stream"),
         default="auto",
         help="accounting rules: auto is stream when the last V line has clip=none, "
-        "timer when it has a clip CRC, and timer when the log has no V line",
+        "timer when it has a clip CRC, and only the rules of both paths when the log "
+        "has no V line or its V line has no clip=",
     )
     p.set_defaults(fn=cmd_check)
     p = sub.add_parser("report")

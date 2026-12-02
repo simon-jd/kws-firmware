@@ -271,3 +271,22 @@ def test_check_accounting_missing_fields_are_errors_unless_not_strict():
     assert check_accounting(dict(no_lvl, proc=2990), strict=False) == [
         "rx 3000 != proc 2990 + drop 0 + lvl 0"
     ]
+
+
+def test_check_accounting_unknown_path_keeps_the_rules_of_both_paths():
+    # The trailing drop (stream) and holes that are not ring drops (timer error) are both allowed.
+    assert check_accounting(_STREAM_TAIL, path="unknown") == []
+    holes = {"rx": 6000, "proc": 6000, "drop": 0, "lvl": 0, "lost": 50}
+    assert check_accounting(holes, path="unknown") == []
+    # Identity and both sent bounds hold on either path.
+    assert check_accounting(dict(holes, proc=5990), path="unknown") == [
+        "rx 6000 != proc 5990 + drop 0 + lvl 0"
+    ]
+    assert check_accounting(holes, path="unknown", sent=6020) == [
+        "lost 50 > drop 0 + transport 20"
+    ]
+    assert check_accounting(holes, path="unknown", sent=5999) == [
+        "device rx 6000 > host sent 5999",
+        "lost 50 > drop 0 + transport 0",
+    ]
+    assert check_accounting(holes, path="unknown", sent=6050) == []
