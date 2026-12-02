@@ -172,7 +172,12 @@ class Console:
         self.log.close()
 
     def note(self, text: str) -> None:
-        """A harness annotation in the log (prefixed '#', ignored by the parsers)."""
+        """A harness annotation in the log (prefixed '#', ignored by the parsers).
+
+        Board logs are committed: paths inside the repository are written relative to it. The time is the host's
+        UTC clock, `HH:MM:SS.mmm`, like the device lines'.
+        """
+        text = text.replace(f"{ROOT}{os.sep}", "")
         self.log.write(f"# {format_host_time(time.time())} {text}\n")
 
     def drain_as_notes(self, label: str) -> None:
