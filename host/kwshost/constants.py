@@ -14,6 +14,9 @@ FRAME_SAMPLES = 160
 STRIDE_FRAMES = 10
 # KWS_WINDOW_FRAMES in app/src/kws_app.h.
 WINDOW_FRAMES = 100
+# KWS_DEADLINE_US in app/src/kws_app.h: a result later than this after its window's last
+# frame is a miss. One stride of frames.
+DEADLINE_US = 100_000
 # Frames in one second of PCM. No C define.
 FRAMES_PER_S = SAMPLE_RATE // FRAME_SAMPLES  # 100
 # KWS_FE_COLUMNS in lib/kwscore/include/kws/features.h.

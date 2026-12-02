@@ -25,6 +25,7 @@ _DEFINE = re.compile(
 _C_MIRRORS = (
     ("app/src/kws_app.h", "KWS_STRIDE_FRAMES", "STRIDE_FRAMES"),
     ("app/src/kws_app.h", "KWS_WINDOW_FRAMES", "WINDOW_FRAMES"),
+    ("app/src/kws_app.h", "KWS_DEADLINE_US", "DEADLINE_US"),
     ("lib/kwscore/include/kws/ring.h", "KWS_FRAME_SAMPLES", "FRAME_SAMPLES"),
     ("lib/kwscore/include/kws/features.h", "KWS_FE_COLUMNS", "FE_COLUMNS"),
     ("lib/kwscore/include/kws/features.h", "KWS_FE_COEFFS", "FE_COEFFS"),

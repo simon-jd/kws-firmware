@@ -10,6 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests" / "board"))
 
 import checks  # noqa: E402
+from kwshost import constants  # noqa: E402
 
 _V = "KWS V fw=0.1.1 git=abcdef012345 slot=0 img=test clk=150000000 model=1a2b3c4d"
 _U_RUN = "KWS U st=running checked=0 bad=0 act=none"
@@ -33,8 +34,8 @@ def _r(w, t_res, inf_us, lat, miss, t_last=None):
     }
 
 
-def test_r_baseline_is_inf_p50_and_the_wrap_safe_max_latency():
-    # nearest-rank p50 of five values is the middle one, 10000. One latency wraps.
+def test_r_baseline_is_the_nearest_rank_inf_p50():
+    # nearest-rank p50 of six values is the third smallest, 10000.
     records = [
         _r(0, 1_000_000, 9000, 8000, 0),
         _r(1, 1_100_000, 10000, 9000, 0),
@@ -44,9 +45,15 @@ def test_r_baseline_is_inf_p50_and_the_wrap_safe_max_latency():
         _r(5, 50, 10000, 0, 0, t_last=100),
     ]
     base = checks.r_baseline(records)
-    assert base.inf_p50_us == 10000
-    assert base.lat_max_us == (50 - 100) & 0xFFFFFFFF
+    assert base == checks.RecoveryBaseline(inf_p50_us=10000)
     assert checks.r_baseline([]) is None
+
+
+def test_no_miss_means_less_than_one_stride_of_backlog():
+    """miss=0: the result came within the deadline of its window's last frame. The deadline is
+    one stride, so less than one stride of frames had queued behind that window: Task 11's
+    "backlog <= 1 stride and no more misses" is "no more misses" on the R lines."""
+    assert constants.DEADLINE_US == constants.STRIDE_FRAMES * 1_000_000 // constants.FRAMES_PER_S
 
 
 def _run():
@@ -64,21 +71,39 @@ def _run():
         _r(10, 2_400_000, 10_000, 260_000, 1),  # inf_us back; latency still rising
         _r(11, 2_600_000, 10_000, 300_000, 1),  # peak
         _r(12, 2_800_000, 10_000, 80_000, 1),
-        _r(13, 3_000_000, 10_000, 15_000, 0),  # miss cleared, latency still over the limit
+        _r(13, 3_000_000, 10_000, 95_000, 0),  # within the deadline: no more misses from here
     ]
     return normal, injected, drain
 
 
 def test_overload_recovery_names_effect_recovered_and_duration():
     normal, injected, drain = _run()
-    good = [_r(14 + i, 3_200_000 + i * 100_000, 10_000, 8_000, 0) for i in range(10)]
+    # Latency keeps falling towards the pre-inject 8 ms; that is not part of the measurement.
+    good = [_r(14 + i, 3_200_000 + i * 100_000, 10_000, 8_000 + 5_000 * (9 - i), 0) for i in range(10)]
     records = normal + injected + drain + good
-    baseline = checks.RecoveryBaseline(inf_p50_us=10_000, lat_max_us=12_000)
+    baseline = checks.RecoveryBaseline(inf_p50_us=10_000)
     found = checks.overload_recovery(records, len(normal) + len(injected), baseline)
     assert found is not None
     assert found.t_effect == 2_400_000
-    assert found.t_recovered == 3_200_000
-    assert found.recovery_ms == 800.0
+    assert found.t_recovered == 3_000_000
+    assert found.recovery_ms == 600.0
+
+
+def test_overload_recovery_stops_at_the_last_miss_not_at_the_old_latency():
+    """A QEMU log of test_slow_consumer at inject 250 ms: inf_us back at w=452, the last miss at
+    w=457. From w=458 on no window misses (latency 96 ms, falling to the pre-inject 73 ms by
+    w=462). Task 11's end point is w=458: 46,932,069 - 46,511,667 us = 420.402 ms."""
+    lat = {452: 275_656, 453: 240_000, 454: 205_000, 455: 170_000, 456: 135_000, 457: 102_003,
+           458: 96_058, 459: 90_000, 460: 84_000, 461: 78_000, 462: 73_399}
+    t0 = 46_511_667
+    t_res = {w: t0 + (w - 452) * 65_270 for w in lat}
+    t_res[457], t_res[458], t_res[462] = 46_838_014, 46_932_069, 47_309_410
+    records = [_r(w, t_res[w], 67_650, lat[w], int(lat[w] > constants.DEADLINE_US)) for w in sorted(lat)]
+    records += [_r(463 + i, 47_309_410 + (i + 1) * 100_000, 67_640, 73_000, 0) for i in range(10)]
+    found = checks.overload_recovery(records, 0, checks.RecoveryBaseline(inf_p50_us=67_638))
+    assert found is not None
+    assert (found.t_effect, found.t_recovered) == (46_511_667, 46_932_069)
+    assert found.recovery_ms == 420.402
 
 
 def test_overload_recovery_in_the_first_window():
@@ -87,7 +112,7 @@ def test_overload_recovery_in_the_first_window():
     first = 5_000_000
     good = [_r(20 + i, first + i * 100_000, 10_000, 8_000, 0) for i in range(10)]
     records = normal + injected + good
-    baseline = checks.RecoveryBaseline(inf_p50_us=10_000, lat_max_us=12_000)
+    baseline = checks.RecoveryBaseline(inf_p50_us=10_000)
     found = checks.overload_recovery(records, len(normal) + len(injected), baseline)
     assert found is not None
     assert found.t_effect == first
@@ -97,10 +122,10 @@ def test_overload_recovery_in_the_first_window():
 
 def test_overload_recovery_never_settles_fails_with_the_last_r_records():
     normal, injected, drain = _run()
-    # Nine settled windows is not the run of ten. inf_us did come back.
-    short = [_r(14 + i, 3_200_000 + i * 100_000, 10_000, 8_000, 0) for i in range(9)]
+    # Nine windows without a miss (w=13 and eight more) is not the run of ten. inf_us did come back.
+    short = [_r(14 + i, 3_200_000 + i * 100_000, 10_000, 8_000, 0) for i in range(8)]
     records = normal + injected + drain + short
-    baseline = checks.RecoveryBaseline(inf_p50_us=10_000, lat_max_us=12_000)
+    baseline = checks.RecoveryBaseline(inf_p50_us=10_000)
     found = checks.overload_recovery(records, len(normal) + len(injected), baseline)
     message = checks.recovery_failure(records)
     assert found is None, message
@@ -127,7 +152,7 @@ def test_overload_recovery_duration_wraps_like_a_u32():
     # The settled windows' t_last sits above t_res: the subtraction has to wrap too.
     for rec in records[1:]:
         rec["t_last"] = (rec["t_res"] - 8_000) & 0xFFFFFFFF
-    baseline = checks.RecoveryBaseline(inf_p50_us=5_000, lat_max_us=10_000)
+    baseline = checks.RecoveryBaseline(inf_p50_us=5_000)
     found = checks.overload_recovery(records, 0, baseline)
     assert found is not None
     assert found.t_effect == t_effect
@@ -178,13 +203,20 @@ def test_reboot_times_after_a_request_are_upper_bounds():
 
 
 def test_overload_recovery_thresholds_are_inclusive_and_exact():
-    """inf_us is back at p50 + 20 % (12,000 of 10,000), not above; latency settles at max + 2 ms (7,000 of 5,000)."""
-    baseline = checks.RecoveryBaseline(inf_p50_us=10_000, lat_max_us=5_000)
+    """inf_us is back at p50 + 20 % (12,000 of 10,000), not above. One miss among the ten windows
+    after a candidate moves the end past that miss."""
+    baseline = checks.RecoveryBaseline(inf_p50_us=10_000)
     records = [
         _r(0, 1_000_000, 12_001, 4_000, 0),  # inf_us one over the limit: not the effect
-        _r(1, 1_100_000, 12_000, 7_001, 0),  # the effect; latency one over the limit
-        *[_r(2 + i, 1_200_000 + i * 100_000, 10_000, 7_000, 0) for i in range(10)],
+        _r(1, 1_100_000, 12_000, 7_000, 0),  # the effect
+        *[_r(2 + i, 1_200_000 + i * 100_000, 10_000, 7_000, 0) for i in range(8)],
+        _r(10, 2_000_000, 10_000, 100_001, 1),  # the tenth window from w=1 misses
+        *[_r(11 + i, 2_100_000 + i * 100_000, 10_000, 7_000, 0) for i in range(10)],
     ]
     found = checks.overload_recovery(records, 0, baseline)
     assert found is not None
-    assert (found.t_effect, found.t_recovered, found.recovery_ms) == (1_100_000, 1_200_000, 100.0)
+    assert (found.t_effect, found.t_recovered, found.recovery_ms) == (1_100_000, 2_100_000, 1000.0)
+    # Without that miss the effect window itself starts the ten.
+    records[10] = _r(10, 2_000_000, 10_000, 100_000, 0)
+    found = checks.overload_recovery(records, 0, baseline)
+    assert (found.t_effect, found.t_recovered, found.recovery_ms) == (1_100_000, 1_100_000, 0.0)

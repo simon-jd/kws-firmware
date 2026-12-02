@@ -78,12 +78,10 @@ def timing(lines: list[str]) -> dict:
     return latency_stats(parse_lines(lines).r)
 
 
-# Ten settled windows confirm that the backlog has drained, not one quiet sample.
+# Ten windows without a miss confirm that the backlog has drained, not one quiet sample.
 _RECOVERY_WINDOWS = 10
 # inf_us is back when it is at or below the pre-inject p50 plus 20 %.
 _INF_OVER_BASE = 1.2
-# t_res - t_last is back when it is within the pre-inject maximum plus 2 ms.
-_LAT_MARGIN_US = 2_000
 
 
 def _us_delta(later, earlier) -> int:
@@ -93,10 +91,9 @@ def _us_delta(later, earlier) -> int:
 
 @dataclass(frozen=True)
 class RecoveryBaseline:
-    """R lines from before `kws inject`: inf_us nearest-rank p50 and maximum latency."""
+    """R lines from before `kws inject`: inf_us nearest-rank p50."""
 
     inf_p50_us: int
-    lat_max_us: int
 
 
 @dataclass(frozen=True)
@@ -126,31 +123,32 @@ class RebootTimes:
 def r_baseline(records: list[dict]) -> RecoveryBaseline | None:
     """Baseline of the R lines read before `kws inject <ms>`.
 
-    inf_us p50 is the nearest-rank percentile (an observed value). Latency is
-    `t_res - t_last`, uint32 wrap-safe. None when there is no R line.
+    inf_us p50 is the nearest-rank percentile (an observed value). None when there
+    is no R line.
     """
     if not records:
         return None
     inf = [int(r["inf_us"]) for r in records]
-    lat = [_us_delta(r["t_res"], r["t_last"]) for r in records]
-    return RecoveryBaseline(inf_p50_us=percentile(inf, 50), lat_max_us=max(lat))
-
-
-def _settled(r: dict, lat_limit: float) -> bool:
-    return r["miss"] == 0 and _us_delta(r["t_res"], r["t_last"]) <= lat_limit
+    return RecoveryBaseline(inf_p50_us=percentile(inf, 50))
 
 
 def overload_recovery(r_records, inject0_index, baseline) -> OverloadRecovery | None:
-    """Device-time overload recovery from R lines after `kws inject 0`.
+    """Device-time overload recovery from R lines after `kws inject 0` (plan Task 11).
 
-    `inject0_index` is the first R record at or after the command was sent.
-    `baseline` is `r_baseline` of the R lines from before `kws inject <ms>`.
-    t_effect is the t_res of the first later R line whose inf_us is back at or
-    below the baseline p50 plus 20 %. t_recovered is the t_res of the first R
-    line at or after t_effect from which the next 10 R lines (that line included)
-    all have miss=0 and t_res - t_last within the baseline maximum plus 2 ms.
-    recovery_ms is (t_recovered - t_effect) / 1000, uint32 wrap-safe. None when
-    that run never appears.
+    Task 11 measures from `inject 0` until the backlog is at most one stride and no
+    more windows miss. On the R lines:
+    - t_effect, when `inject 0` took effect: the t_res of the first R line at or after
+      `inject0_index` (the first R record at or after the command was sent) whose
+      inf_us is back at or below the `baseline` p50 plus 20 %. `baseline` is `r_baseline`
+      of the R lines from before `kws inject <ms>`.
+    - t_recovered: the t_res of the first R line at or after t_effect from which the
+      next 10 R lines (that line included) all have miss=0. miss=0 is a result within
+      KWS_DEADLINE_US (one stride) of its window's last frame, so less than one stride
+      of frames had queued behind it: the backlog condition holds with it. Ten windows
+      stand for "no more", since the run is finite. Latency still above the
+      pre-inject level does not delay t_recovered.
+    recovery_ms is (t_recovered - t_effect) / 1000, uint32 wrap-safe. None when that
+    run never appears.
     """
     if baseline is None:
         return None
@@ -158,7 +156,6 @@ def overload_recovery(r_records, inject0_index, baseline) -> OverloadRecovery | 
     if start >= len(r_records):
         return None
     inf_limit = baseline.inf_p50_us * _INF_OVER_BASE
-    lat_limit = baseline.lat_max_us + _LAT_MARGIN_US
     effect = None
     for i in range(start, len(r_records)):
         if r_records[i]["inf_us"] <= inf_limit:
@@ -169,7 +166,7 @@ def overload_recovery(r_records, inject0_index, baseline) -> OverloadRecovery | 
     t_effect = int(r_records[effect]["t_res"])
     last = len(r_records) - _RECOVERY_WINDOWS
     for i in range(effect, last + 1):
-        if all(_settled(r, lat_limit) for r in r_records[i:i + _RECOVERY_WINDOWS]):
+        if all(r["miss"] == 0 for r in r_records[i:i + _RECOVERY_WINDOWS]):
             t_recovered = int(r_records[i]["t_res"])
             return OverloadRecovery(
                 t_effect=t_effect,

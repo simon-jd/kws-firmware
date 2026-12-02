@@ -205,6 +205,8 @@ def test_slow_consumer(ctx, boot, delay_ms):
     """`kws inject <ms>` for a while, then 0: drops/skips follow the policy and the backlog drains.
 
     The recovery time is a measurement, noted for docs/results/m2.md. No numeric bound.
+    Two intervals, defined in plan Task 11: recovery_ms in device time (checks.overload_recovery)
+    and host_recovery_s on the host clock (inject 0 sent -> the S line accepted as recovered).
     """
     hold = 30.0 if not ctx.qemu else 5.0
     con = boot()
@@ -241,9 +243,9 @@ def test_slow_consumer(ctx, boot, delay_ms):
     else:
         assert loaded["drop"] == 0, f"not overloaded ({inf_us} us + {delay_ms} ms) but frames dropped: {loaded}"
 
-    # Device time needs ten settled windows after inf_us is back. The S line can
-    # arrive while latency is still falling, so keep reading until those windows
-    # are in the log. host_recovery_s stops at the S line accepted above.
+    # Device time needs ten windows without a miss after inf_us is back. The S line
+    # can arrive before the tenth of them, so keep reading until those windows are in
+    # the log. host_recovery_s stops at the S line accepted above.
     found, records = _overload_from(con, t_inject0, baseline)
     if found is None and baseline is not None:
         end = time.monotonic() + 30
@@ -252,9 +254,7 @@ def test_slow_consumer(ctx, boot, delay_ms):
                 continue
             found, records = _overload_from(con, t_inject0, baseline)
     assert found is not None, recovery_failure(records)
-    assert recovered_at is not None
     host_recovery_s = recovered_at - t_inject0
-    assert found.recovery_ms is not None and host_recovery_s is not None
     con.note(f"recovery_ms={found.recovery_ms:.3f} host_recovery_s={host_recovery_s:.3f}")
 
 

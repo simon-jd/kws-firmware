@@ -406,9 +406,17 @@ As built:
   1000), last-frame-to-result latency P50/P99/max, deadline miss ratio, peak RAM (static + TFLM arena + stack
   watermarks), on-board labels vs `expected_results.csv`, on-board features vs host features (`kws features`).
 - [ ] Slow consumer: `kws inject` 50/120/250 ms for 30 s each → verify drops/skips follow the written policy; measure
-  the time from `inject 0` until backlog ≤ 1 stride and no more misses. `test_slow_consumer` notes that measurement
-  as `recovery_ms=<device ms> host_recovery_s=<host s>` for `docs/results/m2.md` (`recovery_ms` from the R lines,
-  `host_recovery_s` from the host clock).
+  the time from `inject 0` until backlog ≤ 1 stride and no more misses. `test_slow_consumer` notes it as
+  `recovery_ms=<device ms> host_recovery_s=<host s>` for `docs/results/m2.md`. The two are different intervals, not
+  one interval on two clocks:
+  - `recovery_ms` (device µs, R lines): from the `t_res` of the first R line after `inject 0` whose `inf_us` is back
+    within the pre-inject p50 + 20 % (the first window run without the injected delay) to the `t_res` of the first
+    R line from which 10 R lines in a row have `miss=0`. `miss=0` is a result within the 100 ms deadline (one
+    stride) of its window's last frame, so less than one stride of frames was queued behind that window; the ten
+    windows stand for "no more misses". Latency still above the pre-inject level does not count.
+  - `host_recovery_s` (host clock): from sending `kws inject 0` to the arrival of the first S line with `lvl` ≤ one
+    stride and no new miss or drop since the S line before it (frames received in between). It starts before the
+    injected delay has ended, and it ends only once a whole interval between two S lines has had no miss.
 - [ ] `docs/results/m2.md` + one-page design trade-offs draft. Commit `h2: milestone 2 real-time measurements`.
 - [ ] The on-board debugging episode is *not* done here (Task 14).
 
