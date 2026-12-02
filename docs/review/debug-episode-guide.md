@@ -1,0 +1,401 @@
+# Debugging episode guide: a frame-sequence gap under overload
+
+This guide prepares one hands-on debugging episode on the FRDM-MCXN947: overload the pipeline until the frame
+sequence jumps, use the debugger, the timestamps and the buffer state to find out whether the missing frames are lost
+in **receive**, in the **queue** or at **inference**, fix it, and rerun the same audio to compare the accounting. It
+lists the commands and the instruments this repository has and how to read them. It does not say where the gap comes
+from: finding that is the exercise.
+
+Conventions:
+
+- Run from the repository root after `. scripts/env.sh`. Host tools run from `host/` (`python -m kwshost ...`, the
+  repository's `.venv`). The debugger is `$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb`
+  (written `arm-zephyr-eabi-gdb` below).
+- **(board)** marks a command that needs the board and its MCU-Link probe. These follow `scripts/flash.sh`,
+  `scripts/board-test.sh` and the Zephyr `west` runners for this board (`pyocd`, `linkserver`, `jlink`); they have
+  not yet been run on the board for this guide. pyOCD is in the repository's `.venv`; NXP LinkServer is a separate
+  install from NXP.
+- **(QEMU)** marks a command that has been run on the QEMU build (`mps2/an521/cpu0`, `bash scripts/build.sh
+  qemu-m33` and `qemu-m33-stream`) at the commit that added this guide. QEMU's timing is not the board's: there it
+  shows that the commands, symbols and expressions work, not how the board behaves. Unmarked commands run on the
+  build host alone (building, the host checks on a saved log).
+- Symbol names and debugger expressions were checked against the `frdm` and `frdm-stream` ELFs
+  (`arm-zephyr-eabi-nm`, and `arm-zephyr-eabi-gdb` without a target); section 4.6 says which debugger steps were
+  also tried on QEMU's gdbstub with a live target. `host/tests/test_debug_guide.py` checks that the names this guide
+  uses (the symbol and field tables, the gdb commands and their variables, shell commands, console fields, build
+  targets, script options, paths and host commands) still exist in the code; its docstring lists what it covers.
+
+## 1. Where a frame can go missing
+
+```
+timer path:   tick() (k_timer ISR, every 10 ms) ------------------------------+
+stream path:  uart_isr() -> rx_bytes -> stream() -> kws_wire_rx_feed()         |
+              -> deliver() -----------------------------------------------------+-> kws_ring (KWS_RING_SLOTS slots)
+                                                                                         |
+consumer thread kws_infer: handle_frame() -> kws_sched_on_frame() -> kws_sched_decide()   |
+                           -> run_window() -> kws_infer_run() -> kws_report_post() -> report_q
+report thread kws_report:  print() -> console (KWS R, KWS S, KWS F lines)
+```
+
+| Stage | What can be lost | Counted in | Code |
+|---|---|---|---|
+| receive (stream path) | bytes that do not fit the byte ring | `rx_ovr` (S line) | `uart_isr`, `app/src/producer_stream.c` |
+| receive (stream path) | frames with bad COBS, magic, version, length or CRC | `rx_bad` (S line) = `wire.crc + wire.proto + wire.size + wire.cobs + wire.overrun` | `kws_wire_rx_feed`, `lib/kwscore/src/frame_wire.c` |
+| receive (stream path) | frames the host sent that never arrived | `sent - rx` (`transport_loss` in `kwshost check --sent`) | host side |
+| queue | a frame that arrives while the ring is full (the incoming frame is dropped) | `drop`, `dfirst`, `dlast`; see also `hwm`, `lvl` | `kws_ring_produce_drop`, `lib/kwscore/src/ring.c` |
+| consumer | a forward jump in seq: every missing seq is counted, at most one window (100 frames) of the hole is filled with silence | `lost` (S line), `gap=1` (R line) | `kws_sched_on_frame`, `lib/kwscore/src/sched.c` |
+| consumer | an old or duplicate seq; a stream restart | `old`, `rst` | `kws_sched_on_frame` |
+| inference | a window not run (backlog above `CONFIG_KWS_SKIP_BACKLOG`, or an inference in flight) | `skip` | `kws_sched_decide` |
+| inference | a result more than 100 ms after its window's last frame | `miss` (S line), `miss=1` (R line) | `kws_sched_on_result` |
+| report | a result or S line that found no queue slot within `CONFIG_KWS_REPORT_WAIT_MS` | `rep_lost` | `post`, `app/src/report.c` |
+
+## 2. Images, console and the clip
+
+| Target | Build | Input | Notes |
+|---|---|---|---|
+| `frdm-mcuboot` | `bash scripts/build.sh frdm-mcuboot` | timer path: the known clip from the `audio` flash partition | the image the board tests flash; ELF `build/app-frdm-mcuboot/app/zephyr/zephyr.elf` |
+| `frdm` | `bash scripts/build.sh frdm` | timer path, no bootloader | links at flash offset 0, so it replaces MCUboot until the next board-test flash; ELF `build/app-frdm/zephyr/zephyr.elf` |
+| `frdm-stream` | `bash scripts/build.sh frdm-stream` | stream path over USB CDC ACM (the board's high-speed USB1 connector) | console and shell stay on the MCU-Link VCOM |
+| `frdm-stream-vcom` | `bash scripts/build.sh frdm-stream-vcom` | stream path on the MCU-Link VCOM at 921600 Bd | the shell is off: no `kws` commands; S lines only every `CONFIG_KWS_STATS_EVERY` runs |
+| `qemu-m33`, `qemu-m33-stream` | `bash scripts/build.sh qemu-m33` (and `qemu-m33-stream`) | timer path / stream on QEMU's `uart1` | for rehearsing the commands and the debugger steps |
+
+Flashing (pyOCD by default; pass `-r linkserver` to `scripts/flash.sh` for LinkServer):
+
+```bash
+# (board) MCUboot + signed app + the clip, then the milestone 0 checks
+bash scripts/board-test.sh m0 -m m0 --build-dir build/app-frdm-mcuboot
+# (board) an image without MCUboot, and the clip into the audio partition of that build's layout
+bash scripts/flash.sh --clip build/app-frdm
+# (board) the stream image
+bash scripts/flash.sh build/app-frdm-stream
+```
+
+The console is the MCU-Link VCOM at 115200 Bd (`scripts/lib/vcom.sh` finds it). Keep a log of every run: the host
+checks read it.
+
+```bash
+# (board)
+port=$(. scripts/lib/vcom.sh && kws_vcom_port)
+screen -L -Logfile run-before.log "$port" 115200
+```
+
+The boot banner, and `kws version`, print the V line. Note its `git=` (firmware commit), `slots=` (ring size) and
+`clip=`. On the timer path `clip=` is the CRC-32 of the clip in flash and must match the repository's clip; the
+stream recipes send that same file:
+
+```bash
+# prints 9f9772db for the clip in this repository
+python3 -c "import zlib; print(f'{zlib.crc32(open(\"app/audio/clip.bin\", \"rb\").read()):08x}')"
+```
+
+## 3. Reproduce the gap with the same audio
+
+### 3.1 Timer path from the board-test harness (start here)
+
+`test_slow_consumer` (`tests/board/test_m2_realtime.py`) boots, waits for window 2, sets `kws inject 50`, `120` or
+`250` (an extra sleep after each inference), holds it (30 s on the board, 5 s on QEMU), reads an S line, sets
+`kws inject 0` and reads S lines until the backlog has drained (`recovered` in `tests/board/checks.py`).
+`test_dropped_seq_range` holds `kws inject 250`, then sends `kws stats`, `kws reset`, `kws stats` and
+`kws inject 0`. `test_stats_and_reset_under_overload` does the same with more checks on the replies.
+
+```bash
+# (board)
+bash scripts/board-test.sh m2 -m m2 --build-dir build/app-frdm-mcuboot -k "test_slow_consumer or test_dropped_seq_range"
+# (QEMU)
+bash scripts/board-test.sh overload --qemu build/app-qemu-m33 -k "test_slow_consumer or test_dropped_seq_range"
+```
+
+The console logs go to `docs/results/m2/<stamp>-<test>.log` on the board and to
+`build/board-selftest/m2/<stamp>-<test>.log` on QEMU. The harness notes (lines starting with `#`) hold the commands
+with their host times, the loaded and recovered S lines, and `recovery_ms` / `host_recovery_s` (both defined in plan
+Task 11).
+
+### 3.2 Timer path by hand
+
+Type on the console (the same sequence as the harness, at your own pace):
+
+```
+kws stats          # baseline S line
+kws inject 250     # each inference now takes inf_us + 250 ms; a window closes every 100 ms
+kws stats          # after 10 to 30 s: the loaded state
+kws inject 0
+kws stats          # repeat until lvl <= 10, drop and miss unchanged, rx up by more than lvl since the last S line
+```
+
+```bash
+# (QEMU) the same commands from a script: "<delay in s> <command>" per line
+printf '12 kws stats\n1 kws inject 250\n15 kws stats\n1 kws inject 0\n15 kws stats\n' > /tmp/overload.txt
+bash scripts/qemu-run.sh 55 build/app-qemu-m33 /tmp/overload.txt     # log: build/logs/qemu-run.log
+```
+
+### 3.3 Stream path: the same clip from the host
+
+`kwshost send` paces frames on an absolute schedule (`--rate 1.0` is one frame per 10 ms, `2.0` one per 5 ms) and
+numbers them from seq 0. For an overload, send faster than real time, or set `kws inject <ms>` on the console first
+and send at 1x.
+
+```bash
+# (board) frdm-stream: console on the VCOM, frames on the CDC ACM port
+(cd host && python -m kwshost send --port /dev/serial/by-id/<the *kws-firmware_stream* entry> --clip ../app/audio/clip.bin \
+    --rate 2.0 --loops 5)
+# (board) the harness version: 10 s at 2x, then the accounting checks
+bash scripts/board-test.sh m1 -m m1 -k test_stream_2x
+bash scripts/board-test.sh m1 -m m1 --stream-transport vcom -k test_stream_2x
+```
+
+`send` prints `sent frames=<N> bytes=... duration_s=... bytes_per_s=... late_max_ms=...`; keep `N` for
+`kwshost check --sent N`. Because every `send` starts at seq 0, reboot the board between sends: after a short send
+the next one's frames are taken as old (`old`), see "Interfaces" in `docs/plan.md`.
+
+On QEMU the stream port is a host pty. Start the stream image with its console in one terminal; QEMU prints
+`char device redirected to /dev/pts/<n> (label hostS0)`. Wait for `KWS I stream=ready`, then send from a second
+terminal and check the saved console log (quit QEMU with Ctrl-a x):
+
+```bash
+# (QEMU) terminal 1: console, logged
+bash scripts/build.sh qemu-m33-stream
+west build -d build/app-qemu-m33-stream -t run 2>&1 | tee build/logs/stream-run.log
+# (QEMU) terminal 2
+(cd host && python -m kwshost send --port /dev/pts/<n> --clip ../app/audio/clip.bin --rate 2.0)
+(cd host && python -m kwshost check --log ../build/logs/stream-run.log --sent <N>)
+# (QEMU) the harness test that sends garbage and a frame with a bad CRC (rx_bad) between two streams
+bash scripts/qemu-stream.sh
+```
+
+QEMU's clock does not follow the host's pacing, so the stream does not overload there; it only shows that the
+commands and the check work.
+
+## 4. Instruments
+
+### 4.1 Console lines
+
+The S line is printed on `kws stats` and after every `CONFIG_KWS_STATS_EVERY` (default 10) runs. The consumer takes
+the snapshot with the producer locked out (`irq_lock()` in `post_stats`), so the ring's counters in one S line are
+consistent with each other.
+
+| S field | Meaning |
+|---|---|
+| `rx` | frames offered to the ring (committed + dropped) since boot or `kws reset` |
+| `proc` | frames the consumer took out of the ring, including ones it then discarded as old |
+| `drop` | frames dropped because the ring was full |
+| `lvl` | frames in the ring at the snapshot |
+| `lost` | seqs missing from the sequence the consumer saw (all of them; at most one window of each hole is filled with silence) |
+| `hwm` | highest ring level right after a commit |
+| `run`, `skip`, `miss` | windows run, windows skipped, results past the 100 ms deadline |
+| `ram_arena`, `stack_min` | TFLM arena bytes in use; unused bytes of the inference thread's stack |
+| `rx_bad` | stream frames rejected by the decoder (since boot; `kws reset` keeps it) |
+| `rx_ovr` | stream bytes lost before the decoder (since boot) |
+| `old`, `rst` | frames discarded as old or duplicate; stream restarts |
+| `rep_lost` | report messages that found no queue slot in time (since boot) |
+| `dfirst`, `dlast` | seq of the first and of the newest dropped frame since boot or `kws reset` (0 when `drop` is 0) |
+| `t_up`, `t_busy`, `t_fe`, `t_inf`, `t_rep` | microseconds since boot or `kws reset`: wall time, non-idle CPU, front end, `kws_infer_run`, report printing (0 without `CONFIG_KWS_STAGE_TIMING`) |
+
+| R field | Meaning |
+|---|---|
+| `w`, `seq` | window index; the frame the window ran on (`10 w + 99`, except a window that closed inside a hole) |
+| `t_last` | when the producer committed that frame, microseconds since boot (from the frame's `t_rx`) |
+| `t_res` | when the result was ready; latency is `t_res - t_last`, and `miss=1` when it is above 100 ms |
+| `inf_us` | inference time, including the `kws inject` sleep |
+| `gap` | 1 when the window holds silence-filled frames |
+
+The full line formats are in "Interfaces" in `docs/plan.md` and in `app/src/report.c`.
+
+### 4.2 Shell commands
+
+| Command | Effect |
+|---|---|
+| `kws stats` | queue an S line; served between frames, also while the ring stays full |
+| `kws reset` | zero the counters; queued frames stay, and holes at or before the newest dropped seq are not counted again |
+| `kws inject <0..10000>` | extra sleep in ms after every inference: the slow-consumer knob |
+| `kws features` | dump the next window's INT8 features as a KWS F line |
+| `kws version` | print the V line |
+| `kws selftest` | print the upgrade self-test line (KWS U), in images with `CONFIG_KWS_SELFTEST` |
+
+### 4.3 Host tools
+
+`python -m kwshost check --log <log> [--sent N] [--path auto|timer|stream]` (`host/kwshost/cli.py`):
+
+- prints `windows= skipped= gap_windows= misaligned= restarts=` from the R lines, then
+  `last S: rx= proc= drop= lvl= lost= [transport_loss=] path=`, then any `ACCOUNTING ERROR:` and `DEVICE ERROR:`
+  lines and `malformed=`;
+- exit 0 `CHECK OK`, 1 `CHECK FAILED`, 3 `CHECK INCOMPLETE` (the log has no V line, or one without `clip=`, so the
+  input path is unknown and only the rules of both paths ran; pass `--path`);
+- rules (`check_accounting` in `host/kwshost/seqcheck.py`): every S line `rx == proc + drop + lvl`; on the timer path
+  `lost <= drop` on every line, and `lost >= drop` on the last line when its `lvl` is 0; with `--sent`, `rx <= sent`,
+  and on the stream path `lost <= drop + (sent - rx)`.
+
+`python -m kwshost report --log <log> --title <title>` prints a Markdown table: latency P50, P99 and max, inference
+P50 and max, miss ratio, gap windows, and the last S line's fields. `check_sequence` in `host/kwshost/seqcheck.py`
+counts gaps, lost seqs, duplicates and reordering in any list of seqs (wrap-safe), for example the R lines' `seq`.
+
+```bash
+# (QEMU)
+cd host && python -m kwshost check --log ../build/logs/qemu-run.log
+```
+
+### 4.4 Timestamps in the ring
+
+Each slot (`struct kws_frame` in `lib/kwscore/include/kws/ring.h`) holds `seq`, `t_rx` (the low 32 bits of the cycle
+counter when the producer committed it) and `flags` (`KWS_FRAME_F_STREAM`, 1, when the stream path wrote it; 0 from
+the timer path). Convert cycles with `clk=` from the V line. The R line's `t_last` is the same stamp, extended to
+64 bits and converted to microseconds.
+
+### 4.5 Symbols
+
+Static names are qualified with their file in gdb (`'consumer.c'::sched`); the table gives the file.
+
+| Symbol | Kind | File | Fields and use |
+|---|---|---|---|
+| `kws_ring` | global `struct kws_ring` | `app/src/consumer.c` | `head`, `tail` (free-running; level = `head - tail`), `rx`, `drop`, `drop_first_seq`, `drop_last_seq`, `hwm`, `tail_base`, `producing`, `consuming`, `slots`, `mask` |
+| `slots` | static `struct kws_frame[]` | `app/src/consumer.c` | the ring storage, `CONFIG_KWS_RING_SLOTS` entries |
+| `sched` | static `struct kws_sched` | `app/src/consumer.c` | `next_seq`, `last_gap_seq`, `gap_seen`, `inflight`, `inflight_seq`, `drop_mark`, `drop_mark_seq`, `st.lost_seq`, `st.gaps`, `st.win_skip`, `st.win_miss` |
+| `inject_ms` | static `atomic_t` | `app/src/consumer.c` | the `kws inject` value |
+| `kws_frame_sem` | `struct k_sem` | `app/src/consumer.c` | given once per committed frame and once per `kws stats` or `kws reset` request; the consumer waits on it |
+| `seq`, `pos` | static | `app/src/producer_timer.c` | the next seq the timer stamps; its position in the clip |
+| `frame_timer` | `struct k_timer` | `app/src/producer_timer.c` | the 10 ms frame timer |
+| `rx_bytes` | `struct ring_buf` | `app/src/producer_stream.c` | the byte ring between `uart_isr` and `stream` |
+| `rx_ovr` | static `atomic_t` | `app/src/producer_stream.c` | bytes lost because the byte ring was full |
+| `wire` | static `struct kws_wire_rx` | `app/src/producer_stream.c` | decoder counters `ok`, `crc`, `proto`, `size`, `cobs`, `overrun` |
+| `report_q` | `struct k_msgq`, 32 messages | `app/src/report.c` | `used_msgs` |
+| `report_lost` | static `uint32_t` | `app/src/report.c` | printed as `rep_lost` |
+
+| Function | File | Context |
+|---|---|---|
+| `tick` | `app/src/producer_timer.c` | timer ISR: the timer-path producer |
+| `uart_isr` | `app/src/producer_stream.c` | UART ISR: bytes into `rx_bytes` |
+| `stream`, `deliver` | `app/src/producer_stream.c` | stream thread: the stream-path producer (`deliver` is inlined) |
+| `kws_wire_rx_feed` | `lib/kwscore/src/frame_wire.c` | frame decoder, called by `stream` |
+| `kws_ring_produce_begin`, `kws_ring_produce_commit`, `kws_ring_produce_drop` | `lib/kwscore/src/ring.c` | producer side of the ring |
+| `kws_ring_consume_peek`, `kws_ring_consume_release` | `lib/kwscore/src/ring.c` | consumer side of the ring |
+| `consumer`, `handle_frame`, `run_window`, `post_stats` | `app/src/consumer.c` | inference thread (`handle_frame` and `run_window` are inlined) |
+| `kws_sched_on_frame`, `kws_sched_decide`, `kws_sched_on_result` | `lib/kwscore/src/sched.c` | sequence accounting and the run/skip decision |
+| `kws_infer_run` | `app/src/infer_tflm.cpp` | one inference |
+| `kws_report_post`, `post` | `app/src/report.c` | queueing a message for the report thread |
+
+### 4.6 Debugger
+
+Connect:
+
+```bash
+# (board) attach to the running image without flashing or resetting it
+west attach -d build/app-frdm-mcuboot --domain app -r pyocd
+west attach -d build/app-frdm -r linkserver
+# (board) flash, then debug
+west debug -d build/app-frdm -r pyocd
+# (board) server and client in two terminals; the server stays up between gdb connections
+west debugserver -d build/app-frdm -r pyocd                      # GDB server on port 3333 (pyOCD and LinkServer)
+arm-zephyr-eabi-gdb build/app-frdm/zephyr/zephyr.elf -ex 'target remote :3333'
+# (QEMU) QEMU starts halted with its gdbstub on port 1234
+west build -d build/app-qemu-m33 -t debugserver_qemu
+arm-zephyr-eabi-gdb build/app-qemu-m33/zephyr/zephyr.elf -ex 'target remote :1234'
+```
+
+Breakpoints and watchpoints. The last column says what happened when each was tried on QEMU's gdbstub with a live
+target (`qemu-m33` for the timer path, `qemu-m33-stream` for the stream path, under `kws inject 250` where a drop was
+needed). "Stopped" means it was set and the target stopped on it (or, for `dprintf`, printed). "Set, did not fire"
+means gdb accepted it but that loss never happened on QEMU, so the stop itself is untested; on the board it fires
+only if that loss occurs.
+
+| Command | Stops when | Then look at | On QEMU |
+|---|---|---|---|
+| `break kws_ring_produce_drop` | a frame meets a full ring | `bt` (which producer: `tick` or `stream`), `print seq`, `print kws_ring` | stopped (timer) |
+| `watch kws_ring.drop` | every drop | `kws_ring.drop_first_seq`, `kws_ring.drop_last_seq` | stopped (timer) |
+| `watch 'consumer.c'::sched.st.lost_seq` | the consumer counts a hole | `'consumer.c'::sched.next_seq`, `'consumer.c'::sched.last_gap_seq`, `bt` | stopped (timer) |
+| `break kws_sched_on_frame if s->have_seq && seq != s->next_seq` | the consumer takes a frame that is not the expected one | `print seq - s->next_seq` | stopped (timer) |
+| `break kws_sched_decide if full > 0 && backlog > s->skip_backlog` | a window is about to be skipped for backlog | `print backlog` | stopped (timer) |
+| `watch report_lost` | a report message is dropped | `print report_q.used_msgs` | set, did not fire (no report message was lost) |
+| `watch 'producer_stream.c'::rx_ovr` | stream bytes are lost before the decoder | `print rx_bytes` | set, did not fire (no stream byte was lost) |
+| `watch wire.crc` | a stream frame fails its CRC | `print wire` | stopped (stream; one frame with a bad CRC sent from the host) |
+| `break kws_ring_produce_commit` | a frame enters the ring | `print kws_ring.slots[kws_ring.head & kws_ring.mask].seq` (the frame being committed) | stopped (stream) |
+| `break tick`, `break handle_frame`, `break run_window`, `break kws_infer_run` | that stage runs | `bt`, locals | stopped (timer) |
+| `break uart_isr`, `break kws_wire_rx_feed`, `break handle_frame` | that stage runs | `bt`, locals | stopped (stream) |
+| `dprintf kws_ring_produce_drop,"drop seq=%u drop=%u\n",seq,r->drop` | prints every drop and resumes | the dropped seqs in order | printed (timer) |
+
+To stop on one particular frame, add a condition, for example `break kws_ring_produce_drop if seq == <n>`. Every hit
+of a conditional breakpoint, or of one with an ignore count, still halts the core while gdb evaluates it, so on a
+path that runs 100 or more times a second it slows the target down.
+
+Useful prints:
+
+```
+print kws_ring
+print kws_ring.head - kws_ring.tail                              # ring level
+print kws_ring.slots[kws_ring.tail & kws_ring.mask].seq          # oldest queued frame
+print kws_ring.slots[(kws_ring.head - 1) & kws_ring.mask].seq    # newest queued frame
+print kws_ring.slots[kws_ring.tail & kws_ring.mask].t_rx         # its commit time, in cycles
+print kws_ring.slots[kws_ring.tail & kws_ring.mask].flags        # 1: stream path, 0: timer path
+print 'producer_timer.c'::seq                                    # the next seq the timer will stamp
+print 'consumer.c'::sched.st
+print 'consumer.c'::sched.inflight_seq                           # last frame of the window being inferred
+print inject_ms
+print report_q.used_msgs
+print wire
+print 'producer_stream.c'::rx_ovr
+```
+
+Cautions:
+
+- A stop halts the core but not the outside world. On the stream path the host keeps sending, and what arrives
+  during the stop can be lost before it reaches the ring; that loss comes from the stop, not from the run. Treat the
+  first stop, and what memory held at that moment, as the evidence. For running counts use `dprintf` or the S lines.
+- The core has only a few hardware watchpoint comparators; use one or two watchpoints at a time (gdb reports when it
+  cannot insert one).
+- The images are built for size (Zephyr's default, `CONFIG_SIZE_OPTIMIZATIONS=y` in the build's `zephyr/.config`).
+  `handle_frame`, `run_window` and `deliver` are inlined (gdb still breaks on them), and some arguments show as
+  `<optimized out>` (on QEMU, `run_window`'s `seq` and `t_rx` did). The arguments used in the conditions above
+  (`seq`, `s`, `full`, `backlog`, `r`) were readable at those breakpoints on QEMU.
+
+## 5. Receive, queue or inference?
+
+Work from the counters first and confirm with one stop. These are the questions; the answers come from the run.
+
+1. **Where is the hole?** R lines with `gap=1`, `lost` growing in the S lines, `gap_windows` in `kwshost check`. A
+   watch on `'consumer.c'::sched.st.lost_seq` stops at the first counted hole: at that stop `next_seq` still holds
+   the first missing seq, and the `seq` argument of `kws_sched_on_frame` is the first frame after the hole.
+2. **Did the device receive those frames?** On the stream path compare the host's `sent` with `rx`
+   (`transport_loss`), and look at `rx_bad` and `rx_ovr`; the watches on `rx_ovr` and `wire.crc` stop where bytes or
+   frames are rejected. A break on `kws_ring_produce_commit` or `kws_ring_produce_drop` with `seq == <first missing
+   seq>` (for `commit`, test `r->slots[r->head & r->mask].seq`) shows whether the producer ever handled it.
+3. **Did they enter the ring?** `drop` and the range `dfirst`..`dlast` against the missing seqs, `hwm` against
+   `slots=`, `lvl` at the time; `dprintf` on `kws_ring_produce_drop` lists every dropped seq to compare with the hole.
+4. **Did the consumer see what the ring held?** `lost` against `drop` once the ring has drained (`lvl` at most 10),
+   `old` and `rst`, and the frames in the slots between `tail` and `head` at a stop.
+5. **Is it inference?** `skip` (windows not run), `miss` and `inf_us` against the 100 ms stride, R-line `w` values
+   that jump without `gap=1` (windows not run, frames not lost), `rep_lost` (results computed but never printed),
+   and the run/skip decision at `kws_sched_decide`.
+
+Write down, for the first missing frame, the last place it was seen (the stop and its `bt`) and the counters at that
+moment.
+
+## 6. After a fix: rerun the same audio and compare
+
+- Same input: the same clip (`clip=` in the V line, or the same `--clip` file, `--rate` and `--loops`), the same
+  image settings (`slots=` in the V line, the same `CONFIG_KWS_*` options), the same overload (the `kws inject` value
+  and hold time, or the same harness test), counted from boot or from a `kws reset` at the same point.
+- Keep the log from before the fix, flash the fixed image, repeat the identical commands and keep the new log; the
+  V line's `git=` tells the two apart.
+- Earlier board runs of the same tests, with their logs, are in `docs/results/m2.md` ("Slow consumer") and
+  `docs/results/m1.md` (the stream at 2x). They record the board's counters under this overload, so read them after
+  the episode, as a third column to compare with.
+- Compare both logs:
+
+```bash
+cd host
+python -m kwshost check --log before.log [--sent N] ; python -m kwshost check --log after.log [--sent N]
+python -m kwshost report --log before.log --title before ; python -m kwshost report --log after.log --title after
+```
+
+- Rerun the harness tests that cover the path (`test_slow_consumer`, `test_dropped_seq_range`,
+  `test_stats_and_reset_under_overload`, `test_stream_2x`), the QEMU self-test (`bash scripts/ci.sh board-selftest`)
+  and `bash scripts/ci.sh fast`.
+- Record both logs under `docs/results/` with a table like this one:
+
+| | before | after |
+|---|---|---|
+| V line `git=`, `slots=`, `clip=` | | |
+| input (clip, rate, `kws inject` value, hold) | | |
+| first and last missing seq | | |
+| where the first missing frame was last seen (stop, `bt`) | | |
+| `rx`, `drop`, `lost`, transport loss, `rx_bad`, `rx_ovr` | | |
+| `skip`, `miss`, `rep_lost`, `hwm` | | |
+| `kwshost check` result, `gap_windows`, latency P99 | | |
