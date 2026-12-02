@@ -233,9 +233,14 @@ update `.gitignore` (`external/`, `.west/`), `docs/versions.md`.
   > 1 ms, throughput computed), `test_seqcheck_gaps_dups_reorder`, `test_results_parse` (V/R/S lines, malformed lines
   counted not fatal), `test_latency_stats` (P50/P99/max, miss ratio from R lines).
 - [x] Tests first (C ztest): same golden vectors decode on QEMU; `test_resync_after_garbage`; `test_truncated`.
-- [x] `kwshost` CLI: `send --port --wav --rate`, `throughput --port`, `check --log` (seq + accounting invariant;
-  a `KWS E` line is a device error and fails the check), `report --log` (latency table, the S line's own fields,
-  and device errors; markdown for `docs/results/`). `#` lines in harness logs are notes; `check` and `report` skip them.
+- [x] `kwshost` CLI: `send --port --wav --rate`, `throughput --port`, `check --log` (window alignment, skipped
+  windows and the accounting invariant; a `KWS E` line is a device error and fails the check), `report --log`
+  (latency table, the S line's own fields, and device errors; markdown for `docs/results/`). `#` lines in harness
+  logs are notes; `check` and `report` skip them. `check` splits R lines into segments on each backward seq step
+  (a stream restart or a reboot). A segment's phase is its first non-gap window; a non-gap window off that phase
+  modulo the stride is misaligned and fails the check. `skipped` counts windows that printed nothing between
+  consecutive R lines of a segment. A gap window is exempt and does not change the phase: it is the newest window
+  that closed inside a hole, run on the next frame, so its seq is off the grid.
 - [x] Verify: `.venv/bin/pytest host/tests -q`; twister wire tests pass. Commit `h2: wire format and host tools`.
 
 ### Task 5: Model, features, INT8 quantisation, host accuracy check [host]
@@ -371,7 +376,8 @@ As built:
 ### Task 10: Milestone 1 — both input paths with accounting [board]
 
 - [ ] Path 1 (timer + flash clip) for 10 min; path 2 (host stream at 100 frames/s) for 10 min; both report `S`
-  lines every second; `kwshost check` verifies seq continuity and `rx == proc + drop + level`; ring HWM recorded.
+  lines every second; `kwshost check` verifies window alignment (per segment, gap windows exempt, a restart starts
+  a new segment) and `rx == proc + drop + level`; ring HWM recorded.
 - [ ] Stress path 2 at 2× rate briefly to show where loss happens (transport vs ring), counted on both sides.
 - [ ] `docs/results/m1.md`. Commit `h2: milestone 1 input paths`.
 

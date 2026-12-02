@@ -1,3 +1,4 @@
+from kwshost import cli
 from kwshost.seqcheck import check_accounting, check_sequence, check_windows
 
 
@@ -28,6 +29,97 @@ def test_check_windows():
     assert r.misaligned == 0
     rs.append({"w": 6, "seq": 99 + 10 * 7 + 3, "gap": 0})
     assert check_windows(rs, stride=10).misaligned == 1
+
+
+def _w(seq, gap=0):
+    return {"w": 0, "seq": seq, "gap": gap}
+
+
+def _grid(start, end):
+    """Inclusive on-grid seqs start, start+10, ... end."""
+    return [_w(seq) for seq in range(start, end + 1, 10)]
+
+
+def test_check_windows_gap_run_off_grid():
+    # On-grid windows 99, 109, ..., 399, then the newest window that closed inside the hole
+    # runs at seq 502 (gap=1), then the grid resumes at 509, 519.
+    # Phase is 99. k(x) = floor((x - 99) / 10): k(399) = 30, k(502) = 40, k(509) = 41.
+    # Nothing printed for k = 31..39 (seq 409, 419, ..., 489): 9 windows. The k = 40 window
+    # is the gap run (its on-grid end would be 499), so it is not a skip.
+    # 40 - 30 - 1 = 9, and 502 -> 509 -> 519 adds none.
+    rs = _grid(99, 399) + [_w(502, gap=1), _w(509), _w(519)]
+    r = check_windows(rs, stride=10)
+    assert r.misaligned == 0
+    assert r.gap_windows == 1
+    assert r.skipped == 9
+    assert r.restarts == 0
+
+
+def test_check_windows_restart_new_stream():
+    # Windows through 599, then a new stream from seq 0 (first windows 99, 109, ... again).
+    rs = _grid(99, 599) + _grid(99, 119)
+    r = check_windows(rs, stride=10)
+    assert r.misaligned == 0
+    assert r.restarts == 1
+
+
+def test_check_windows_restart_other_phase():
+    # Reboot mid-log, then a stream whose first seq is 7. Its windows end at 106, 116, 126
+    # (100 frames from seq 7, then every stride), a different residue than 99, 109, ....
+    rs = _grid(99, 299) + [_w(106), _w(116), _w(126)]
+    r = check_windows(rs, stride=10)
+    assert r.misaligned == 0
+    assert r.restarts == 1
+
+
+def test_check_windows_wrap_is_forward():
+    # 0xFFFFFFF9 + 10 wraps to 0x00000003. The step is +10, under 2^31, so one segment.
+    rs = [_w(0xFFFFFFE5), _w(0xFFFFFFEF), _w(0xFFFFFFF9), _w(0x00000003)]
+    r = check_windows(rs, stride=10)
+    assert r.misaligned == 0
+    assert r.restarts == 0
+
+
+def test_check_windows_off_phase():
+    # 122 is off the phase set by 99. 129 is back on it: one misaligned window, not two.
+    rs = [_w(99), _w(109), _w(122), _w(129)]
+    assert check_windows(rs, stride=10).misaligned == 1
+
+
+def test_check_windows_gap_does_not_move_phase():
+    # The gap window at 115 is exempt and leaves the phase at 99, so 129 is aligned and 125 is not.
+    assert check_windows([_w(99), _w(109), _w(115, gap=1), _w(129)], stride=10).misaligned == 0
+    assert check_windows([_w(99), _w(109), _w(115, gap=1), _w(125)], stride=10).misaligned == 1
+
+    # A segment may open with a gap window (holes before its first full window): that window is
+    # off the grid too, so it must not set the phase; the first non-gap window does.
+    assert check_windows([_w(115, gap=1), _w(129), _w(139)], stride=10).misaligned == 0
+    assert check_windows([_w(99), _w(109), _w(3, gap=1), _w(9), _w(19)], stride=10).misaligned == 0
+
+
+def _r_line(w):
+    return (
+        f"KWS R w={w['w']} seq={w['seq']} top=0 lbl=silence score=0 "
+        f"t_last=0 t_res=0 inf_us=0 gap={w['gap']} miss=0"
+    )
+
+
+def test_check_cli_accepts_gap_run_and_restart(tmp_path, capsys):
+    # The gap-run and the restart above, in one log, with a V line and a consistent S line.
+    rs = _grid(99, 399) + [_w(502, gap=1), _w(509), _w(519)]
+    rs += _grid(99, 599) + _grid(99, 119)
+    lines = [
+        "KWS V fw=0.1.0 git=abc123 slot=0 img=confirmed clk=150000000 model=1a2b3c4d",
+        *[_r_line(w) for w in rs],
+        "KWS S rx=100 proc=100 drop=0 lvl=0 lost=0 hwm=2 run=10 skip=0 miss=0",
+    ]
+    path = tmp_path / "run.log"
+    path.write_text("\n".join(lines) + "\n")
+    rc = cli.main(["check", "--log", str(path)])
+    out = capsys.readouterr().out
+    assert "misaligned=0" in out, out
+    assert out.strip().endswith("CHECK OK"), out
+    assert rc == 0
 
 
 def test_check_accounting():

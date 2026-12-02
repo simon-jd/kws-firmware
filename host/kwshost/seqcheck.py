@@ -60,24 +60,47 @@ def check_sequence(seqs) -> SeqReport:
 @dataclass
 class WindowReport:
     windows: int = 0
-    skipped: int = 0  # missing windows between consecutive R lines
+    # Host's view of windows that printed nothing between consecutive R lines of one segment.
+    # A backward seq step (see restarts) starts a segment. The phase is the unwrapped seq of
+    # that segment's first non-gap window. k(x) = floor((x - phase) / stride) on the unwrapped
+    # seq, and each step adds max(k(seq) - k(prev) - 1, 0). Gap windows before the first
+    # non-gap window add nothing. This does not have to equal the device's skip, which also
+    # counts warm-up and backlog skips differently.
+    skipped: int = 0
     gap_windows: int = 0
-    misaligned: int = 0  # R seq step not a multiple of the stride
+    misaligned: int = 0  # non-gap window whose seq is off its segment's phase
+    restarts: int = 0  # backward seq steps; each starts a new segment
 
 
 def check_windows(rs, stride: int) -> WindowReport:
     r = WindowReport(windows=len(rs))
-    prev = None
-    for x in rs:
-        if x.get("gap"):
+    if not rs:
+        return r
+    # Same mod-2^32 step as _unwrap. A negative step is a restart and starts a new segment.
+    unwrapped = _unwrap(x["seq"] for x in rs)
+    prev_u = None
+    phase = None
+    prev_k = None
+    for x, u in zip(rs, unwrapped):
+        if prev_u is not None and u < prev_u:
+            r.restarts += 1
+            phase = None
+            prev_k = None
+        gap = bool(x.get("gap"))
+        if gap:
             r.gap_windows += 1
-        if prev is not None:
-            step = (x["seq"] - prev) & 0xFFFFFFFF
-            if step % stride:
+        if phase is None:
+            if not gap:
+                phase = u
+                prev_k = 0
+        else:
+            delta = u - phase
+            k = delta // stride
+            if not gap and delta % stride:
                 r.misaligned += 1
-            else:
-                r.skipped += max(step // stride - 1, 0)
-        prev = x["seq"]
+            r.skipped += max(k - prev_k - 1, 0)
+            prev_k = k
+        prev_u = u
     return r
 
 

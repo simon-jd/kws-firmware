@@ -83,7 +83,10 @@ def cmd_check(a) -> int:
     log = _load(a.log)
     ok = True
     w = seqcheck.check_windows(log.r, a.stride)
-    print(f"windows={w.windows} skipped={w.skipped} gap_windows={w.gap_windows} misaligned={w.misaligned}")
+    print(
+        f"windows={w.windows} skipped={w.skipped} gap_windows={w.gap_windows} "
+        f"misaligned={w.misaligned} restarts={w.restarts}"
+    )
     ok &= w.misaligned == 0
     if log.s:
         s = log.s[-1]
