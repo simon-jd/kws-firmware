@@ -1,4 +1,5 @@
-"""scripts/invoke_cycles.py, the parts that need no probe: symbol lookup, counter wrap, summary, missing build."""
+"""scripts/invoke_cycles.py without a probe: symbol lookup, counter wrap, summary, missing build, and the timing
+loop (`time_calls`, `verdict`) against a simulated pyocd target."""
 
 import importlib.util
 import sys
@@ -37,3 +38,96 @@ def test_summary_min_median_max():
 def test_unbuilt_dir_exits_2_without_a_probe(tmp_path, capsys):
     assert ic.main([str(tmp_path)]) == 2
     assert "not built" in capsys.readouterr().out
+
+
+ENTRY, RET, CLK_ADDR, CLK = 0x10004CB4, 0x10001F2A, 0x300176A4, 150_000_000
+HALTED, RUNNING = "halted", "running"
+
+
+class FakeTarget:
+    """A core that, once resumed from reset, reaches ENTRY (lr = RET | 1) after `pre` cycles and then RET after the
+    run's call cycles. It halts only at a set breakpoint; CYCCNT counts only while running and only when DEMCR.TRCENA
+    and DWT_CTRL.CYCCNTENA are set. Runs listed in `miss_entry`/`miss_return` never reach that point."""
+
+    def __init__(self, calls, starts=None, miss_entry=(), miss_return=(), pre=12_345):
+        self.calls, self.starts, self.pre = list(calls), list(starts or [0] * len(calls)), pre
+        self.miss_entry, self.miss_return = set(miss_entry), set(miss_return)
+        self.run = 0
+        self.mem = {CLK_ADDR: CLK}
+        self.bps: set[int] = set()
+        self.set_calls: list[int] = []
+        self.state, self.pc, self.lr = HALTED, 0, 0
+
+    def reset_and_halt(self):
+        self.run += 1
+        self.mem.update({ic.DEMCR: 0, ic.DWT_CTRL: 0x40000000, ic.DWT_CYCCNT: self.starts[self.run - 1]})
+        self.state, self.pc, self.lr = HALTED, 0x10000400, 0xFFFFFFFF
+
+    def read32(self, a):
+        return self.mem[a]
+
+    def write32(self, a, v):
+        self.mem[a] = v
+
+    def set_breakpoint(self, a):
+        self.bps.add(a)
+        self.set_calls.append(a)
+
+    def remove_breakpoint(self, a):
+        self.bps.discard(a)
+
+    def _tick(self, n):
+        if self.mem[ic.DEMCR] & ic.TRCENA and self.mem[ic.DWT_CTRL] & ic.CYCCNTENA:
+            self.mem[ic.DWT_CYCCNT] = (self.mem[ic.DWT_CYCCNT] + n) & 0xFFFFFFFF
+
+    def resume(self):
+        self.state = RUNNING
+        if self.pc != ENTRY:
+            if ENTRY in self.bps and self.run not in self.miss_entry:
+                self._tick(self.pre)
+                self.state, self.pc, self.lr = HALTED, ENTRY, RET | 1
+        elif RET in self.bps and self.run not in self.miss_return:
+            self._tick(self.calls[self.run - 1])
+            self.state, self.pc = HALTED, RET
+
+    def get_state(self):
+        return self.state
+
+    def read_core_register(self, name):
+        return {"pc": self.pc | 1, "lr": self.lr}[name]
+
+
+def test_time_calls_counts_cycles_between_entry_and_return(capsys):
+    t = FakeTarget([843_543, 843_545, 843_543], starts=[0, 0xFFFF_0000, 7])  # run 2 wraps CYCCNT
+    got, clk = ic.time_calls(t, ENTRY, CLK_ADDR, 3, 0.05, HALTED)
+    assert got == [843_543, 843_545, 843_543]
+    assert clk == CLK
+    assert t.set_calls == [ENTRY, RET] * 3  # the second breakpoint is the return address, from lr
+    assert not t.bps  # both breakpoints removed every run
+    out = capsys.readouterr().out
+    assert "run 1: 843543 cycles = 5623.6 us (SystemCoreClock 150000000)" in out
+    assert ic.verdict(ic.INVOKE, got, 3, clk) == 0
+    assert "runs 3/3, cycles min 843543 (5623.6 us) median 843543 (5623.6 us) max 843545" in capsys.readouterr().out
+
+
+def test_a_run_that_misses_a_breakpoint_is_left_out_and_fails_the_verdict(capsys):
+    t = FakeTarget([10, 20, 30, 40], miss_entry={1}, miss_return={3})
+    got, clk = ic.time_calls(t, ENTRY, CLK_ADDR, 4, 0.05, HALTED)
+    assert got == [20, 40]
+    out = capsys.readouterr().out
+    assert "run 1: no stop at the entry within 0.05 s" in out
+    assert f"run 3: no stop at the return address 0x{RET:08x} within 0.05 s" in out
+    assert not t.bps
+    assert ic.verdict(ic.INVOKE, got, 4, clk) == 1
+    assert "runs 2/4" in capsys.readouterr().out
+
+
+def test_no_timed_run_fails_and_no_clock_address_gives_no_time(capsys):
+    t = FakeTarget([10], miss_entry={1})
+    got, clk = ic.time_calls(t, ENTRY, None, 1, 0.05, HALTED)
+    assert (got, clk) == ([], None)
+    assert ic.verdict(ic.INVOKE, got, 1, clk) == 1
+    t = FakeTarget([10])
+    got, clk = ic.time_calls(t, ENTRY, None, 1, 0.05, HALTED)
+    assert (got, clk) == ([10], None)
+    assert "run 1: 10 cycles (SystemCoreClock None)" in capsys.readouterr().out

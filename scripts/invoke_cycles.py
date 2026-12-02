@@ -51,19 +51,66 @@ def summary(values: list[int]) -> tuple[int, float, int]:
     return min(values), statistics.median(values), max(values)
 
 
-def _wait_halt(target, timeout: float) -> bool:
-    from pyocd.core.target import Target
-
+def _wait_halt(target, timeout: float, halted) -> bool:
     end = time.monotonic() + timeout
     while time.monotonic() < end:
-        if target.get_state() == Target.State.HALTED:
+        if target.get_state() == halted:
             return True
         time.sleep(0.01)
     return False
 
 
+def time_calls(t, entry: int, clk_addr: int | None, runs: int, timeout: float, halted) -> tuple[list[int], int | None]:
+    """The runs on a connected target `t` (pyocd's target API; `halted` is its HALTED state). Returns the cycle
+    count of each run that stopped at both breakpoints, and the last SystemCoreClock read (None without its address).
+    A run that misses a breakpoint within `timeout` seconds is reported and left out."""
+    got: list[int] = []
+    clk = None
+    for run in range(1, runs + 1):
+        t.reset_and_halt()
+        t.write32(DEMCR, t.read32(DEMCR) | TRCENA)
+        t.write32(DWT_CTRL, t.read32(DWT_CTRL) | CYCCNTENA)
+        t.set_breakpoint(entry)
+        t.resume()
+        if not _wait_halt(t, timeout, halted) or (t.read_core_register("pc") & ~1) != entry:
+            print(f"run {run}: no stop at the entry within {timeout:g} s")
+            t.remove_breakpoint(entry)
+            continue
+        ret = t.read_core_register("lr") & ~1
+        c0 = t.read32(DWT_CYCCNT)
+        t.remove_breakpoint(entry)
+        t.set_breakpoint(ret)
+        t.resume()
+        ok = _wait_halt(t, timeout, halted) and (t.read_core_register("pc") & ~1) == ret
+        c1 = t.read32(DWT_CYCCNT)
+        t.remove_breakpoint(ret)
+        if clk_addr is not None:
+            clk = t.read32(clk_addr)
+        if not ok:
+            print(f"run {run}: no stop at the return address 0x{ret:08x} within {timeout:g} s")
+            continue
+        n = cycles(c0, c1)
+        got.append(n)
+        us = f" = {n / clk * 1e6:.1f} us" if clk else ""
+        print(f"run {run}: {n} cycles{us} (SystemCoreClock {clk})")
+    return got, clk
+
+
+def verdict(symbol: str, got: list[int], runs: int, clk: int | None) -> int:
+    """Print min/median/max; exit 0 only when every run was timed, 1 when some or all were not."""
+    if not got:
+        print(f"{symbol}: runs 0/{runs}")
+        return 1
+    lo, med, hi = summary(got)
+    us = (lambda c: f" ({c / clk * 1e6:.1f} us)") if clk else (lambda c: "")
+    print(f"{symbol}: runs {len(got)}/{runs}, cycles min {lo}{us(lo)} median {med:.0f}{us(med)} max {hi}{us(hi)}, "
+          f"SystemCoreClock {clk}")
+    return 0 if len(got) == runs else 1
+
+
 def measure(elf: Path, symbol: str, runs: int, timeout: float) -> int:
     from pyocd.core.helpers import ConnectHelper
+    from pyocd.core.target import Target
 
     out = subprocess.run([nm_path(), str(elf)], capture_output=True, text=True, check=True).stdout
     addr = symbols(out, [symbol, "SystemCoreClock"])
@@ -73,49 +120,15 @@ def measure(elf: Path, symbol: str, runs: int, timeout: float) -> int:
     entry = addr[symbol] & ~1
     print(f"# {elf}: {symbol} at 0x{entry:08x}; SystemCoreClock at "
           f"{'0x%08x' % addr['SystemCoreClock'] if 'SystemCoreClock' in addr else 'n/a'}")
-    got: list[int] = []
-    clk = None
     opts = {"target_override": TARGET, "reset_type": "hardware"}
     with ConnectHelper.session_with_chosen_probe(blocking=False, options=opts) as session:
         if session is None:
             print("no probe")
             return 2
-        t = session.target
-        for run in range(1, runs + 1):
-            t.reset_and_halt()
-            t.write32(DEMCR, t.read32(DEMCR) | TRCENA)
-            t.write32(DWT_CTRL, t.read32(DWT_CTRL) | CYCCNTENA)
-            t.set_breakpoint(entry)
-            t.resume()
-            if not _wait_halt(t, timeout) or (t.read_core_register("pc") & ~1) != entry:
-                print(f"run {run}: no stop at the entry within {timeout:g} s")
-                t.remove_breakpoint(entry)
-                continue
-            ret = t.read_core_register("lr") & ~1
-            c0 = t.read32(DWT_CYCCNT)
-            t.remove_breakpoint(entry)
-            t.set_breakpoint(ret)
-            t.resume()
-            ok = _wait_halt(t, timeout) and (t.read_core_register("pc") & ~1) == ret
-            c1 = t.read32(DWT_CYCCNT)
-            t.remove_breakpoint(ret)
-            if "SystemCoreClock" in addr:
-                clk = t.read32(addr["SystemCoreClock"])
-            if not ok:
-                print(f"run {run}: no stop at the return address 0x{ret:08x} within {timeout:g} s")
-                continue
-            n = cycles(c0, c1)
-            got.append(n)
-            us = f" = {n / clk * 1e6:.1f} us" if clk else ""
-            print(f"run {run}: {n} cycles{us} (SystemCoreClock {clk})")
-        t.reset()  # leave the image running
-    if not got:
-        return 1
-    lo, med, hi = summary(got)
-    us = (lambda c: f" ({c / clk * 1e6:.1f} us)") if clk else (lambda c: "")
-    print(f"{symbol}: runs {len(got)}/{runs}, cycles min {lo}{us(lo)} median {med:.0f}{us(med)} max {hi}{us(hi)}, "
-          f"SystemCoreClock {clk}")
-    return 0 if len(got) == runs else 1
+        got, clk = time_calls(session.target, entry, addr.get("SystemCoreClock"), runs, timeout,
+                              Target.State.HALTED)
+        session.target.reset()  # leave the image running
+    return verdict(symbol, got, runs, clk)
 
 
 def main(argv: list[str] | None = None) -> int:
