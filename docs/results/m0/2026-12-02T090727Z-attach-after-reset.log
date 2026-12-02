@@ -1,0 +1,117 @@
+# The power-cycle check (--attach) on a board that was only reset (harness session 2026-12-02T090514Z, last reset 09:05:51Z), not power-cycled: it must fail.
+# + bash scripts/board-test.sh attach-after-reset -m m0 --attach --results-dir <results dir>   (harness at e34b2990c20f; the results dir was outside the repo)
+# console log (test_running_image_after_power_cycle):
+# 09:07:27Z attach: no flash, no reset (run after unplugging and replugging the board)
+S R w=924 seq=9339 top=8 lbl=on score=127 t_last=93434007 t_res=93492437 inf_us=57794 gap=0 miss=0
+KWS R w=925 seq=9349 top=9 lbl=off score=84 t_last=93534007 t_res=93592447 inf_us=57804 gap=0 miss=0
+# 09:07:27Z frame 9349: the timer path has run 94 s, so it started about 2026-12-02T09:05:53Z
+# 09:07:27Z probe K2PZMCWNYNPM2: its VCOM enumerated at 2026-12-02T06:44:27Z (udev)
+KWS R w=926 seq=9359 top=9 lbl=off score=127 t_last=93634007 t_res=93692444 inf_us=57801 gap=0 miss=0
+KWS R w=927 seq=9369 top=9 lbl=off score=127 t_last=93734007 t_res=93792434 inf_us=57791 gap=0 miss=0
+KWS R w=928 seq=9379 top=9 lbl=off score=127 t_last=93834007 t_res=93892437 inf_us=57794 gap=0 miss=0
+KWS R w=929 seq=9389 top=9 lbl=off score=127 t_last=93934007 t_res=93992434 inf_us=57790 gap=0 miss=0
+KWS S rx=9395 proc=9390 drop=0 lvl=5 lost=0 hwm=5 run=930 skip=0 miss=0 ram_arena=23028 stack_min=2252 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0
+KWS R w=930 seq=9399 top=9 lbl=off score=127 t_last=94034007 t_res=94092448 inf_us=57805 gap=0 miss=0
+KWS R w=931 seq=9409 top=9 lbl=off score=127 t_last=94134007 t_res=94192454 inf_us=57811 gap=0 miss=0
+KWS R w=932 seq=9419 top=9 lbl=off score=46 t_last=94234007 t_res=94292458 inf_us=57815 gap=0 miss=0
+KWS R w=933 seq=9429 top=1 lbl=_unknown_ score=40 t_last=94334007 t_res=94392457 inf_us=57815 gap=0 miss=0
+KWS R w=934 seq=9439 top=0 lbl=_silence_ score=-6 t_last=94434007 t_res=94492458 inf_us=57815 gap=0 miss=0
+KWS R w=935 seq=9449 top=0 lbl=_silence_ score=109 t_last=94534007 t_res=94592457 inf_us=57814 gap=0 miss=0
+KWS R w=936 seq=9459 top=0 lbl=_silence_ score=124 t_last=94634007 t_res=94692457 inf_us=57814 gap=0 miss=0
+KWS R w=937 seq=9469 top=10 lbl=stop score=117 t_last=94734007 t_res=94792457 inf_us=57814 gap=0 miss=0
+KWS R w=938 seq=9479 top=10 lbl=stop score=127 t_last=94834007 t_res=94892450 inf_us=57807 gap=0 miss=0
+KWS R w=939 seq=9489 top=10 lbl=stop score=127 t_last=94934007 t_res=94992427 inf_us=57784 gap=0 miss=0
+KWS S rx=9495 proc=9490 drop=0 lvl=5 lost=0 hwm=5 run=940 skip=0 miss=0 ram_arena=23028 stack_min=2252 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0
+KWS R w=940 seq=9499 top=10 lbl=stop score=127 t_last=95034007 t_res=95092424 inf_us=57780 gap=0 miss=0
+KWS R w=941 seq=9509 top=10 lbl=stop score=127 t_last=95134007 t_res=95192423 inf_us=57781 gap=0 miss=0
+KWS R w=942 seq=9519 top=10 lbl=stop score=127 t_last=95234007 t_res=95292423 inf_us=57780 gap=0 miss=0
+KWS R w=943 seq=9529 top=10 lbl=stop score=127 t_last=95334007 t_res=95392427 inf_us=57784 gap=0 miss=0
+KWS R w=944 seq=9539 top=10 lbl=stop score=127 t_last=95434007 t_res=95492430 inf_us=57787 gap=0 miss=0
+KWS R w=945 seq=9549 top=10 lbl=stop score=127 t_last=95534007 t_res=95592430 inf_us=57787 gap=0 miss=0
+KWS R w=946 seq=9559 top=11 lbl=go score=84 t_last=95634007 t_res=95692438 inf_us=57795 gap=0 miss=0
+KWS R w=947 seq=9569 top=11 lbl=go score=127 t_last=95734007 t_res=95792430 inf_us=57787 gap=0 miss=0
+KWS R w=948 seq=9579 top=11 lbl=go score=127 t_last=95834007 t_res=95892431 inf_us=57788 gap=0 miss=0
+KWS R w=949 seq=9589 top=11 lbl=go score=127 t_last=95934007 t_res=95992430 inf_us=57787 gap=0 miss=0
+KWS S rx=9595 proc=9590 drop=0 lvl=5 lost=0 hwm=5 run=950 skip=0 miss=0 ram_arena=23028 stack_min=2252 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0
+KWS R w=950 seq=9599 top=11 lbl=go score=127 t_last=96034007 t_res=96092431 inf_us=57787 gap=0 miss=0
+KWS R w=951 seq=9609 top=11 lbl=go score=127 t_last=96134007 t_res=96192430 inf_us=57787 gap=0 miss=0
+KWS R w=952 seq=9619 top=11 lbl=go score=127 t_last=96234007 t_res=96292434 inf_us=57791 gap=0 miss=0
+KWS R w=953 seq=9629 top=11 lbl=go score=111 t_last=96334007 t_res=96392454 inf_us=57811 gap=0 miss=0
+KWS R w=954 seq=9639 top=5 lbl=down score=30 t_last=96434007 t_res=96492454 inf_us=57811 gap=0 miss=0
+KWS R w=955 seq=9649 top=9 lbl=off score=38 t_last=96534007 t_res=96592453 inf_us=57810 gap=0 miss=0
+KWS R w=956 seq=9659 top=9 lbl=off score=18 t_last=96634007 t_res=96692457 inf_us=57815 gap=0 miss=0
+KWS R w=957 seq=9669 top=5 lbl=down score=108 t_last=96734007 t_res=96792456 inf_us=57814 gap=0 miss=0
+KWS R w=958 seq=9679 top=5 lbl=down score=47 t_last=96834007 t_res=96892457 inf_us=57815 gap=0 miss=0
+KWS R w=959 seq=9689 top=0 lbl=_silence_ score=127 t_last=96934007 t_res=96992456 inf_us=57814 gap=0 miss=0
+KWS S rx=9695 proc=9690 drop=0 lvl=5 lost=0 hwm=5 run=960 skip=0 miss=0 ram_arena=23028 stack_min=2252 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0
+KWS R w=960 seq=9699 top=0 lbl=_silence_ score=127 t_last=97034007 t_res=97092426 inf_us=57784 gap=0 miss=0
+KWS R w=961 seq=9709 top=0 lbl=_silence_ score=127 t_last=97134007 t_res=97192443 inf_us=57801 gap=0 miss=0
+KWS R w=962 seq=9719 top=5 lbl=down score=63 t_last=97234007 t_res=97292455 inf_us=57814 gap=0 miss=0
+KWS R w=963 seq=9729 top=5 lbl=down score=121 t_last=97334007 t_res=97392456 inf_us=57814 gap=0 miss=0
+KWS R w=964 seq=9739 top=2 lbl=yes score=125 t_last=97434007 t_res=97492456 inf_us=57814 gap=0 miss=0
+KWS R w=965 seq=9749 top=2 lbl=yes score=127 t_last=97534007 t_res=97592454 inf_us=57812 gap=0 miss=0
+KWS R w=966 seq=9759 top=2 lbl=yes score=127 t_last=97634007 t_res=97692447 inf_us=57804 gap=0 miss=0
+KWS R w=967 seq=9769 top=2 lbl=yes score=127 t_last=97734007 t_res=97792447 inf_us=57804 gap=0 miss=0
+KWS R w=968 seq=9779 top=2 lbl=yes score=127 t_last=97834007 t_res=97892447 inf_us=57804 gap=0 miss=0
+KWS R w=969 seq=9789 top=2 lbl=yes score=127 t_last=97934007 t_res=97992453 inf_us=57811 gap=0 miss=0
+KWS S rx=9795 proc=9790 drop=0 lvl=5 lost=0 hwm=5 run=970 skip=0 miss=0 ram_arena=23028 stack_min=2252 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0
+KWS R w=970 seq=9799 top=2 lbl=yes score=127 t_last=98034007 t_res=98092448 inf_us=57805 gap=0 miss=0
+KWS R w=971 seq=9809 top=2 lbl=yes score=127 t_last=98134007 t_res=98192453 inf_us=57811 gap=0 miss=0
+KWS R w=972 seq=9819 top=2 lbl=yes score=127 t_last=98234007 t_res=98292454 inf_us=57812 gap=0 miss=0
+KWS R w=973 seq=9829 top=1 lbl=_unknown_ score=-49 t_last=98334007 t_res=98392456 inf_us=57813 gap=0 miss=0
+KWS R w=974 seq=9839 top=0 lbl=_silence_ score=-87 t_last=98434007 t_res=98492454 inf_us=57812 gap=0 miss=0
+KWS R w=975 seq=9849 top=0 lbl=_silence_ score=-48 t_last=98534007 t_res=98592457 inf_us=57815 gap=0 miss=0
+KWS R w=976 seq=9859 top=1 lbl=_unknown_ score=-54 t_last=98634007 t_res=98692456 inf_us=57813 gap=0 miss=0
+KWS R w=977 seq=9869 top=3 lbl=no score=118 t_last=98734007 t_res=98792454 inf_us=57812 gap=0 miss=0
+KWS R w=978 seq=9879 top=3 lbl=no score=127 t_last=98834007 t_res=98892454 inf_us=57811 gap=0 miss=0
+# 09:07:32Z > kws version
+kws version
+KWS V fw=0.1.0 git=e34b2990c20f slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+# pytest output (board-test.sh log); the host checkout path after rootdir: is shortened to .
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: .
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 20 items / 16 deselected / 4 selected
+
+tests/board/test_m0_boot.py sssF                                         [100%]
+
+=================================== FAILURES ===================================
+_____________________ test_running_image_after_power_cycle _____________________
+
+ctx = <conftest.Ctx object at 0x79987ca7d2b0>
+log_path = PosixPath('<results dir>/m0/2026-12-02T090727Z-test_running_image_after_power_cycle.log')
+
+    @pytest.mark.board_only
+    @pytest.mark.attach
+    def test_running_image_after_power_cycle(ctx, log_path):
+        """Cold start: after the board was unplugged and plugged back in by hand, attach with no flash and no reset
+        (`--attach`). The image that runs came from flash alone; the newest frame number says how long it has run, and
+        that start must match the time the probe's VCOM enumerated on the host (a reset leaves the probe enumerated)."""
+        con = ctx.target.attach(log_path)
+        try:
+            con.note("attach: no flash, no reset (run after unplugging and replugging the board)")
+            line = con.read_until(lambda l: R_SEQ.search(l) is not None, timeout=10)[-1]
+            seq = int(R_SEQ.search(line).group(1))
+            up = timer_uptime_s(seq)
+            started = datetime.now(timezone.utc) - timedelta(seconds=up)
+            con.note(f"frame {seq}: the timer path has run {up:.0f} s, so it started about {started:%Y-%m-%dT%H:%M:%SZ}")
+            enumerated, probe = enumerated_at(ctx.target.port)
+            con.note(f"probe {probe or '?'}: its VCOM enumerated at "
+                     f"{f'{enumerated:%Y-%m-%dT%H:%M:%SZ}' if enumerated else 'unknown'} (udev)")
+            v = con.version()
+            assert v["fw"] == VERSION, v
+            assert v["slot"] == 0 and v["img"] == "confirmed", v
+            assert str(v["clip"]) == CLIP_CRC, v
+            err = cold_start_error(started, enumerated, up)
+>           assert err is None, err
+E           AssertionError: the image started 8486 s after the probe enumerated (2026-12-02T06:44:27Z; tolerance 5 s): it was reset, not power-cycled (the probe keeps its USB link through a reset)
+E           assert 'the image started 8486 s after the probe enumerated (2026-12-02T06:44:27Z; tolerance 5 s): it was reset, not power-cycled (the probe keeps its USB link through a reset)' is None
+
+tests/board/test_m0_boot.py:90: AssertionError
+=========================== short test summary info ============================
+SKIPPED [1] tests/board/test_m0_boot.py:25: --attach: only the power-cycle check runs (no flash, no reset)
+SKIPPED [1] tests/board/test_m0_boot.py:42: --attach: only the power-cycle check runs (no flash, no reset)
+SKIPPED [1] tests/board/test_m0_boot.py:54: --attach: only the power-cycle check runs (no flash, no reset)
+================= 1 failed, 3 skipped, 16 deselected in 5.13s ==================

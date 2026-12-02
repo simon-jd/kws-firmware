@@ -1,3 +1,4 @@
+# pytest output (board-test.sh log) of the harness session 2026-12-02T082627Z; the host checkout path after rootdir: is shortened to .
 ============================= test session starts ==============================
 platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
 rootdir: .

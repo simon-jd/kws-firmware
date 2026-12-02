@@ -355,8 +355,9 @@ As built:
   `--port auto` (MCU-Link VCOM by-id), `--runner pyocd|linkserver`, `--build-dir`, `--stream-build-dir`,
   `--stream-port auto` (CDC ACM by-id `*kws-firmware_stream*`), `--npu-build-dir`, `--flash-clip` (the default:
   program the clip with the first flash of a session; `--no-flash-clip` skips it), `--no-flash`, `--duration`,
-  `--qemu <build dir>`. The board's console logs go to `docs/results/<mN>/<stamp>-<test>.log`
-  (stamp = session start, UTC, `YYYY-MM-DDTHHMMSSZ`; `-2`, `-3` when the name is taken).
+  `--qemu <build dir>`, `--attach` (board: no flash and no reset; only the power-cycle check runs). The board's
+  console logs go to `docs/results/<mN>/<stamp>-<test>.log` (stamp = session start, UTC, `YYYY-MM-DDTHHMMSSZ`;
+  `-2`, `-3` when the name is taken).
 - `scripts/flash.sh [-r runner] [--clip] <dir> | --clip-only [dir] | --reset`. The clip goes to the audio partition
   at the address in that build's zephyr.dts (`--clip-only` defaults to `build/app-frdm-mcuboot`), with
   pyocd/LinkServer, because `west flash` does not program it. Fails fast with no probe.
@@ -365,9 +366,10 @@ As built:
 - Tests: m0 banner/first results/reset; m1 timer path, stream path, 2x stress; m2 timing + labels, features vs
   `app/audio/expected_features.csv` (new: `ml/kws/ref_features.py`, all 120 windows), slow consumer at 50/120/250 ms;
   m3 skips until Task 12; m4 runs with `--npu-build-dir`.
-- Self-test: `bash scripts/ci.sh board-selftest` gives 9 passed and 4 board-only skips. On QEMU the device features
-  equal the host's (max diff 0), and inject 50/120 ms gives skips only while 250 ms gives ring drops (as the policy
-  says). QEMU streams at 0.5x: at 1x the emulated per-byte UART interrupts run out of host CPU (bytes overflow).
+- Self-test: `bash scripts/ci.sh board-selftest` gives 14 passed and 6 skips (5 board-only, 1 slow). On QEMU the
+  device features equal the host's (max diff 0), and inject 50/120 ms gives skips only while 250 ms gives ring drops
+  (as the policy says). QEMU streams at 0.5x: at 1x the emulated per-byte UART interrupts run out of host CPU (bytes
+  overflow).
 - The VCOM fallback stream shares the console tty; `test_stream_path` covers CDC ACM only. For VCOM, use
   `python -m kwshost send --port <console tty> --baud 921600 --clip app/audio/clip.bin`.
 - Results parser: KWS lines may follow the shell prompt on the same console line.
@@ -392,9 +394,11 @@ As run (details and logs in `docs/results/m0.md`):
 - The tflm_neutron sample prints no time: `scripts/invoke_cycles.py` reads the DWT cycle counter at the entry and
   return of `MicroInterpreter::Invoke()` through the debugger (5.62 ms on the NPU at 150 MHz).
 - Started from flash with resets only (pyocd's default reset and nRESET); no true unplug yet. After one by hand,
-  `board-test.sh ... --attach` checks the running image without flashing or resetting.
-- CDC ACM box open: the high-speed USB1 connector is not cabled, so the board cannot enumerate; the VCOM fallback
-  image runs at 921600 Bd, but `kwshost throughput` has no `--baud` yet (refactor step P25), so no throughput number.
+  `board-test.sh ... --attach` checks the running image without flashing or resetting, and passes only if the image
+  started when the probe's VCOM enumerated on the host (a reset fails it).
+- CDC ACM box open: no CDC device enumerates on the host (most likely the high-speed USB1 connector is not cabled);
+  the VCOM fallback image runs at 921600 Bd, but `kwshost throughput` has no `--baud` yet (refactor step P25), so no
+  throughput number.
 - An erased audio partition does not fault the timer image: its banner says `clip=d1ee8a12` (CRC-32 of 0xFF bytes).
 
 ### Task 10: Milestone 1 — both input paths with accounting [board]

@@ -1,0 +1,33 @@
+# pytest output (board-test.sh log) of the harness session 2026-12-02T081122Z, banner test on the erased audio partition (R1-02 step 5); the host checkout path after rootdir: is shortened to .
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: .
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 19 items / 18 deselected / 1 selected
+
+tests/board/test_m0_boot.py F                                            [100%]
+
+=================================== FAILURES ===================================
+_________________________________ test_banner __________________________________
+
+ctx = <conftest.Ctx object at 0x7cc7dc4bb8c0>
+boot = <function boot.<locals>._boot at 0x7cc7dc68a700>
+
+    def test_banner(ctx, boot):
+        v = boot().banner()
+        assert v["fw"] == VERSION
+        assert re.fullmatch(r"[0-9a-f]{7,40}(-dirty)?|unknown", str(v["git"])), v["git"]
+        assert v["clk"] > 0
+        # The timer path replays the audio partition (QEMU: the embedded copy); it must hold app/audio/clip.bin.
+>       assert str(v["clip"]) == CLIP_CRC, (
+            f"clip={v['clip']}, app/audio/clip.bin is {CLIP_CRC}: program the audio partition "
+            "(scripts/flash.sh --clip-only, or board-test.sh without --no-flash/--no-flash-clip)")
+E       AssertionError: clip=d1ee8a12, app/audio/clip.bin is 9f9772db: program the audio partition (scripts/flash.sh --clip-only, or board-test.sh without --no-flash/--no-flash-clip)
+E       assert 'd1ee8a12' == '9f9772db'
+E         
+E         - 9f9772db
+E         + d1ee8a12
+
+tests/board/test_m0_boot.py:30: AssertionError
+======================= 1 failed, 18 deselected in 2.68s =======================

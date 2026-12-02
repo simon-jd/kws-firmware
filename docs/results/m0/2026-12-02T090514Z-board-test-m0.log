@@ -1,0 +1,13 @@
+# pytest output (board-test.sh log) of the harness session 2026-12-02T090514Z; the host checkout path after rootdir: is shortened to .
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: .
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 20 items / 16 deselected / 4 selected
+
+tests/board/test_m0_boot.py ...s                                         [100%]
+
+=========================== short test summary info ============================
+SKIPPED [1] tests/board/test_m0_boot.py:68: power-cycle check: unplug and replug the board by hand, then run with --attach
+================= 3 passed, 1 skipped, 16 deselected in 40.19s =================
