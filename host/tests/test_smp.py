@@ -6,9 +6,11 @@ back, and resets only when the block for that hash says pending. A stand-in for
 smpmgr records every call. The test sets KWS_PORT, so no serial device is opened.
 """
 
+import fcntl
 import os
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -389,3 +391,31 @@ def test_erase_erases_slot_1(tmp_path):
     assert result.returncode == 0, result.stderr
     assert [_parse(argv)[0] for argv in calls] == [["image", "erase", "1"]]
     _assert_transport(calls, port)
+
+
+def test_upload_timeout_releases_the_port(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "tests" / "board"))
+    try:
+        from kwsboard import BoardTarget
+    finally:
+        sys.path.pop(0)
+
+    build, _ = _build(tmp_path)
+    fake_port = tmp_path / "locked-port"
+    uploader = tmp_path / "slow-upload"
+    uploader.write_text(
+        "#!/usr/bin/env python3\n"
+        "import fcntl, os, time\n"
+        "with open(os.environ['KWS_PORT'], 'w') as port:\n"
+        "    fcntl.flock(port, fcntl.LOCK_EX)\n"
+        "    port.write('opened'); port.flush()\n"
+        "    time.sleep(3)\n"
+    )
+    uploader.chmod(0o755)
+    monkeypatch.setenv("KWS_SMP_UPLOAD", str(uploader))
+    target = BoardTarget(str(fake_port), "pyocd", build, flash=False)
+    with pytest.raises(subprocess.TimeoutExpired):
+        target.smp("upload", str(build), timeout=1)
+    with fake_port.open() as port:
+        assert port.read() == "opened"
+        fcntl.flock(port, fcntl.LOCK_EX | fcntl.LOCK_NB)

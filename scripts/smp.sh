@@ -82,7 +82,8 @@ uploader=("$py" scripts/smp_upload.py)
 [ -n "${KWS_SMP_UPLOAD:-}" ] && uploader=("$KWS_SMP_UPLOAD")
 upload() {
   echo "smp: upload $img"
-  timeout 900 "${uploader[@]}" --port "$port" --baudrate "${KWS_BAUD:-115200}" --timeout 2 --logfile "$log" "$img"
+  # Keep the uploader in the calling process group so a harness timeout also releases the serial port.
+  timeout --foreground 900 "${uploader[@]}" --port "$port" --baudrate "${KWS_BAUD:-115200}" --timeout 2 --logfile "$log" "$img"
 }
 
 mark_for_test() {
