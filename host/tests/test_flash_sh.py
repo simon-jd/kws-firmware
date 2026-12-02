@@ -204,7 +204,8 @@ def test_flash_sh_programs_the_address_from_the_build(tmp_path, mode):
     assert "flash OK" in result.stdout
     programmed = _programmed(calls)
     assert programmed == [
-        f"flash --no-wait -t mcxn947 --base-address 0x190000 app/audio/clip.bin"
+        f"flash --no-wait -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware --base-address 0x190000 "
+        "app/audio/clip.bin"
     ], calls
     west = _west(calls)
     if mode == "clip":
@@ -272,3 +273,19 @@ def test_clip_without_a_build_dir_is_usage(tmp_path):
     result, calls = _run_flash(tmp_path, ["--clip"])
     assert result.returncode == 2
     assert calls == []
+
+
+def test_flash_sh_programs_after_a_hardware_reset(tmp_path):
+    """Between sessions the board runs a Zephyr image (MCUboot, then the app). pyocd's default connect halts it
+    wherever it is and the flash algorithm then times out in its init; a hardware reset before programming stops the
+    core early in MCUboot, where programming works (seen on the FRDM-MCXN947 at first power-up). Every pyocd
+    programming call, the clip and both west flash images, asks for that reset."""
+    build = tmp_path / "img"
+    _write(build, "sysbuild", _dts("0x194000"))
+    result, calls = _run_flash(tmp_path, ["-r", "pyocd", "--clip", str(build)])
+    assert result.returncode == 0, result.stdout + result.stderr
+    programmed, west = _programmed(calls), _west(calls)
+    assert len(programmed) == 1 and len(west) == 1, calls
+    for opt in ("-Oreset_type=hardware", "-Oload.pre_reset=hardware"):
+        assert opt in shlex.split(programmed[0]), (opt, programmed[0])
+        assert f"--flash-opt={opt}" in shlex.split(west[0]), (opt, west[0])

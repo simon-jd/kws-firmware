@@ -28,6 +28,10 @@ pyocd_bin=${KWS_PYOCD:-pyocd}
 west_bin=${KWS_WEST:-west}
 TARGET=mcxn947                    # pyocd target (pack: pyocd pack install mcxn947)
 LS_DEVICE=MCXN947:FRDM-MCXN947    # LinkServer device:board
+# Between sessions the board runs a Zephyr image (MCUboot, then the app). pyocd's default connect halts it wherever it
+# is, and the flash algorithm then times out in its init. A hardware reset (nRESET through the probe) before
+# programming stops the core early in MCUboot, where programming works. Used for every pyocd programming call.
+PYOCD_PROG_OPTS=(-Oreset_type=hardware -Oload.pre_reset=hardware)
 DEFAULT_CLIP_BUILD=build/app-frdm-mcuboot
 log=build/logs/flash.log
 mkdir -p build/logs
@@ -49,7 +53,7 @@ flash_clip() {
        return 1 ;;
   esac
   case "$runner" in
-    pyocd) run timeout 300 "$pyocd_bin" flash --no-wait -t "$TARGET" --base-address "$addr" app/audio/clip.bin ;;
+    pyocd) run timeout 300 "$pyocd_bin" flash --no-wait -t "$TARGET" "${PYOCD_PROG_OPTS[@]}" --base-address "$addr" app/audio/clip.bin ;;
     linkserver) run timeout 300 LinkServer flash "$LS_DEVICE" load --addr "$addr" app/audio/clip.bin ;;
     *) echo "unknown runner $runner"; return 2 ;;
   esac
@@ -75,7 +79,9 @@ elif [ "$clip_only" = 1 ]; then
 else
   [ -n "$dir" ] || { echo "usage: flash.sh [-r runner] [--clip] <build dir> | --clip-only [build dir] | --reset"; exit 2; }
   if [ "$clip" = 1 ]; then flash_clip || rc=1; fi
-  [ "$rc" = 0 ] && { run timeout 600 "$west_bin" flash -d "$dir" -r "$runner" || rc=1; }
+  west_opts=()
+  [ "$runner" = pyocd ] && for o in "${PYOCD_PROG_OPTS[@]}"; do west_opts+=("--flash-opt=$o"); done
+  [ "$rc" = 0 ] && { run timeout 600 "$west_bin" flash -d "$dir" -r "$runner" "${west_opts[@]}" || rc=1; }
 fi
 if [ "$rc" = 0 ]; then echo "flash OK ($runner)"; else echo "flash FAILED ($runner): tail of $log:"; tail -15 "$log"; fi
 exit "$rc"
