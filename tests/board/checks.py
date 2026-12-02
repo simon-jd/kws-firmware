@@ -5,6 +5,7 @@ recovery from host-timed console lines.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from kwsboard import KWS_STATS_EVERY, ROOT, record  # noqa: F401  (ROOT: puts host/ on sys.path via conftest)
@@ -20,24 +21,25 @@ def invariants(s: dict, transport: bool = False, recovered: bool = True, final: 
     """Accounting for one S snapshot. The rules live in kwshost.seqcheck.
 
     Identity, lost <= drop on the timer path, and rep_lost == 0 when recovered. `final` adds
-    the final-line rules (on the timer path: lvl == 0 implies lost >= drop). Pass it only
-    for a line that is settled (kwshost.seqcheck.settled against the S line before it, as
+    the final-line rules (on the timer path: lost >= drop, at any lvl). Pass it only for a
+    line that is settled (kwshost.seqcheck.settled against the S line before it, as
     `recovered` and `settled_last` check): mid-run the ring can drain before the frame after
-    the last drop has arrived.
+    the last drop has arrived, and frames still queued may include it.
     """
     return check_accounting(
         s,
         path="stream" if transport else "timer",
         final=final,
         report_lost=recovered,
+        settled=final,
     )
 
 
 def recovered(prev: dict, s: dict) -> bool:
     """`s` shows a drained backlog: at most one stride queued, and no new miss or drop since `prev`.
 
-    `prev` is the S line read before `s`. Frames were received between the two
-    (kwshost.seqcheck.settled), so `s` is settled and takes the final-line rules.
+    `prev` is the S line read before `s`. More frames were received between the two than
+    `s` has queued (kwshost.seqcheck.settled), so `s` is settled and takes the final-line rules.
     """
     return s["lvl"] <= STRIDE and s["miss"] == prev["miss"] and settled(prev, s)
 
@@ -48,7 +50,7 @@ def s_lines(lines) -> list[dict]:
 
 
 def settled_last(lines) -> bool:
-    """True when the last S line in `lines` is settled against the S line before it."""
+    """True when the last S line in `lines` is settled against the S line before it (adjacent S lines)."""
     s = s_lines(lines)
     return len(s) >= 2 and settled(s[-2], s[-1])
 
@@ -95,6 +97,65 @@ def labels(lines: list[str], expected: list[dict]) -> tuple[object, list[str]]:
 
 def timing(lines: list[str]) -> dict:
     return latency_stats(parse_lines(lines).r)
+
+
+# One reply line of the Zephyr kernel shell's `kernel thread stacks`: "<addr> <name, padded> (real size N):
+# unused U  usage X / N (P %)". The interrupt stack comes last, named "IRQ 00".
+_STACK_LINE = re.compile(
+    r"0x[0-9a-fA-F]+ (?P<name>\S.*?)\s*\(real size\s+(?P<size>\d+)\):\s*unused\s+(?P<unused>\d+)"
+    r"\s+usage\s+(?P<used>\d+)\s*/\s*(?P<size2>\d+)\s+\("
+)
+
+
+def stack_usage(lines) -> dict[str, dict]:
+    """Thread name -> {size, unused, used} in bytes, from `kernel thread stacks` reply lines.
+
+    unused is the stack's watermark: bytes never written since boot (CONFIG_INIT_STACKS fills a stack with a known
+    pattern, k_thread_stack_space_get counts what is left of it). A line whose numbers do not add up (other output
+    mixed into it) is left out. A later line for the same name replaces an earlier one.
+    """
+    got: dict[str, dict] = {}
+    for line in lines:
+        m = _STACK_LINE.search(line)
+        if m is None:
+            continue
+        size, unused, used = int(m["size"]), int(m["unused"]), int(m["used"])
+        if int(m["size2"]) != size or used + unused != size:
+            continue
+        got[m["name"]] = {"size": size, "unused": unused, "used": used}
+    return got
+
+
+def read_stacks(con, names, tries: int = 5, wait: float = 10.0) -> dict[str, dict]:
+    """Ask `kernel thread stacks` until every stack in `names` has a clean line, at most `tries` times.
+
+    The report thread prints R and S lines while the shell prints the reply, so a reply line can be cut by one (the
+    two share the UART). A cut line is not taken (stack_usage). Each request waits up to `wait` seconds for the
+    interrupt stack's line, which comes last, then half a second more. A later reading replaces an earlier one: a
+    watermark only falls, so the newest is still a watermark of this boot.
+    """
+    stacks: dict[str, dict] = {}
+    for _ in range(tries):
+        start = len(con.lines)
+        con.command("kernel thread stacks")
+        try:
+            con.read_until(lambda l: "IRQ 00" in l and "real size" in l, timeout=wait)
+        except TimeoutError:
+            pass
+        con.collect(min(0.5, wait))
+        stacks.update(stack_usage(con.lines[start:]))
+        if all(n in stacks for n in names):
+            break
+    return stacks
+
+
+def stack_errors(stacks: dict[str, dict], names) -> list[str]:
+    """Every name in `names` has a stack line, and no stack (listed or not) has run out (unused 0)."""
+    errs = [f"no stack line for {n}" for n in names if n not in stacks]
+    for name, st in stacks.items():
+        if st["unused"] == 0:
+            errs.append(f"{name}: no unused stack left ({st['used']} of {st['size']} B used)")
+    return errs
 
 
 # Ten windows without a miss confirm that the backlog has drained, not one quiet sample.
@@ -167,7 +228,7 @@ def overload_recovery(r_records, inject0_index, baseline) -> OverloadRecovery | 
       of the R lines from before `kws inject <ms>`.
     - t_recovered: the t_res of the first R line at or after t_effect from which the
       next 10 R lines (that line included) all have miss=0. miss=0 is a result within
-      KWS_DEADLINE_US (one stride) of its window's last frame, so less than one stride
+      KWS_DEADLINE_US (one stride) of its window's last frame, so at most one stride
       of frames had queued behind it: the backlog condition holds with it. Ten windows
       stand for "no more", since the run is finite. Latency still above the
       pre-inject level does not delay t_recovered.

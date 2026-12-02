@@ -1,0 +1,7 @@
+# 18:08:21.021 flash build/n1-frdm-ring8 (pyocd)
+# 18:08:43.168 flash.sh: 3 programmer calls
+# 18:08:43.168 flash.sh: [0007125 C flash init timed out [__main__]
+# 18:08:43.168 flash.sh: # flash init timed out: call 2 of 3
+# 18:08:43.168 flash.sh: [0006942 C flash init timed out [__main__]
+# 18:08:43.168 flash.sh: # flash init timed out: call 3 of 3
+# 18:08:43.168 flash.sh: [0007192 C flash init timed out [__main__]

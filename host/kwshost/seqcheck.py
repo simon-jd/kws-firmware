@@ -105,17 +105,19 @@ def check_windows(rs, stride: int) -> WindowReport:
 
 
 def settled(earlier: dict, later: dict) -> bool:
-    """True when every ring drop counted in `later` was followed by a received frame.
+    """True when the frame after every ring drop counted in `later` has been consumed.
 
     `earlier` and `later` are two S lines of one run, earlier first. The drop count did
-    not change between them and at least one frame was received after `earlier` (rx went
-    up). Frames are offered in seq order, so the frame after the last drop was offered no
-    later than that one, and it was not dropped: it is in the ring or already consumed.
-    At lvl == 0 it has been consumed and the hole before it is counted, so the timer lower
-    bound (final=True in check_accounting) holds for `later`. A `kws reset` or a reboot
-    between the two lines makes rx go down, and then this is False.
+    not change between them, so every frame received after `earlier` (rx went up by N)
+    entered the ring. The ring is FIFO and holds lvl frames at `later`; N > lvl means the
+    first frame received after `earlier` has been consumed. Frames are offered in seq
+    order, so the frame after the last drop was offered no later than that one: it has
+    been consumed too, and the hole before it is counted. The timer lower bound then
+    holds for `later` at any lvl (final=True, settled=True in check_accounting). For two
+    adjacent S lines, a `kws reset` or a reboot between them makes rx go down, and then
+    this is False; lines further apart can hide one.
     """
-    return later["drop"] == earlier["drop"] and later["rx"] > earlier["rx"]
+    return later["drop"] == earlier["drop"] and later["rx"] - earlier["rx"] > later.get("lvl", 0)
 
 
 def check_accounting(
@@ -126,6 +128,7 @@ def check_accounting(
     slots: int | None = None,
     report_lost: bool = False,
     strict: bool = True,
+    settled: bool = False,
 ) -> list[str]:
     """Errors in one KWS S line. path is "timer", "stream" or "unknown".
 
@@ -151,11 +154,15 @@ def check_accounting(
     The timer lower bound is a final-line rule, gated by `final` (default true, so a
     check of one line keeps its meaning). `check_log` passes final=False for every line
     except the last. The board and app tests pass final=True for a line that is settled
-    (see `settled`).
+    (see `settled`); the board checks also pass settled=True, which lifts the lvl == 0
+    condition below.
 
-    - timer path, final, and lvl == 0: lost >= drop. Mid-run the consumer can drain the
-      ring before the frame after the last drop has arrived (one 10 ms period), and for
-      that moment lvl is 0 with lost one below drop. The stream path has no lower bound:
+    - timer path, final, and lvl == 0 (or settled): lost >= drop. Mid-run the consumer
+      can drain the ring before the frame after the last drop has arrived (one 10 ms
+      period), and for that moment lvl is 0 with lost one below drop; with frames still
+      queued, the frame after a drop may not have been consumed yet. `settled` (the
+      caller checked `settled()` against the S line before) rules both out. The stream
+      path has no lower bound:
       the host decides the next seq, and a drop just before the host stops, or just
       before a restart, is not a sequence hole.
     - sent given: rx <= sent on either path. On the stream path also
@@ -188,7 +195,7 @@ def check_accounting(
     # While lvl > 0 the frame after a hole may still be queued. A drained timer ring has seen it,
     # but only once the run has settled: one period after the last drop, lvl can already be 0.
     # A stream drop at the end of a session, or just before a restart, never gets that frame.
-    if final and path == "timer" and lvl == 0 and lost < drop:
+    if final and path == "timer" and (lvl == 0 or settled) and lost < drop:
         errs.append(f"lost {lost} < drop {drop}: ring drops must show up as sequence holes")
     if sent is not None and s["rx"] > sent:
         errs.append(f"device rx {s['rx']} > host sent {sent}")

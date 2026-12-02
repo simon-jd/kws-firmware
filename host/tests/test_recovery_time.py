@@ -49,9 +49,10 @@ def test_r_baseline_is_the_nearest_rank_inf_p50():
     assert checks.r_baseline([]) is None
 
 
-def test_no_miss_means_less_than_one_stride_of_backlog():
-    """miss=0: the result came within the deadline of its window's last frame. The deadline is
-    one stride, so less than one stride of frames had queued behind that window: Task 11's
+def test_no_miss_means_at_most_one_stride_of_backlog():
+    """miss=0: the result came within the deadline of its window's last frame (a miss is
+    `t_result - t_last > deadline`, so exactly the deadline is not one). The deadline is
+    one stride, so at most one stride of frames had queued behind that window: Task 11's
     "backlog <= 1 stride and no more misses" is "no more misses" on the R lines."""
     assert constants.DEADLINE_US == constants.STRIDE_FRAMES * 1_000_000 // constants.FRAMES_PER_S
 

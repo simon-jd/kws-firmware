@@ -1,0 +1,37 @@
+# 18:22:17.787 reset (pyocd), image build/app-frdm-mcuboot
+# 18:22:20.070 before reset: rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=101024312 t_busy=71137559 t_fe=2509355 t_inf=57801275 t_rep=10683199
+# 18:22:20.070 before reset: KWS R w=1000 seq=10099 top=5 lbl=down score=127 t_last=101034009 t_res=101092441 inf_us=57783 gap=0 miss=0
+# 18:22:20.070 before reset: [1;32mkws> [mKWS R w=1001 seq=10109 top=5 lbl=down score=127 t_last=101134008 t_res=101192436 inf_us=57783 gap=0 miss=0
+# 18:22:20.070 before reset: KWS R w=1002 seq=10119 top=5 lbl=down score=127 t_last=101234008 t_res=101292436 inf_us=57783 gap=0 miss=0
+# 18:22:20.070 before reset: KWS R w=1003 seq=10129 top=5 lbl=down score=127 t_last=101334008 t_res=101392433 inf_us=57783 gap=0 miss=0
+# 18:22:20.070 before reset: KWS R w=1004 seq=10139 top=5 lbl=down score=127 t_last=101434008 t_res=101492439 inf_us=57786 gap=0 miss=0
+# 18:22:20.070 before reset: KWS R w=1005 seq=10149 top=5 lbl=down score=127 t_last=101534008 t_res=101592441 inf_us=57789 gap=0 miss=0
+# 18:22:20.070 before reset: KWS R w=1006 seq=10159 top=5 lbl=down score=126 t_last=101634008 t_res=101692458 inf_us=57807 gap=0 miss=0
+# 18:22:20.070 before reset: KWS R w=1007 seq=10169 top=1 lbl=_unknown_ score=127 t_last=101734008 t_res=101792449 inf_us=57797 gap=0 miss=0
+# 18:22:20.070 before reset: KWS R w=1008 seq=10179 top=1 lbl=_unknown_ score=127 t_last=101834008 t_res=101892451 inf_us=57800 gap=0 miss=0
+# 18:22:20.070 before reset: KWS R w=1009 seq=10189 top=1 lbl=_unknown_ score=127 t_last=101934008 t_res=101992450 inf_us=57796 gap=0 miss=0
+# 18:22:20.070 before reset: KWS S rx=10195 proc=10190 drop=0 lvl=5 lost=0 hwm=5 run=1010 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=101992579 t_busy=71842923 t_fe=2532371 t_inf=58379186 t_rep=10786518
+18:22:18.846 *** Using Zephyr OS build 41d10b597304 ***
+18:22:18.849 *** Booting MCUboot 725d63c9d5bc ***
+18:22:18.851 I: Starting bootloader
+18:22:18.855 I: Image index: 0, Swap type: none
+18:22:18.858 I: Image index: 0, Swap type: none
+18:22:18.864 I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+18:22:18.871 I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+18:22:18.873 I: Boot source: none
+18:22:18.876 I: Image index: 0, Swap type: none
+18:22:18.879 I: Image index: 0, Swap type: none
+18:22:18.882 I: Image index: 0, Swap type: none
+18:22:18.885 I: Image index: 0, Swap type: none
+18:22:19.194 I: Bootloader chainload address offset: 0x14000
+18:22:19.196 I: Image version: v0.1.0
+18:22:19.199 I: Jumping to the first image slot
+18:22:19.213 *** Booting Zephyr OS build 41d10b597304 ***
+18:22:19.227 KWS V fw=0.1.0 git=3cc1d38e6d42 slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+18:22:19.234 [m
+18:22:20.304 [1;32mkws> [mKWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1034008 t_res=1092433 inf_us=57783 gap=0 miss=0
+# 18:22:20.304 > kws features
+18:22:20.306 kws features
+18:22:20.310 kws: next window's INT8 features follow as a KWS F line
+18:22:20.703 [1;32mkws> [mKWS F w=1 82 46 46 46 45 42 44 44 43 44 85 49 48 46 44 44 46 45 45 44 82 47 47 45 45 45 48 44 46 44 83 46 43 44 44 46 44 45 46 44 82 46 47 45 45 47 44 44 48 44 82 45 43 44 42 40 42 41 44 42 84 46 44 44 43 44 45 44 42 42 83 48 45 45 44 42 44 45 44 44 87 50 47 47 46 43 44 42 44 44 86 52 46 45 44 44 43 44 44 43 83 48 47 46 45 44 42 42 41 43 82 47 43 44 46 46 44 43 44 43 84 49 48 47 45 43 43 44 44 42 85 47 45 45 42 44 45 47 48 46 85 47 46 45 45 42 42 42 44 44 85 50 48 45 43 44 45 43 42 43 83 48 47 45 43 46 45 46 46 43 87 52 48 45 46 45 45 45 44 42 84 46 45 44 44 44 41 44 45 44 83 47 45 45 44 45 43 44 46 42 83 48 48 45 45 45 45 45 42 43 84 48 48 46 45 45 44 44 43 44 87 49 47 44 43 43 43 45 45 44 85 51 47 44 45 44 43 45 45 46 83 48 45 43 43 44 44 41 44 44 83 47 45 44 43 44 44 45 45 42 82 50 49 45 42 43 46 48 45 43 85 47 46 45 44 44 44 42 42 42 86 49 46 43 45 45 44 44 42 41 83 49 47 46 43 44 46 47 44 43 84 48 45 44 44 44 43 45 46 44 83 47 43 43 43 43 43 41 44 42 84 46 44 44 44 45 45 45 44 43 83 46 44 45 44 43 44 44 45 44 83 47 46 45 45 47 44 45 44 43 86 49 44 43 45 46 44 45 43 44 84 48 45 43 42 43 43 44 44 44 83 47 46 46 44 43 44 44 43 44 84 47 46 47 47 45 44 46 44 42 83 46 47 47 45 43 44 43 44 44 83 49 46 45 44 44 46 45 45 47 83 50 47 46 46 43 46 45 43 44 82 47 46 48 47 44 46 46 44 43 83 48 45 46 46 45 44 44 42 44 65 49 46 45 46 47 45 46 45 43 -59 50 49 53 46 46 49 46 43 47 -62 43 42 48 46 48 47 48 48 46 -56 35 45 52 42 49 48 41 47 46 -50 37 50 56 40 47 45 45 48 47
+# 18:22:20.703 features w=1 max_abs_diff=0

@@ -465,7 +465,12 @@ As built:
   program the clip with the first flash of a session; `--no-flash-clip` skips it), `--no-flash`, `--duration`,
   `--qemu <build dir>`, `--attach` (board: no flash and no reset; only the power-cycle check runs). The board's
   console logs go to `docs/results/<mN>/<stamp>-<test>.log` (stamp = session start, UTC, `YYYY-MM-DDTHHMMSSZ`;
-  `-2`, `-3` when the name is taken).
+  `-2`, `-3` when the name is taken). A board boot (flash, or reset only) reads from the first boot-start line that
+  arrives after its own reset began: what the console queued before (`during flash:`), and every line up to that
+  boot-start line (`before reset:`), is logged as a note. After a flash the harness first waits for the runner's
+  boot to print its V line: a boot still printing its banner, or one that starts within 1 s of flash.sh returning
+  (`LATE_BOOT_S`). So it reads only the boot its own reset started as long as the runner's boot starts within that
+  second (on the board it has always started before flash.sh returns) and no other boot starts during the reset.
 - `scripts/flash.sh [-r runner] [--clip] <dir> | --clip-only [dir] | --reset`. The clip goes to the audio partition
   at the address in that build's zephyr.dts (`--clip-only` defaults to `build/app-frdm-mcuboot`), with
   pyocd/LinkServer, because `west flash` does not program it. Fails fast with no probe.
@@ -473,7 +478,9 @@ As built:
   MCXN947 pack (NXP.MCXN947_DFP 26.09.00) is installed.
 - Tests: m0 banner/first results/reset, power-cycle check (`--attach`); m1 timer path, stream path, restart and
   garbage, alignment, timestamps after an idle, 2x stress; m2 timing + labels, features vs
-  `app/audio/expected_features.csv` (new: `ml/kws/ref_features.py`, all 120 windows), slow consumer at 50/120/250 ms;
+  `app/audio/expected_features.csv` (new: `ml/kws/ref_features.py`, all 120 windows), a `kws features` dump within
+  the deadline, slow consumer at 50/120/250 ms, `kws stats`/`kws reset` and the dropped-seq range under overload,
+  peak RAM (every stack's watermark from the kernel shell's `kernel thread stacks`, the arena in use);
   m3 self-test verdict (QEMU and board) and upgrade/revert (board only, Task 12); m4 runs with `--npu-build-dir`.
 - Self-test: `bash scripts/ci.sh board-selftest` runs every test that QEMU can run; it skips only the tests marked
   `board_only` and, unless `KWS_SELFTEST_SLOW=1`, the idle-wrap timestamp test. On QEMU the
@@ -545,23 +552,34 @@ As run (details and logs in `docs/results/m1.md`):
 
 ### Task 11: Milestone 2 — real-time firmware measurements [board]
 
-- [ ] Fixed model, clip, clock (record `SystemCoreClock`): pure inference time (cycle counter around `Invoke`, N ≥
+- [x] Fixed model, clip, clock (record `SystemCoreClock`): pure inference time (cycle counter around `Invoke`, N ≥
   1000), last-frame-to-result latency P50/P99/max, deadline miss ratio, peak RAM (static + TFLM arena + stack
   watermarks), on-board labels vs `expected_results.csv`, on-board features vs host features (`kws features`).
-- [ ] Slow consumer: `kws inject` 50/120/250 ms for 30 s each → verify drops/skips follow the written policy; measure
+- [x] Slow consumer: `kws inject` 50/120/250 ms for 30 s each → verify drops/skips follow the written policy; measure
   the time from `inject 0` until backlog ≤ 1 stride and no more misses. `test_slow_consumer` notes it as
   `recovery_ms=<device ms> host_recovery_s=<host s>` for `docs/results/m2.md`. The two are different intervals, not
   one interval on two clocks:
   - `recovery_ms` (device µs, R lines): from the `t_res` of the first R line after `inject 0` whose `inf_us` is back
     within the pre-inject p50 + 20 % (the first window run without the injected delay) to the `t_res` of the first
     R line from which 10 R lines in a row have `miss=0`. `miss=0` is a result within the 100 ms deadline (one
-    stride) of its window's last frame, so less than one stride of frames was queued behind that window; the ten
+    stride) of its window's last frame, so at most one stride of frames was queued behind that window; the ten
     windows stand for "no more misses". Latency still above the pre-inject level does not count.
   - `host_recovery_s` (host clock): from sending `kws inject 0` to the arrival of the first S line with `lvl` ≤ one
-    stride and no new miss or drop since the S line before it (frames received in between). It starts before the
-    injected delay has ended, and it ends only once a whole interval between two S lines has had no miss.
-- [ ] `docs/results/m2.md` + one-page design trade-offs draft. Commit `h2: milestone 2 real-time measurements`.
-- [ ] The on-board debugging episode is *not* done here (Task 14).
+    stride and no new miss or drop since the S line before it (more frames received in between than that S line
+    shows queued). It starts before the injected delay has ended, and it ends only once a whole interval between
+    two S lines has had no miss.
+- [x] `docs/results/m2.md` + one-page design trade-offs draft. Commit `h2: milestone 2 real-time measurements`.
+- [x] The on-board debugging episode is *not* done here (Task 14).
+
+As run (details and logs in `docs/results/m2.md`; firmware `3cc1d38`, `SystemCoreClock` 150 MHz):
+- 1,000 windows: `inf_us` median 57,806 µs (57,779–57,814), last frame to result P50 58,449 / P99 58,459 / max
+  58,459 µs, no miss, all 1,000 labels match; `Invoke` alone by the DWT counter: 8,666,180 cycles (57,774.5 µs),
+  50 runs within 8 cycles. Device features equal the host's (max difference 0).
+- Peak RAM: 82,888 B static (link map), arena 23,028 of 32,768 B in use, stack watermarks read with the kernel
+  shell's `kernel thread stacks` (smallest margin: the shell's, 968 B unused); at most 64.3 K ever written.
+- Slow consumer 50/120/250 ms: skips only at 50 and 120 ms, ring drops at 250 ms, `lost == drop` once drained,
+  `rep_lost 0`; `recovery_ms` 0.0 / 0.0 / 120.8 ms. The skip rule needs `KWS_SKIP_BACKLOG` below
+  `KWS_RING_SLOTS - 1` (an 8-slot ring recovered in 1.1–1.3 s); the build now checks it.
 
 ### Task 12: Milestone 3 — upgrade and recovery [board]
 

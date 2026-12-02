@@ -41,6 +41,7 @@ def test_unbuilt_dir_exits_2_without_a_probe(tmp_path, capsys):
 
 
 ENTRY, RET, CLK_ADDR, CLK = 0x10004CB4, 0x10001F2A, 0x300176A4, 150_000_000
+OTHER_CALL = 777  # cycles from a halt inside an ordinary function to its return
 HALTED, RUNNING = "halted", "running"
 
 
@@ -49,7 +50,9 @@ class FakeTarget:
     run's call cycles. It halts at a set breakpoint; CYCCNT counts only while running and only when DEMCR.TRCENA
     and DWT_CTRL.CYCCNTENA are set. Runs listed in `miss_entry`/`miss_return` never reach that point. A run listed in
     `halt_elsewhere` as {run: (phase, pc)} halts at that pc instead, half way to the point of that phase ("entry" or
-    "return"), the way a fault caught by the debugger or another debug halt would stop the core."""
+    "return"), the way a fault caught by the debugger or another debug halt would stop the core; lr is then an
+    exception return value. As {run: (phase, pc, lr)} it halts in an ordinary function whose return address is lr:
+    resumed with a breakpoint there, the core returns to it after `OTHER_CALL` cycles and halts."""
 
     def __init__(self, calls, starts=None, miss_entry=(), miss_return=(), halt_elsewhere=None, pre=12_345):
         self.calls, self.starts, self.pre = list(calls), list(starts or [0] * len(calls)), pre
@@ -60,11 +63,13 @@ class FakeTarget:
         self.bps: set[int] = set()
         self.set_calls: list[int] = []
         self.state, self.pc, self.lr = HALTED, 0, 0
+        self.returns_to = None
 
     def reset_and_halt(self):
         self.run += 1
         self.mem.update({ic.DEMCR: 0, ic.DWT_CTRL: 0x40000000, ic.DWT_CYCCNT: self.starts[self.run - 1]})
         self.state, self.pc, self.lr = HALTED, 0x10000400, 0xFFFFFFFF
+        self.returns_to = None
 
     def read32(self, a):
         return self.mem[a]
@@ -88,12 +93,19 @@ class FakeTarget:
         if where is None or where[0] != phase:
             return False
         self._tick(cycles // 2)
-        self.state, self.pc, self.lr = HALTED, where[1], 0xFFFFFFF9  # lr: an exception return value
+        lr = where[2] if len(where) > 2 else 0xFFFFFFF9  # default lr: an exception return value
+        self.state, self.pc, self.lr = HALTED, where[1], lr
+        self.returns_to = (lr & ~1) if lr & 0xF0000000 != 0xF0000000 else None
         del self.halt_elsewhere[self.run]  # once per run
         return True
 
     def resume(self):
         self.state = RUNNING
+        ret, self.returns_to = self.returns_to, None
+        if ret is not None and ret in self.bps:  # an ordinary function returns to its caller
+            self._tick(OTHER_CALL)
+            self.state, self.pc = HALTED, ret
+            return
         if self.pc != ENTRY:  # on to the entry
             if self._halt_elsewhere("entry", self.pre):
                 return
@@ -153,6 +165,26 @@ def test_a_halt_away_from_the_breakpoints_is_not_timed(capsys):
     assert "15000 cycles" not in out  # run 3's partial count
     assert not t.bps
     assert ic.verdict(ic.INVOKE, got, 4, clk) == 1
+    # run 2 missed the entry, so it never sets a return breakpoint (from an lr that is not Invoke's caller)
+    assert t.set_calls == [ENTRY, RET, ENTRY, ENTRY, RET, ENTRY, RET]
+
+
+CALLER, OTHER = 0x10002E10, 0x10003B00  # an ordinary function OTHER, called from CALLER
+
+
+def test_a_halt_in_an_ordinary_function_before_the_entry_is_not_timed(capsys):
+    # run 2 halts in OTHER on the way to the entry; lr is a real return address the core would reach if resumed.
+    # Timing from there to that return would be a call, just not Invoke's: the run is a miss.
+    t = FakeTarget([10, 20, 30], halt_elsewhere={2: ("entry", OTHER, CALLER | 1)})
+    got, clk = ic.time_calls(t, ENTRY, CLK_ADDR, 3, 0.05, HALTED)
+    assert got == [10, 30]
+    out = capsys.readouterr().out
+    assert "run 2: no stop at the entry within 0.05 s" in out
+    assert f"{OTHER_CALL} cycles" not in out
+    assert "return address" not in out  # no second breakpoint was tried for run 2
+    assert t.set_calls == [ENTRY, RET, ENTRY, ENTRY, RET]
+    assert not t.bps
+    assert ic.verdict(ic.INVOKE, got, 3, clk) == 1
 
 
 def test_breakpoints_are_removed_when_the_last_run_misses_one():

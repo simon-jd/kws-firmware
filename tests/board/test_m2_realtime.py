@@ -14,6 +14,8 @@ from checks import (
     recovered as backlog_drained,
     recovery_failure,
     settled_last,
+    read_stacks,
+    stack_errors,
     timing,
 )
 from kwsboard import record
@@ -515,3 +517,46 @@ def test_dropped_seq_range(boot):
         f"recovered drop={recovered['drop']} dfirst={recovered['dfirst']} "
         f"dlast={recovered['dlast']} rx={recovered['rx']}"
     )
+
+
+# The threads whose stacks the pipeline uses, and the interrupt stack (timer ISR, UART ISR).
+PIPELINE_STACKS = ["kws_infer", "kws_report", "shell_uart", "IRQ 00"]
+
+
+def test_peak_ram(ctx, boot):
+    """Stack watermarks and the TFLM arena in use after one boot that ran every M2 load.
+
+    In one boot: results, a `kws features` dump (printed by the report thread), `kws inject 250` (overload: ring
+    drops, skipped windows, a waiting post), `kws inject 0` until the backlog drains, `kws stats`. Then the kernel
+    shell's `kernel thread stacks` gives each thread's watermark (bytes never written since boot; asked again when
+    the report thread's output cut a line, checks.read_stacks). No stack may
+    have run out, and the inference thread's figure is at most the S line's stack_min read before it (a watermark
+    only falls). Static RAM is the link map's (scripts/footprint.sh); the notes give the measured part of it.
+    """
+    con = boot()
+    con.banner()
+    con.read_until(lambda l: "KWS R w=20 " in l, timeout=90)
+    w, vals = con.features()
+    con.note(f"features w={w} n={len(vals)}")
+    con.command("kws inject 250")
+    con.collect(5.0 if not ctx.qemu else 3.0)
+    loaded = con.stats()
+    con.command("kws inject 0")
+    recovered, prev = None, loaded
+    for _ in range(60):
+        line = con.read_until(lambda l: _s_of(l, con.note) is not None, timeout=30)[-1]
+        s = _s_of(line)
+        if backlog_drained(prev, s):
+            recovered = s
+            break
+        prev = s
+    assert recovered is not None, f"no recovery after inject 0 (last S {prev})"
+    assert loaded["drop"] + loaded["skip"] > 0, f"inject 250 did not overload: {loaded}"
+    last = con.stats()
+    stacks = read_stacks(con, PIPELINE_STACKS)
+    for name, st in sorted(stacks.items()):
+        con.note(f"stack {name}: used {st['used']} of {st['size']} B (unused {st['unused']})")
+    con.note(f"ram_arena {last['ram_arena']} stack_min {last['stack_min']} loaded {loaded} recovered {recovered}")
+    assert not stack_errors(stacks, PIPELINE_STACKS), stack_errors(stacks, PIPELINE_STACKS)
+    assert stacks["kws_infer"]["unused"] <= last["stack_min"], (stacks["kws_infer"], last)
+    assert 0 < last["ram_arena"], last

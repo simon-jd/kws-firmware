@@ -1,0 +1,11 @@
+# pytest output of board-test.sh m2 -m m2 -k 'peak_ram' --build-dir build/app-frdm-mcuboot (session 2026-12-02T182833Z); the host checkout path is shortened to .
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: .
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 22 items / 21 deselected / 1 selected
+
+tests/board/test_m2_realtime.py .                                        [100%]
+
+====================== 1 passed, 21 deselected in 55.46s =======================
