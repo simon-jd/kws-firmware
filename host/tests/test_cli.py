@@ -480,3 +480,16 @@ def test_check_timer_rejects_holes_that_are_not_ring_drops(tmp_path, capsys):
     assert rc == 1 and "CHECK FAILED" in out, out
     assert "path=timer" in out and "path=stream" not in out, out
     assert "ACCOUNTING ERROR:" in out and "lost 50 > drop 0" in out, out
+
+
+def test_check_reads_s_lines_of_older_images_without_lvl(tmp_path, capsys):
+    # Images from before the S line had lvl= (the ring level, taken as 0 here).
+    old = (
+        _v_line("a1b2c3d4")
+        + "KWS S rx=100 proc=100 drop=0 lost=0 hwm=2 run=10 skip=0 miss=0\n"
+    )
+    rc, out = _run(tmp_path, ["check"], old, capsys)
+    assert rc == 0 and "CHECK OK" in out, out
+    assert "lvl=None" in out, out
+    rc, out = _run(tmp_path, ["check"], old.replace("proc=100", "proc=99"), capsys)
+    assert rc == 1 and "rx 100 != proc 99 + drop 0 + lvl 0" in out, out
