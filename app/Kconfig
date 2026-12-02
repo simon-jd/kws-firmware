@@ -100,6 +100,9 @@ config KWS_RING_SLOTS
 config KWS_SKIP_BACKLOG
 	int "Skip a window when more than this many frames are queued"
 	default 10
+	help
+	  Must be below KWS_RING_SLOTS (a build assertion): the backlog never
+	  exceeds the ring, so the skip rule could not fire otherwise.
 
 config KWS_INJECT_DELAY_MS
 	int "Extra delay after each inference at boot (debug: forces overload); 'kws inject' changes it"

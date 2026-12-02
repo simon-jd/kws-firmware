@@ -25,6 +25,10 @@
 #include "labels.h"
 
 BUILD_ASSERT((CONFIG_KWS_RING_SLOTS & (CONFIG_KWS_RING_SLOTS - 1)) == 0, "ring slots: power of two");
+/* The backlog never exceeds the ring, so at or above it the skip rule never fires: an overload then sheds load
+ * only through ring drops, whose frames are still silence-filled at a real frame's front-end cost.
+ */
+BUILD_ASSERT(CONFIG_KWS_SKIP_BACKLOG < CONFIG_KWS_RING_SLOTS, "skip backlog must be below the ring size");
 BUILD_ASSERT(KWS_IN_ROWS == KWS_FE_COLUMNS && KWS_IN_COLS == KWS_FE_COEFFS, "model input != feature shape");
 BUILD_ASSERT(IS_ENABLED(CONFIG_TIMER_HAS_64BIT_CYCLE_COUNTER),
 	     "absolute timestamps need a 64-bit cycle counter");
