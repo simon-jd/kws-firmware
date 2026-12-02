@@ -1,0 +1,18 @@
+# 2026-12-02T19:49:03Z board-guard: USEC_INITIALIZED=2071339623372 (expected 2071339623372)
+40000824:  00000032                               |...2|
+40000400:  00000430                               |...0|
+# before
+19:49:19 w 2309 inf_us 296187 miss 1
+19:49:19 w 2313 inf_us 296037 miss 1
+19:49:19 w 2316 inf_us 296203 miss 1
+# write32 LPCAC_CTRL=0x30 NVM_CTRL=0x410 (CLR bits back to 0)
+# 2026-12-02T19:49:20Z board-guard: USEC_INITIALIZED=2071339623372 (expected 2071339623372)
+40000824:  00000030                               |...0|
+40000400:  00000410                               |....|
+# after
+19:49:24 w 2472 inf_us 57806 miss 0
+19:49:24 w 2473 inf_us 57813 miss 0
+19:49:24 w 2474 inf_us 57810 miss 0
+19:49:24 w 2475 inf_us 57813 miss 0
+19:49:25 w 2476 inf_us 57803 miss 0
+19:49:25 w 2477 inf_us 57796 miss 0

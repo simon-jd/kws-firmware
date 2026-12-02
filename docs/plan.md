@@ -599,7 +599,7 @@ As run (details and logs in `docs/results/m2.md`; firmware `3cc1d38`, `SystemCor
 
 ### Task 12: Milestone 3 — upgrade and recovery [board]
 
-- [ ] mcumgr SMP over the CDC ACM or UART transport: upload a v+1 image to `image-1`, `image test`, reset; the image
+- [x] mcumgr SMP over the CDC ACM or UART transport: upload a v+1 image to `image-1`, `image test`, reset; the image
   runs the known clip, compares labels, and calls `boot_write_img_confirmed()` only on success.
 - [ ] Bad image: correctly signed, boots, but `CONFIG_KWS_SELFTEST_FAULT=y` corrupts the label mapping → self-test
   fails → no confirm → reset → back on the old version (banner shows it).
@@ -607,15 +607,16 @@ As run (details and logs in `docs/results/m2.md`; firmware `3cc1d38`, `SystemCor
   needs a switchable hub or a manual unplug: if neither, write the steps and mark that row `pending manual`.
 - [ ] `docs/results/m3.md`. Commit `h2: milestone 3 upgrade and recovery`.
 
-As built before the board (commit `h2: upgrade self-test and SMP (host side)`):
+As built and exercised on the board ([M3 results](results/m3.md)):
 - Self-test verdict in `lib/kwscore` (`kws/selftest.h`, ztest `kws.core.selftest`); app glue `app/src/selftest.c`
   in the report thread: first 30 non-gap windows vs `expected_top.inc` (generated from `app/audio/expected_results.csv`),
   max 2 mismatches; prints `KWS U st=pass|fail ... act=confirmed|confirm_failed|reboot|unconfirmed|none` (the
   Interfaces U line); `kws selftest` re-prints it.
   On an unconfirmed MCUboot image, pass calls `boot_write_img_confirmed()` and fail reboots (`KWS_SELFTEST_REBOOT`).
 - SMP over the shell transport on the VCOM (`app/mcuboot.conf`: IMG and OS groups); host side `scripts/smp.sh`
-  (smpmgr 0.20.2 in `.venv`). Upgrade uploads the signed image, marks it for test, checks that it is pending,
-  then resets. Not exercised yet: needs the board.
+  (`smp_upload.py` for image transfer, smpmgr 0.20.2 for state and reset). Upgrade marks the signed image
+  for test, checks its pending state and resets. On FRDM, 0.1.1 confirmed after the clip self-test and survived
+  a subsequent probe reset. The board connection stopped during the fault-image run.
 - Images: `scripts/build.sh frdm-mcuboot` (0.1.0), `frdm-mcuboot-next` (0.1.1, `app/upgrade/VERSION.next`),
   `frdm-mcuboot-fault` (0.1.2 + `CONFIG_KWS_SELFTEST_FAULT`). The version reaches the signature and the banner
   through `KWS_VERSION_FILE` (environment, because sysbuild does not forward `app_*` CMake variables).
@@ -629,7 +630,8 @@ As built before the board (commit `h2: upgrade self-test and SMP (host side)`):
   console was reopened), and both times of the plain reset, whose start includes starting pyocd and connecting to
   the probe. That row also notes `reset_call_s=<host s>`, the length of the reset call: minus it, the times are
   lower bounds.
-- Reset during an upgrade (via the debugger) and power-loss recovery remain open board checks.
+- The faulty-image revert, reset during upload and reset during swap still need passing board logs. Physical
+  power interruption is pending manual; the procedure is in the M3 results.
 
 ### Task 13: Milestone 4 — CPU vs Neutron NPU [board]
 

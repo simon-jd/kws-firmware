@@ -1,0 +1,47 @@
+2026-12-02T20:45:07Z
+E           No connected debug probes
+E           0000171 E No target device available [load_cmd]
+E           0000218 E No target device available [load_cmd]
+E           0000233 E No target device available [load_cmd]
+E           0000287 E No target device available [load_cmd]
+E           0000237 E No target device available [load_cmd]
+======================= 5 failed, 20 deselected in 2.12s =======================
+
+VCOM, before the USB reset
+read 0 b''
+read 0 b''
+read 0 b''
+SerialTimeoutException Write timeout
+
+Linux USB messages (UTC, host name omitted)
+2026-12-02T20:47:36+00:00 usb 1-3: reset high-speed USB device number 9 using xhci_hcd
+2026-12-02T20:47:37+00:00 usb 1-3: device descriptor read/64, error -71
+2026-12-02T20:47:37+00:00 usb 1-3: device descriptor read/64, error -71
+2026-12-02T20:47:37+00:00 usb 1-3: reset high-speed USB device number 9 using xhci_hcd
+2026-12-02T20:47:37+00:00 usb 1-3: device descriptor read/64, error -71
+2026-12-02T20:47:38+00:00 usb 1-3: device descriptor read/64, error -71
+2026-12-02T20:47:38+00:00 usb 1-3: reset high-speed USB device number 9 using xhci_hcd
+2026-12-02T20:47:38+00:00 usb 1-3: Device not responding to setup address.
+2026-12-02T20:47:38+00:00 usb 1-3: Device not responding to setup address.
+2026-12-02T20:47:39+00:00 usb 1-3: device not accepting address 9, error -71
+2026-12-02T20:47:39+00:00 usb 1-3: reset high-speed USB device number 9 using xhci_hcd
+2026-12-02T20:47:39+00:00 usb 1-3: Device not responding to setup address.
+2026-12-02T20:47:39+00:00 usb 1-3: Device not responding to setup address.
+2026-12-02T20:47:39+00:00 usb 1-3: device not accepting address 9, error -71
+2026-12-02T20:47:39+00:00 usb 1-3: USB disconnect, device number 9
+2026-12-02T20:47:39+00:00 usb 1-3: new high-speed USB device number 10 using xhci_hcd
+2026-12-02T20:47:40+00:00 usb 1-3: device descriptor read/64, error -71
+2026-12-02T20:47:40+00:00 usb 1-3: device descriptor read/64, error -71
+2026-12-02T20:47:40+00:00 usb 1-3: new high-speed USB device number 11 using xhci_hcd
+2026-12-02T20:47:40+00:00 usb 1-3: device descriptor read/64, error -71
+2026-12-02T20:47:41+00:00 usb 1-3: device descriptor read/64, error -71
+2026-12-02T20:47:41+00:00 usb usb1-port3: attempt power cycle
+2026-12-02T20:47:41+00:00 usb 1-3: new high-speed USB device number 12 using xhci_hcd
+2026-12-02T20:47:41+00:00 usb 1-3: Device not responding to setup address.
+2026-12-02T20:47:41+00:00 usb 1-3: Device not responding to setup address.
+2026-12-02T20:47:41+00:00 usb 1-3: device not accepting address 12, error -71
+2026-12-02T20:47:42+00:00 usb 1-3: new high-speed USB device number 13 using xhci_hcd
+2026-12-02T20:47:42+00:00 usb 1-3: Device not responding to setup address.
+2026-12-02T20:47:42+00:00 usb 1-3: Device not responding to setup address.
+2026-12-02T20:47:42+00:00 usb 1-3: device not accepting address 13, error -71
+2026-12-02T20:47:42+00:00 usb usb1-port3: unable to enumerate USB device
