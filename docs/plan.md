@@ -73,11 +73,12 @@ front end within 0.5 point of INT8 with the Python front end. Training uses the 
 
 1. **Frame ownership.** Frames live in a static pool of `KWS_RING_SLOTS` (default 32 = 320 ms) slots of
    `struct kws_frame`. A slot is owned by the producer between `produce_begin` and `produce_commit`, by the consumer
-   between `consume_peek` and `consume_release`, and by nobody otherwise. The ISR only: takes a free slot, copies 160
-   samples (320 B) from the clip partition or the USB receive buffer, stamps `seq` and the cycle counter, commits.
+   between `consume_peek` and `consume_release`, and by nobody otherwise. The producer (the timer ISR, or on the
+   stream path the stream thread, which runs above the consumer's priority) only: takes a free slot, copies 160
+   samples (320 B) from the clip partition or a decoded wire frame, stamps `seq` and the cycle counter, commits.
    No allocation, logging, or inference in ISR context.
 2. **Overload policy (two levels, both counted).**
-   - *Frame level (hard, in the ISR):* ring full → the **incoming (newest) frame is dropped** (`drop_ring++`, first and
+   - *Frame level (hard, in the producer):* ring full → the **incoming (newest) frame is dropped** (`drop_ring++`, first and
      last dropped seq recorded, reported as `dfirst`/`dlast` on the S line). Drop-newest keeps ownership simple (the
      producer never reclaims a slot the consumer may hold). The consumer sees the hole as a sequence gap.
    - *Window level (soft, in the consumer):* before each scheduled inference, if the backlog is more than
@@ -85,8 +86,9 @@ front end within 0.5 point of INT8 with the Python front end. Training uses the 
      ingests frames (features stay current) until it is caught up. At most one inference is in flight.
    - *Gaps:* missing frames (from either level or the input path) are replaced by silence in the feature pipeline so
      windows stay time-aligned; every result whose window overlaps a gap carries `gap=1`.
-3. **Accounting.** `rx` (frames the producer offered), `proc`, `drop_ring`, `lost_seq` (gaps seen by the consumer),
-   `ring_hwm`, `win_run`, `win_skip`, `win_miss`. Invariant checked in tests and on the board:
+3. **Accounting.** `rx` (frames the producer offered), `proc` (frames the consumer released from the ring,
+   including the ones it discards as old), `drop_ring`, `lost_seq` (gaps seen by the consumer), `ring_hwm`,
+   `win_run`, `win_skip`, `win_miss` (S line names in Interfaces). Invariant checked in tests and on the board:
    `rx == proc + drop_ring + ring_level`. On the timer path, once the ring has drained, `lost_seq` is at least
    `drop_ring`: every offered frame has the next seq and frames keep coming, so the consumer has seen the frame
    after every hole. On the stream path `lost_seq` may stay below `drop_ring` with the ring empty, because the host
@@ -101,50 +103,135 @@ front end within 0.5 point of INT8 with the Python front end. Training uses the 
 
 ## Interfaces (shared by several tasks)
 
+As built. The headers are the reference; this section follows them.
+
 `lib/kwscore/include/kws/ring.h`
 ```c
 #define KWS_FRAME_SAMPLES 160
-struct kws_frame { uint32_t seq; uint32_t t_rx; uint16_t flags; int16_t pcm[KWS_FRAME_SAMPLES]; };
-struct kws_ring;   /* slots, cap (power of two), atomic head/tail, counters */
+struct kws_frame { uint32_t seq; uint32_t t_rx; uint16_t flags; uint16_t reserved;
+                   int16_t pcm[KWS_FRAME_SAMPLES]; };                  /* 332 B per slot */
+struct kws_ring;   /* slots, mask (cap - 1, cap a power of two), atomic head/tail, producer-owned counters */
+struct kws_ring_snap { uint32_t rx, drop, drop_first_seq, drop_last_seq, hwm, level, released; };
 void kws_ring_init(struct kws_ring *r, struct kws_frame *slots, uint32_t cap);
-struct kws_frame *kws_ring_produce_begin(struct kws_ring *r);   /* NULL when full: counts the drop */
-void kws_ring_produce_commit(struct kws_ring *r);
-void kws_ring_produce_drop(struct kws_ring *r, uint32_t seq);   /* records first/last dropped seq */
-const struct kws_frame *kws_ring_consume_peek(struct kws_ring *r); /* NULL when empty */
+uint32_t kws_ring_capacity(const struct kws_ring *r);
+struct kws_frame *kws_ring_produce_begin(struct kws_ring *r);   /* NULL when full; counts nothing */
+void kws_ring_produce_commit(struct kws_ring *r);               /* rx++, hwm */
+void kws_ring_produce_drop(struct kws_ring *r, uint32_t seq);   /* after a NULL begin: rx++, drop++, first/last dropped seq */
+const struct kws_frame *kws_ring_consume_peek(struct kws_ring *r); /* NULL when empty; the same slot until release */
 void kws_ring_consume_release(struct kws_ring *r);
 uint32_t kws_ring_level(const struct kws_ring *r);
 uint32_t kws_ring_hwm(const struct kws_ring *r);
+void kws_ring_snapshot(const struct kws_ring *r, struct kws_ring_snap *out); /* producer must not run */
+void kws_ring_reset_counters(struct kws_ring *r); /* queued frames stay and count as rx; producer must not run */
 ```
-`lib/kwscore/include/kws/sched.h` — consumer bookkeeping and policy
+`released` is `tail` since init or the last reset: every frame the consumer took out of the ring, including the
+ones the scheduler then discards as old. `rx == released + drop + level` holds after every ring operation.
+
+`lib/kwscore/include/kws/sched.h`: consumer bookkeeping and the window-level policy
 ```c
 enum kws_action { KWS_INGEST, KWS_RUN, KWS_SKIP };
-struct kws_stats { uint32_t rx, proc, drop_ring, lost_seq, ring_hwm, win_run, win_skip, win_miss; };
-void kws_sched_init(struct kws_sched *s, uint32_t stride_frames, uint32_t skip_backlog);
-/* feed one consumed frame; returns number of missing frames before it (gap) */
-uint32_t kws_sched_on_frame(struct kws_sched *s, uint32_t seq);
-enum kws_action kws_sched_decide(struct kws_sched *s, uint32_t backlog);  /* at window boundaries */
-bool kws_sched_on_result(struct kws_sched *s, uint32_t t_last_rx, uint32_t t_result, uint32_t deadline_ticks);
+struct kws_stats { uint32_t proc, lost_seq, seq_old, restarts, gaps, win_run, win_skip, win_miss; };
+struct kws_frame_verdict { bool discard, start; uint32_t missing, boundaries, full; };
+void kws_sched_init(struct kws_sched *s, uint32_t stride, uint32_t window, uint32_t skip_backlog);
+struct kws_frame_verdict kws_sched_on_frame(struct kws_sched *s, uint32_t seq);   /* every released frame */
+enum kws_action kws_sched_decide(struct kws_sched *s, uint32_t full, uint32_t backlog, uint32_t last_seq);
+bool kws_sched_on_result(struct kws_sched *s, uint32_t t_last_rx, uint32_t t_result, uint32_t deadline); /* true: miss */
+bool kws_sched_window_has_gap(const struct kws_sched *s, uint32_t last_seq);
+bool kws_sched_inflight(const struct kws_sched *s);
+void kws_sched_reset_stats(struct kws_sched *s, bool have_drop_seq, uint32_t seq);
 ```
-`lib/kwscore/include/kws/frame_wire.h` — the one wire format for both input paths (little-endian, COBS-framed,
-`0x00` delimiter)
+- `kws_stats.proc` counts frames the scheduler accepted. The S line's `proc` is the ring's `released`, so
+  accepted = `proc` - `old`. `rx`, `drop`, `hwm` and the dropped-seq range are the ring's counters, not the
+  scheduler's.
+- `on_frame` with d = seq - next expected seq (signed 32-bit, so it wraps): d > 0 is a hole of d frames
+  (`missing`, `lost_seq += d`, `gaps++`; the caller fills it with silence, at most one window); -window <= d < 0 is
+  an old or duplicate frame (`discard`, `seq_old++`); d < -window starts a new stream (`restarts++`, `start`,
+  warm-up again). `start` is also set on the first frame after init. Boundaries fall on
+  seq % stride == stride - 1, and `full` counts the boundaries whose window was full.
+- `decide` is called once per verdict with `boundaries > 0`. `full == 0` is warm-up (`KWS_INGEST`). Otherwise the
+  `full - 1` older full windows that closed inside the step are skips, and the newest is `KWS_SKIP` when the
+  backlog is above `skip_backlog` or an inference is in flight, else `KWS_RUN` (one inference marked in flight).
+- `on_result` closes the inference; a miss is t_result - t_last_rx > deadline (same tick unit, wrap-safe).
+- `reset_stats` zeros the counters for `kws reset`. With `have_drop_seq`, holes at or before `seq` (the ring's
+  newest dropped seq before the reset) are not counted again; the window accounting is unchanged.
+- A new host session from seq 0 is a restart only when the session before it sent more than one window
+  (100 frames): `next_seq` is then more than 100 ahead. After a session of 100 frames or fewer, the new
+  session's frames up to the old position are discarded as `old`, and from there the old stream continues (no
+  restart, no warm-up, no R lines for the discarded frames). Control frames do not mark a session start: the
+  device ignores them. To start a new stream after a short session, reboot the device, or start the next session
+  more than one window behind where the last one stopped (seq is modulo 2^32); a start ahead of it is a hole.
+  `kwshost send` always starts at seq 0, so with it that means a reboot; `FrameSender(seq0=…)` can start behind.
+
+`lib/kwscore/include/kws/frame_wire.h`: the one wire format for host-to-device frames (little-endian,
+COBS-framed, `0x00` delimiter)
 ```
-u16 magic 0x464B ('KF') | u8 version 1 | u8 type (1 audio, 2 control) | u32 seq | u32 t_host_us | u16 n=160 |
-i16 pcm[160] | u16 crc16-CCITT(0xFFFF) over all previous bytes          → 336 B raw, ≤ 339 B on the wire
+u16 magic 0x464B ('KF') | u8 version 1 | u8 type (1 audio, 2 control) | u32 seq | u32 t_host_us | u16 n (<= 160) |
+i16 pcm[n] | u16 crc16-CCITT(0xFFFF) over all previous bytes          → 336 B raw at n = 160, ≤ 339 B on the wire
 ```
-`int kws_wire_decode(const uint8_t *cobs, size_t len, struct kws_wire_frame *out)` returns 0 or a negative error
-(`-EBADMSG` crc, `-EPROTO` magic/version, `-EMSGSIZE`). Python mirror in `host/kwshost/frame.py`; both are tested
+`int kws_wire_decode(const uint8_t *cobs, size_t len, struct kws_wire_frame *out)` returns 0 or a negative error:
+`-EILSEQ` bad COBS, `-EMSGSIZE` length and `n` disagree (or `n` > 160), `-EPROTO` magic or version, `-EBADMSG`
+CRC. The stream decoder (`kws_wire_rx_feed`) counts each cause and resynchronises at the next delimiter; their
+sum is the S line's `rx_bad`. The device zero-pads a short audio frame (the end of a host clip) to 160 samples and
+ignores control frames (none are defined for it). Python mirror in `host/kwshost/frame.py`; both are tested
 against the same golden vectors `tests/vectors/wire_*.bin`.
 
-Device output lines (UART console, or CDC when path 2 is active), one per line, parsed by `host/kwshost/results.py`:
+Device output lines go to the console: the MCU-Link VCOM (LPUART4) on the board, the console UART on QEMU. The CDC ACM
+stream image (`frdm-stream`) keeps the console and shell on the VCOM; the VCOM stream image (`frdm-stream-vcom`)
+receives frames on that same UART, with the shell off. One line per record, parsed by `host/kwshost/results.py`:
 ```
-KWS V fw=<semver> git=<sha> slot=<0|1> img=<confirmed|test> clk=<hz> model=<sha8>
-KWS R w=<win> seq=<last frame seq> top=<idx> lbl=<name> score=<int8> t_last=<us> t_res=<us> inf_us=<us> gap=<0|1> miss=<0|1>
-KWS S rx= proc= drop= lvl= lost= hwm= run= skip= miss= ram_arena= stack_min= rx_bad= rx_ovr= old= rst= rep_lost= dfirst= dlast=
+KWS V fw=<semver> git=<12-hex commit>[-dirty] slot=<0|1|-1|-2> img=<confirmed|test|none> clk=<hz> model=<sha8> clip=<crc32|none> slots=<n>
+KWS R w=<win> seq=<seq> top=<idx> lbl=<name> score=<int8> t_last=<us> t_res=<us> inf_us=<us> gap=<0|1> miss=<0|1>
+KWS S rx= proc= drop= lvl= lost= hwm= run= skip= miss= ram_arena= stack_min= rx_bad= rx_ovr= old= rst= rep_lost= dfirst= dlast= t_up= t_busy= t_fe= t_inf= t_rep=
+KWS U st=<running|pass|fail> checked= bad= first_bad_w=<w|-1> got= want= act=<confirmed|confirm_failed|reboot|unconfirmed|none> err=<errno>
+KWS F w=<win> <490 INT8 values>
 KWS E <text>
 KWS I stream=ready
 ```
-`KWS E <text>` is free text, a device-side failure. `#` lines in harness logs are notes the parsers skip.
-`KWS I stream=ready` is printed once, by stream images only, when the stream UART's RX is enabled; the host must not send before it.
+- **V** (boot, and `kws version`): `slot` is the running MCUboot slot, -1 in an image without MCUboot, -2 when the
+  active flash area is neither slot; `img` is `none` without MCUboot. `clk` is the kernel's hardware cycle clock.
+  `clip` is the CRC-32 of the clip a timer image replays, `none` in a stream image (`kwshost check` takes the input
+  path from it). `slots` is `KWS_RING_SLOTS`.
+- **R** (one per window run): window w ends with frame seq 10 w + 99. `seq` is the frame the window ran on, which
+  is 10 w + 99 except for a gap window: the newest window that closed inside a hole runs on the first frame after
+  the hole, keeps that frame's seq (off the grid) and has w = floor((seq + 1) / 10) - 10. `gap=1` marks a window
+  that contains silence-filled frames; such windows are counted, not compared with `expected_results.csv`.
+  `t_last` is the time the producer committed the frame the window ran on and `t_res` the time the result was
+  ready, both µs since boot from the 64-bit cycle counter. `inf_us` is `t_res` minus the start of `Invoke`, so it
+  includes the `kws inject` delay; with inject 0 (the Task 11 latency runs) it is the `Invoke` time.
+  `miss=1` when `t_res - t_last` exceeds the 100 ms deadline (one stride).
+- **S** (every `KWS_STATS_EVERY` = 10 windows run, and on `kws stats`); counters since boot or the last
+  `kws reset` unless noted:
+
+  | Field | Meaning |
+  |---|---|
+  | `rx` | frames the producer offered: committed + dropped (frames still queued at a reset count) |
+  | `proc` | frames the consumer released from the ring, including the `old` ones it discarded; accepted = `proc - old` |
+  | `drop` | frames dropped because the ring was full (the incoming frame) |
+  | `lvl` | frames in the ring at the snapshot; `rx == proc + drop + lvl` |
+  | `lost` | missing seqs, every seq of each hole (holes from ring drops or the input path); the consumer fills at most one window of a hole with silence. After `kws reset`, missing seqs at or before the ring's newest pre-reset drop are not counted again (`drop` had them) |
+  | `hwm` | ring high-water mark |
+  | `run` `skip` `miss` | windows run, skipped, run but past the deadline |
+  | `ram_arena` | TFLM arena bytes used |
+  | `stack_min` | unused bytes of the inference thread's stack (its low-water mark) |
+  | `rx_bad` `rx_ovr` | stream path: frames the wire decoder rejected, bytes the UART ISR could not store; 0 on the timer path; since boot (`kws reset` keeps them) |
+  | `old` | frames discarded as old or duplicate (at most one window behind) |
+  | `rst` | stream restarts (a frame more than one window behind) |
+  | `rep_lost` | report-queue messages that did not fit (results, S lines, feature dumps); since boot |
+  | `dfirst` `dlast` | first and newest dropped seq; 0 when `drop` is 0 |
+  | `t_up` `t_busy` `t_fe` `t_inf` `t_rep` | stage timing, µs over the same interval (`KWS_STAGE_TIMING`, default on; all 0 when off). `t_up` wall time; `t_busy` CPU time of every thread except idle (an interrupt counts with the thread it interrupted); `t_fe` consumer wall time in the front end (MFCC columns, silence fill, quantising the window); `t_inf` consumer wall time in `Invoke` only (not the inject delay, not the arg-max); `t_rep` report-thread execution time printing lines. `t_fe` and `t_inf` include interrupts and the stream thread that preempt the consumer. The three do not overlap; `t_busy - t_fe - t_inf - t_rep` is the rest (consumer bookkeeping and posting, the shell, the stream thread while the consumer waits, the report thread outside printing, the scheduler, interrupts landing in those). The timer producer is an interrupt, so it falls mostly in idle or in `t_fe`/`t_inf`. |
+
+- **U** (images with `KWS_SELFTEST`, once decided, and on `kws selftest`): the upgrade self-test over the first
+  30 non-gap windows. `act`: `confirmed` (pass on an unconfirmed MCUboot image), `confirm_failed` (pass, but
+  `boot_write_img_confirmed()` returned `err`), `reboot` (fail on an unconfirmed image with
+  `KWS_SELFTEST_REBOOT`: MCUboot reverts), `unconfirmed` (fail without `KWS_SELFTEST_REBOOT`, so the image reverts
+  at the next reset; every MCUboot image here builds with it on), `none` (image already confirmed, or no MCUboot).
+- **F** (after `kws features`): the INT8 model input of window w, 49 columns × 10 coefficients, oldest column first.
+- **E**: free text, a device-side failure (init or producer start, model schema, arena or I/O,
+  `infer failed seq=<seq>`). `kwshost check` fails on it.
+- **I**: printed once by stream images when the stream UART's RX is enabled; the host must not send before it.
+
+`#` lines in harness logs are notes the parsers skip. A KWS line may follow the shell prompt on the same console
+line, and a harness log line may start with the host arrival time; the parsers accept both.
 
 Memory layout (internal 2 MB flash, 8 KB sectors; replaces the board default 80 K + 2×984 K; as built in Task 2, MCUboot mode swap-using-offset):
 
@@ -156,7 +243,7 @@ Memory layout (internal 2 MB flash, 8 KB sectors; replaces the board default 80 
 | `audio` | 0x194000 | 432 K | known clip, raw int16 (≤ 13.8 s), flashed once, not part of the image |
 | (`storage`) | external QSPI | 8 MB | board default `storage_partition` in the Winbond QSPI flash (settings / NVS), unchanged |
 
-SRAM: 320 K for cpu0. Budget: ring 32×328 B ≈ 10.5 K; feature ring 49×10 floats ≈ 2 K; TFLM arena ≤ 64 K; stacks
+SRAM: 320 K for cpu0. Budget: ring 32×332 B ≈ 10.4 K; feature ring 49×10 floats ≈ 2 K; TFLM arena ≤ 64 K; stacks
 ≈ 16 K; USB buffers ≈ 8 K. Task 6/7 check the real numbers against this table; if MCUboot swap mode needs an extra
 sector in a slot, adjust and record.
 
@@ -330,7 +417,10 @@ As built:
   (LPUART4 at 921600 Bd, shell off, `stream_vcom.conf`) and `qemu-m33-stream` (an521 uart1 = host pty).
   The two FRDM stream builds are build-only twister scenarios.
 - Scheduler: the seq is the host's. A backward jump of more than one window is a stream restart (`restarts`, S
-  field `rst`); a smaller backward step is `old` and discarded. The stride phase follows the first seq.
+  field `rst`); a smaller backward step is `old` and discarded. The stride phase follows the first seq. So a
+  second `kwshost send` from seq 0 is a restart only after a session of more than 100 frames; after a shorter one
+  its first frames are `old` and the old stream continues from there (Interfaces, `sched.h`). `kwshost send` has
+  no start seq, so a new stream after a short session needs a device reboot.
 - S line gained `rx_bad rx_ovr old rst` and `dfirst`/`dlast` (first and newest dropped seq since boot or the last
   `kws reset`, 0 when `drop` is 0); `rx_bad`/`rx_ovr` are cumulative (`kws reset` keeps them).
 - `tests/board/test_m1_input.py::test_stream_restart_and_garbage` sends the clip once (seq 0..1199), then

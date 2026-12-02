@@ -35,7 +35,11 @@ struct kws_frame_verdict kws_sched_on_frame(struct kws_sched *s, uint32_t seq)
 	int32_t d = s->have_seq ? (int32_t)(seq - s->next_seq) : 0; /* wrap-safe */
 
 	if (d < -(int32_t)s->window) {
-		/* New stream (e.g. a new host session from seq 0): forget the old one, keep the counters. */
+		/* New stream: forget the old one, keep the counters. A new host session from seq 0
+		 * lands here only when the old one got more than one window ahead; after a shorter
+		 * session its frames are old (below) until seq reaches next_seq, and the old stream
+		 * continues.
+		 */
 		s->st.restarts++;
 		s->have_seq = false;
 		s->clock = 0U;
