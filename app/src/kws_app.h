@@ -94,6 +94,14 @@ void kws_selftest_on_result(const struct kws_msg *m);
 /* Print the KWS U line (st=running until decided). */
 void kws_selftest_print(void);
 void kws_report_start(void);
+/* MCXN (flash_cache.c): undo the flash driver's held-cleared caches after a flash erase or program. */
+#ifdef CONFIG_KWS_FLASH_CACHE_RESTORE
+void kws_flash_cache_restore(void);
+#else
+static inline void kws_flash_cache_restore(void)
+{
+}
+#endif
 
 #ifdef __cplusplus
 }
