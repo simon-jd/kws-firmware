@@ -59,7 +59,7 @@ front end within 0.5 point of INT8 with the Python front end. Training uses the 
   belong to other projects. Never push, never sudo.
 - West workspace: topdir is the repo itself (`west init -l manifest`), projects go under `external/` (git-ignored),
   toolchains under `.tools/` (git-ignored), dataset under `data/` (git-ignored). Python venv `.venv` (Zephyr + host
-  tools), `ml/` is its own uv project (`uv run --project ml ...`).
+  tools), `ml/` is its own uv project (`uv run --locked --directory ml ...`).
 - Long builds log to `build/logs/<task>.log`; only summaries are printed.
 - Pure logic (`lib/kwscore/`) has no kernel dependency beyond `<zephyr/sys/atomic.h>` so the same code runs in ztest on
   QEMU and in the firmware. Expected model outputs only come from `ml/` (host interpreter); firmware tests compare.
@@ -252,7 +252,9 @@ sector in a slot, adjust and record.
 1. Ring full while the consumer holds a slot → the newest frame is dropped, the held slot is never overwritten, and
    `rx == proc + drop_ring + level` holds (Task 3 `test_full_drops_newest`, `test_invariant_random`).
 2. Sequence gap (dropped or lost frames) → the next result has `gap=1`, windows stay time-aligned, `lost_seq` equals
-   the hole size (Task 3 `test_gap_counts`, Task 6 QEMU `gap` check, Task 10 board).
+   the hole size (Task 3 `test_gap_counts` for the counts, `test_gap_boundaries_count_as_skips` and
+   `test_hole_longer_than_window` for the gap flag and the windows inside the hole, Task 6 QEMU `gap` check, Task 10
+   board).
 3. Slow consumer: backlog grows past one stride → windows are skipped, never more than one inference in flight; after
    the slowdown ends the backlog returns to ≤ 1 stride within a measured time (Task 3 `test_skip_then_recover`,
    Task 11 board).
@@ -308,7 +310,9 @@ update `.gitignore` (`external/`, `.west/`), `docs/versions.md`.
   `test_invariant_random` (10⁵ random produce/consume steps against a Python-free C model: invariant holds every step),
   `test_isr_producer` (a `k_timer` ISR produces while a thread consumes on QEMU for 2 s; no slot corruption, CRC of each
   frame payload checked).
-- [x] Tests first (sched): `test_gap_counts` (seq 0..9, 15.. → lost 5, next result gap=1), `test_seq_wrap`,
+- [x] Tests first (sched): `test_gap_counts` (seq 0..4 then 9 → missing 4, lost 4, one gap; a duplicate and an
+  older seq are discarded as old), `test_gap_boundaries_count_as_skips` (35 frames lost after a full window → the
+  newest window runs with a gap, the two that closed inside the hole are skips), `test_seq_wrap`,
   `test_run_every_stride`, `test_skip_when_backlog`, `test_single_inflight`, `test_skip_then_recover` (scripted slow
   then normal consumer: skips counted, backlog back to ≤ stride), `test_deadline_miss`, `test_stats_invariant`.
 - [x] Implement `ring.c`, `sched.c` (atomics with explicit barriers: producer publishes `head` after the slot write;
@@ -360,14 +364,15 @@ reference FFT on host), `ml/csrc/` host build of `features.c` (shared library fo
   test clips: max abs diff small, INT8-quantised features equal within ±1 LSB for ≥ 99 % of values);
   `test_quantized_model_ops` (only ops supported by TFLM CMSIS-NN and Neutron: CONV_2D, DEPTHWISE_CONV_2D,
   AVERAGE_POOL_2D, FULLY_CONNECTED, SOFTMAX, RESHAPE); `test_int8_io` (int8 input/output, scale/zero point exported).
-- [x] Train DS-CNN-S (`flock /var/tmp/rtx4090.lock uv run --project ml python -m kws.train`), full-integer
+- [x] Train DS-CNN-S (`flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m kws.train`), full-integer
   quantisation with a representative dataset, evaluate float / INT8 (Python features) / INT8 (C features) on the test
   list; confusion matrix; numbers into `docs/results/model.md` with the command and versions.
 - [x] Known clip: 12 s, 16 kHz, from test-set utterances (keywords, unknown, silence, noise) at recorded offsets →
   `clip.bin` + `clip_timeline.csv` + `expected_results.csv` (host pipeline at 100 ms stride: per-window top label and
   INT8 score). Size checked against the `audio` partition.
-- [x] Verify: accuracy targets met (or the shortfall written down and the plan adjusted); `uv run --project ml pytest
-  ml/tests -q`. Commit `h2: model, quantisation and host accuracy`.
+- [x] Verify: accuracy targets met (or the shortfall written down and the plan adjusted); `bash scripts/ci.sh ml`
+  (`flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m pytest -q tests`). Commit
+  `h2: model, quantisation and host accuracy`.
 
 ### Task 6: Firmware pipeline with TFLM + CMSIS-NN; builds for frdm_mcxn947 and functional run on QEMU [host]
 
@@ -553,6 +558,13 @@ As built before the board (commit `h2: upgrade self-test and SMP (host side)`):
   note it in STATUS.md and continue with what is possible); build the NPU variant (`CONFIG_TFLM_NXP_NEUTRON=y`).
 - [ ] Same clip on CPU and NPU: output agreement, end-to-end latency, CPU busy time (idle-thread cycle counter),
   per-stage timing (features, invoke, report). `docs/results/m4.md`. Commit `h2: milestone 4 NPU comparison`.
+
+As built before the board: there is no NPU build of the app. `neutron-converter` is not installed on the build host
+(a download behind an NXP login), so there is no converted model; `scripts/build.sh` has no NPU target, and
+`tests/board/test_m4_npu.py` skips without `--npu-build-dir`. The only Neutron build is the upstream
+`tflm_neutron` sample (`scripts/build-refs.sh neutron`, Task 7). Without the converter, M4 is the CPU side only:
+end-to-end latency, CPU busy time and per-stage timing from the S line (`t_up`, `t_busy`, `t_fe`, `t_inf`, `t_rep`,
+see Interfaces), with the NPU rows of `docs/results/m4.md` marked not measured.
 
 ### Task 14: User debugging episode preparation and review page [host, last]
 

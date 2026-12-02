@@ -19,8 +19,8 @@ The known clip lives in the `audio` partition on this board, so it is **not** pa
 | TFLM arena | 23,028 B used of 32,768 B configured | ≤ 64 K | 70 % of the configured arena |
 
 The arena use is from TFLM `arena_used_bytes()` printed in the `S` line (`ram_arena=`) on QEMU `mps2/an521/cpu0`
-with the same CMSIS-NN kernels; it is re-read on the board in Task 8. `KWS_ARENA_SIZE` stays 32 K (≈ 9.5 K margin
-for kernel scratch differences, e.g. if the MVE/DSP paths pick other scratch sizes).
+with the same CMSIS-NN kernels; it is re-read on the board with the peak RAM in Task 11. `KWS_ARENA_SIZE` stays
+32 K (≈ 9.5 K margin for kernel scratch differences, e.g. if the MVE/DSP paths pick other scratch sizes).
 
 ### ROM breakdown (197,788 B)
 

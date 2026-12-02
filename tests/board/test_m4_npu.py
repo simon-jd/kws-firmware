@@ -1,4 +1,8 @@
-"""M4: the same clip on the CPU (CMSIS-NN) and on the Neutron NPU (Task 13). Needs --npu-build-dir."""
+"""M4: the same clip on the CPU (CMSIS-NN) and on the Neutron NPU (Task 13). Needs --npu-build-dir.
+
+There is no NPU build of the app yet: it needs the model converted with neutron-converter (Task 13), and
+scripts/build.sh has no NPU target. Until then this test skips and M4 is the CPU side only.
+"""
 from __future__ import annotations
 
 import pytest
@@ -21,7 +25,7 @@ def _run(boot, build_dir, expected):
 
 def test_cpu_vs_npu(ctx, boot, expected):
     if ctx.npu_build_dir is None or not (ctx.npu_build_dir / "zephyr/zephyr.elf").exists():
-        pytest.skip("no NPU build (--npu-build-dir; Task 13 needs the converted Neutron model)")
+        pytest.skip("no NPU build (--npu-build-dir): none until the model is converted with neutron-converter (Task 13)")
     _, v_cpu, r_cpu, t_cpu, s_cpu, c_cpu, e_cpu = _run(boot, ctx.build_dir, expected)
     con, v_npu, r_npu, t_npu, s_npu, c_npu, e_npu = _run(boot, ctx.npu_build_dir, expected)
     common = sorted(set(r_cpu) & set(r_npu))
