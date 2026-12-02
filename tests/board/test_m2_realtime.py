@@ -1,6 +1,8 @@
 """M2: real-time measurements on the fixed model, clip and clock (Task 11)."""
 from __future__ import annotations
 
+import time
+
 import pytest
 from checks import STRIDE, invariants, labels, timing
 from kwsboard import S_RE, kv
@@ -76,3 +78,157 @@ def test_slow_consumer(ctx, boot, delay_ms):
         assert loaded["skip"] + loaded["drop"] > 0, f"overloaded but nothing skipped or dropped: {loaded}"
     else:
         assert loaded["drop"] == 0, f"not overloaded ({inf_us} us + {delay_ms} ms) but frames dropped: {loaded}"
+
+
+def _s_of(line: str) -> dict | None:
+    m = S_RE.search(line)
+    return kv(m.group(1)) if m else None
+
+
+def _inf_us(line: str) -> int | None:
+    for part in line.split():
+        if part.startswith("inf_us="):
+            return int(part.split("=", 1)[1])
+    return None
+
+
+# Periodic S lines follow a result whose win_run is a multiple of CONFIG_KWS_STATS_EVERY.
+STATS_EVERY = 10
+
+
+def _backed_up(line: str) -> bool:
+    s = _s_of(line)
+    return s is not None and s["drop"] > 150 and s["lvl"] > STRIDE
+
+
+def _is_requested(s: dict, seen_runs: set[int]) -> bool:
+    """True when `s` is not the periodic post for its run.
+
+    A periodic S line is posted once, and only when `run` is a multiple of STATS_EVERY. The
+    host timer can cover several of those intervals inside a couple of seconds, so arrival
+    time alone does not separate a reply from the next periodic line. A second line for a run
+    that already posted, or any line whose run is off that grid, was requested.
+    """
+    if s["run"] % STATS_EVERY != 0 or s["run"] in seen_runs:
+        return True
+    seen_runs.add(s["run"])
+    return False
+
+
+def _next_s(con, deadline: float) -> dict | None:
+    left = deadline - time.monotonic()
+    if left <= 0:
+        return None
+    try:
+        line = con.read_until(lambda l: _s_of(l) is not None, timeout=left)[-1]
+    except TimeoutError:
+        return None
+    return _s_of(line)
+
+
+def test_stats_and_reset_under_overload(boot):
+    """`kws stats` and `kws reset` take effect while `kws inject 250` keeps the ring full.
+
+    Console.stats() returns the first S line after the command, periodic or requested. See
+    `_is_requested` for how a reply is told apart from those periodic lines. The reply has to
+    arrive within 2 s, while the ring is still above one stride.
+    """
+    con = boot()
+    con.banner()
+    con.read_until(lambda l: "KWS R w=2 " in l, timeout=60)
+    lines = con.collect(2.0)
+    inf_us = timing(lines)["inf_p50_us"] or 0
+    delay_ms = 250
+    overloaded = inf_us + delay_ms * 1000 > STRIDE * 10_000
+    assert overloaded, f"inject {delay_ms} ms is not an overload at inf_p50 {inf_us} us"
+    con.command(f"kws inject {delay_ms}")
+    built = con.collect(3.0)  # let the ring fill and stay full
+    got = con.read_until(_backed_up, timeout=30)
+    sync = _s_of(got[-1])
+    assert sync["run"] % STATS_EVERY == 0, f"sync line is not periodic: {sync}"
+    slept = [n for n in (_inf_us(l) for l in built + got) if n is not None]
+    assert slept and slept[-1] >= delay_ms * 1000, f"inject sleep not in inf_us (last {slept[-1:]})"
+    seen_runs = {
+        s["run"]
+        for line in got
+        if (s := _s_of(line)) is not None and s["run"] % STATS_EVERY == 0
+    }
+    con.note(
+        f"overload sync run={sync['run']} rx={sync['rx']} drop={sync['drop']} "
+        f"lvl={sync['lvl']} inf_us={slept[-1]}"
+    )
+
+    t0 = time.monotonic()
+    con.command("kws stats")
+    reply = None
+    deadline = t0 + 2.0
+    while (s := _next_s(con, deadline)) is not None:
+        if _is_requested(s, seen_runs):
+            reply = s
+            break
+    dt = time.monotonic() - t0
+    assert reply is not None, (
+        f"kws stats was not answered within 2s under overload "
+        f"(periodic runs {sorted(seen_runs)}, sync drop={sync['drop']} lvl={sync['lvl']})"
+    )
+    assert dt < 2.0, f"kws stats took {dt:.3f}s"
+    assert reply["lvl"] > STRIDE, f"stats arrived after the ring drained: {reply}"
+    con.note(
+        f"stats reply in {dt:.3f}s run={reply['run']} rx={reply['rx']} drop={reply['drop']} "
+        f"lost={reply['lost']} lvl={reply['lvl']}"
+    )
+
+    before = reply
+    assert before["rx"] > 300, before
+    assert before["drop"] > 150, before
+    assert before["run"] >= STATS_EVERY, before
+    t1 = time.monotonic()
+    con.command("kws reset")
+    con.command("kws stats")
+    restarted = None
+    seen: list[dict] = []
+    deadline = t1 + 2.0
+    while time.monotonic() < deadline:
+        left = deadline - time.monotonic()
+        try:
+            line = con.read_until(lambda l: _s_of(l) is not None, timeout=left)[-1]
+        except TimeoutError:
+            break
+        s = _s_of(line)
+        seen.append(s)
+        # Pre-reset counters keep growing. A line from after the reset has a much smaller rx
+        # and counts only drops since the reset.
+        if (
+            s["rx"] * 4 < before["rx"]
+            and s["run"] < before["run"]
+            and s["drop"] * 2 < before["drop"]
+        ):
+            restarted = s
+            break
+    assert restarted is not None, (
+        f"kws reset did not restart counters within 2s "
+        f"(before rx={before['rx']} drop={before['drop']} run={before['run']}; saw {seen})"
+    )
+    con.note(
+        f"reset visible in {time.monotonic() - t1:.3f}s rx {before['rx']}->{restarted['rx']} "
+        f"drop {before['drop']}->{restarted['drop']} lost {before['lost']}->{restarted['lost']} "
+        f"run {before['run']}->{restarted['run']}"
+    )
+    assert not invariants(restarted), invariants(restarted)
+
+    con.command("kws inject 0")
+    recovered, prev = None, restarted
+    for _ in range(60):
+        line = con.read_until(lambda l: S_RE.search(l) is not None, timeout=30)[-1]
+        s = kv(S_RE.search(line).group(1))
+        if s["lvl"] <= STRIDE and s["miss"] == prev["miss"] and s["drop"] == prev["drop"]:
+            recovered = s
+            break
+        prev = s
+    assert recovered is not None, f"no recovery after inject 0 (last S {prev})"
+    con.note(
+        f"recovered lost={recovered['lost']} drop={recovered['drop']} "
+        f"rx={recovered['rx']} lvl={recovered['lvl']}"
+    )
+    assert not invariants(recovered), invariants(recovered)
+    assert recovered["lost"] == recovered["drop"], recovered

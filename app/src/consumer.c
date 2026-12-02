@@ -129,11 +129,33 @@ static void post_stats(void)
 
 static void reset_stats(void)
 {
+	struct kws_ring_snap rs;
 	unsigned int key = irq_lock();
 
+	/* Newest dropped seq first, then clear, while the producer cannot run. Queued frames
+	 * stay. Holes at or before that seq must not be counted again: those drops were part
+	 * of the total this reset discards.
+	 */
+	kws_ring_snapshot(&kws_ring, &rs);
 	kws_ring_reset_counters(&kws_ring);
 	irq_unlock(key);
-	kws_sched_reset_stats(&sched);
+	kws_sched_reset_stats(&sched, rs.drop > 0U, rs.drop_last_seq);
+}
+
+/* Shell requests. Reset before stats, so a paired request reports the cleared counters.
+ * Serviced on wake and after every frame: under overload the ring never drains, and a
+ * request must not wait for that.
+ */
+static void service_requests(void)
+{
+	atomic_val_t req = atomic_and(&ctl, ~(atomic_val_t)(CTL_STATS | CTL_RESET));
+
+	if ((req & CTL_RESET) != 0) {
+		reset_stats();
+	}
+	if ((req & CTL_STATS) != 0) {
+		post_stats();
+	}
 }
 
 static void push_samples(const int16_t *pcm)
@@ -273,21 +295,14 @@ static void consumer(void *a, void *b, void *c)
 	for (;;) {
 		(void)k_sem_take(&kws_frame_sem, K_FOREVER);
 		(void)now64();
-
-		atomic_val_t req = atomic_and(&ctl, ~(atomic_val_t)(CTL_STATS | CTL_RESET));
-
-		if ((req & CTL_RESET) != 0) {
-			reset_stats();
-		}
-		if ((req & CTL_STATS) != 0) {
-			post_stats();
-		}
+		service_requests();
 
 		const struct kws_frame *f;
 
 		while ((f = kws_ring_consume_peek(&kws_ring)) != NULL) {
 			handle_frame(f);
 			(void)now64();
+			service_requests();
 		}
 	}
 }

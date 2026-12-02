@@ -55,7 +55,9 @@ static int cmd_selftest(const struct shell *sh, size_t argc, char **argv)
 
 SHELL_STATIC_SUBCMD_SET_CREATE(kws_cmds,
 	SHELL_CMD_ARG(stats, NULL, "print a KWS S line", cmd_stats, 1, 0),
-	SHELL_CMD_ARG(reset, NULL, "reset counters (queued frames stay)", cmd_reset, 1, 0),
+	SHELL_CMD_ARG(reset, NULL,
+		      "reset counters (queued frames stay; holes at or before the newest dropped seq are not counted again)",
+		      cmd_reset, 1, 0),
 	SHELL_CMD_ARG(inject, NULL, "<ms> extra delay after each inference", cmd_inject, 2, 0),
 	SHELL_CMD_ARG(features, NULL, "dump the next window's INT8 features", cmd_features, 1, 0),
 	SHELL_CMD_ARG(version, NULL, "print the KWS V line", cmd_version, 1, 0),
