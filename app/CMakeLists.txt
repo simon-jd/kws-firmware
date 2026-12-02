@@ -11,7 +11,17 @@ if(DEFINED ENV{KWS_VERSION_FILE})
   set(KWS_VERSION_FILE $ENV{KWS_VERSION_FILE} CACHE FILEPATH "App VERSION file override" FORCE)
 endif()
 if(KWS_VERSION_FILE)
-  set(VERSION_FILE ${CMAKE_CURRENT_SOURCE_DIR}/../external/zephyr/VERSION ${KWS_VERSION_FILE})
+  # Zephyr's own VERSION file comes first, as in Zephyr's version.cmake. This runs before find_package(Zephyr):
+  # sysbuild passes ZEPHYR_BASE to the app, a plain build takes it from the environment (west, scripts/env.sh).
+  if(DEFINED ZEPHYR_BASE)
+    set(kws_zephyr_base ${ZEPHYR_BASE})
+  else()
+    set(kws_zephyr_base $ENV{ZEPHYR_BASE})
+  endif()
+  if(NOT EXISTS "${kws_zephyr_base}/VERSION")
+    message(FATAL_ERROR "KWS_VERSION_FILE needs ZEPHYR_BASE (got '${kws_zephyr_base}')")
+  endif()
+  set(VERSION_FILE ${kws_zephyr_base}/VERSION ${KWS_VERSION_FILE})
   set(VERSION_TYPE KERNEL APP)
 endif()
 

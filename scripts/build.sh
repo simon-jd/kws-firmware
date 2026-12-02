@@ -11,6 +11,8 @@
 #   frdm-mcuboot  sysbuild: MCUboot + signed app for frdm_mcxn947/mcxn947/cpu0
 #   frdm-mcuboot-next   the same, version from app/upgrade/VERSION.next (the good upgrade, M3)
 #   frdm-mcuboot-fault  VERSION.fault (0.1.2) + CONFIG_KWS_SELFTEST_FAULT: signed, boots, fails its self-test (M3 revert)
+# No NPU target: an NPU build of the app needs the model converted with NXP's neutron-converter, which is not
+# installed (docs/plan.md Task 13). scripts/build-refs.sh neutron builds the upstream tflm_neutron sample only.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=env.sh

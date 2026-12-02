@@ -112,7 +112,7 @@ def test_check_cli_accepts_gap_run_and_restart(tmp_path, capsys):
     rs = _grid(99, 399) + [_w(502, gap=1), _w(509), _w(519)]
     rs += _grid(99, 599) + _grid(99, 119)
     lines = [
-        "KWS V fw=0.1.0 git=abc123 slot=0 img=confirmed clk=150000000 model=1a2b3c4d",
+        "KWS V fw=0.1.0 git=abc123 slot=0 img=confirmed clk=150000000 model=1a2b3c4d clip=a1b2c3d4 slots=32",
         *[_r_line(w) for w in rs],
         "KWS S rx=100 proc=100 drop=0 lvl=0 lost=0 hwm=2 run=10 skip=0 miss=0",
     ]

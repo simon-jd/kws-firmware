@@ -22,7 +22,7 @@ def _literal(name):
 
 
 def test_reproduce_block_matches_model_md():
-    """docs/results/model.md quotes REPRODUCE and REPRODUCE_NOTE, and write_report() is what writes them."""
+    """docs/results/model.md quotes REPRODUCE and REPRODUCE_NOTE, which write_report() writes via reproduce_lines()."""
     reproduce, note = _literal("REPRODUCE"), _literal("REPRODUCE_NOTE")
     assert isinstance(reproduce, list) and isinstance(note, list)
     found = [step for step in STEPS if any(step in line for line in reproduce)]
@@ -32,10 +32,12 @@ def test_reproduce_block_matches_model_md():
     block = ["Reproduce:", "```", *reproduce, "```", *note]
     lines = (ROOT / "docs/results/model.md").read_text().splitlines()
     assert any(lines[i : i + len(block)] == block for i in range(len(lines) - len(block) + 1))
-    report = next(n for n in ast.walk(ast.parse(EVALUATE.read_text()))
-                  if isinstance(n, ast.FunctionDef) and n.name == "write_report")
-    used = {n.id for n in ast.walk(report) if isinstance(n, ast.Name)}
+    tree = ast.parse(EVALUATE.read_text())
+    report = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "write_report")
+    block_fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "reproduce_lines")
+    used = {n.id for n in ast.walk(block_fn) if isinstance(n, ast.Name)}
     assert {"REPRODUCE", "REPRODUCE_NOTE"} <= used
+    assert "reproduce_lines" in {n.id for n in ast.walk(report) if isinstance(n, ast.Name)}
 
 
 def test_uv_run_commands_are_locked():
@@ -106,3 +108,126 @@ def test_model_md_agreement_line_matches_eval_json():
     if res["tflite_sha256"] not in md:
         pytest.skip("build/ml/eval.json is not the evaluation of the model in model.md")
     assert f"; {fe_agreement(res)}.\n" in md
+
+
+def _span_until_versions(lines):
+    """Lines from the Reproduce heading up to, not including, the Versions line."""
+    start = lines.index("Reproduce:")
+    end = next(i for i, line in enumerate(lines) if i > start and line.startswith("Versions:"))
+    return lines[start:end]
+
+
+def test_write_report_writes_reproduce_lines(tmp_path, monkeypatch):
+    """write_report() writes reproduce_lines(), and docs/results/model.md carries that same block.
+
+    TensorFlow and LiteRT are stand-ins: write_report imports them only for the Versions line.
+    """
+    import json
+    import sys
+    import types
+
+    from kws import data
+    from kws.evaluate import reproduce_lines, write_report
+
+    root = tmp_path / "root"
+    out = tmp_path / "out"
+    out.mkdir()
+    monkeypatch.setattr(data, "ROOT", root)
+    monkeypatch.setattr(data, "OUT", out)
+    (out / "train.json").write_text(
+        json.dumps(
+            {
+                "params": 1,
+                "epochs": 1,
+                "batch": 1,
+                "lr": 0.001,
+                "aug": 0,
+                "best_val_acc": 0.5,
+                "train_s": 1,
+                "gpu": False,
+            }
+        )
+    )
+    for name in ("tensorflow", "ai_edge_litert"):
+        stand_in = types.ModuleType(name)
+        stand_in.__version__ = "0"
+        monkeypatch.setitem(sys.modules, name, stand_in)
+    n = len(data.LABELS)
+    res = {
+        "n_test": n,
+        "acc_float": 0.5,
+        "acc_int8_pyfe": 0.5,
+        "acc_int8_cfe": 0.5,
+        "fe_max_abs_diff": 0.0,
+        "fe_q_exact": 1.0,
+        "fe_q_within1": 1.0,
+        "fe_q_values": n,
+        "fe_q_differ": 0,
+        "tflite_sha256": "abc",
+        "confusion_int8_cfe": [[0] * n for _ in range(n)],
+    }
+    q = {
+        "bytes": 1,
+        "ops": ["SOFTMAX"],
+        "input_scale": 1.0,
+        "input_zero_point": 0,
+        "output_scale": 1.0,
+        "output_zero_point": 0,
+    }
+    write_report(res, q, {"train": {"keyword_clips": 1}, "val": {"keyword_clips": 1}})
+    written = _span_until_versions((root / "docs/results/model.md").read_text().splitlines())
+    committed = _span_until_versions((ROOT / "docs/results/model.md").read_text().splitlines())
+    assert written == reproduce_lines()
+    assert committed == reproduce_lines()
+
+
+def test_fe_agreement_counts_match_share_only_text():
+    """Counts in a new eval.json print the same sentence as the share-only dict."""
+    from kws.evaluate import fe_agreement
+
+    share = {"n_test": 4890, "fe_q_exact": 0.9999933224823672, "fe_q_within1": 1.0}
+    counted = {
+        "n_test": 4890,
+        "fe_q_values": 2396100,
+        "fe_q_differ": 16,
+        "fe_q_exact": 0.9999933224823672,
+        "fe_q_within1": 1.0,
+    }
+    assert fe_agreement(counted) == fe_agreement(share)
+
+
+def test_fe_agreement_within1_below_one_names_exceptions():
+    """A within-1 share below 1 names the exceptions and is not printed as 100 %."""
+    from kws.evaluate import fe_agreement
+
+    text = fe_agreement(
+        {
+            "n_test": 4890,
+            "fe_q_values": 2396100,
+            "fe_q_differ": 16,
+            "fe_q_exact": 0.9999933224823672,
+            "fe_q_within1": 1 - 3 / 2396100,
+        }
+    )
+    assert text == (
+        "INT8 features equal except 16 of 2,396,100 values (99.9993 %), "
+        "within +-1 LSB except 3 of 2,396,100 values (99.9999 %)"
+    )
+
+
+def test_fe_agreement_rejects_count_that_disagrees_with_share():
+    """fe_q_differ must equal round((1 - fe_q_exact) * fe_q_values)."""
+    from kws.evaluate import fe_agreement
+
+    bad = {
+        "n_test": 4890,
+        "fe_q_values": 2396100,
+        "fe_q_differ": 17,
+        "fe_q_exact": 0.9999933224823672,
+        "fe_q_within1": 1.0,
+    }
+    with pytest.raises(ValueError) as caught:
+        fe_agreement(bad)
+    message = str(caught.value)
+    assert "fe_q_differ" in message
+    assert "fe_q_exact" in message

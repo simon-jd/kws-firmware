@@ -25,6 +25,16 @@ class SendStats:
 
 
 class FrameSender:
+    """Paced wire frames with consecutive seqs from seq0.
+
+    The device takes a frame more than one window (100 frames) behind the seq it expects as a new
+    stream. A new sender from seq 0 is a restart only when the previous session sent more than 100
+    frames; after a shorter one the device discards its frames as old until seq passes where the
+    previous session stopped, then continues that stream. To start a new stream after a short
+    session, reboot the device, or start seq0 more than 100 frames behind where the previous session
+    stopped (modulo 2**32). A seq0 ahead of it is a hole: the frames in between count as lost.
+    """
+
     def __init__(self, port, period_s: float = 0.010, clock=time.monotonic, sleep=time.sleep, seq0: int = 0):
         self.port = port
         self.period = period_s
