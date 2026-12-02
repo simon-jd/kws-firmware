@@ -46,3 +46,44 @@ def test_invariants_all_reports_a_bad_mid_run_line():
     assert checks.s_lines(lines)[0]["rx"] == 412
     errs = checks.invariants_all(lines)
     assert errs == ["S line 0 (rx=412): rx 412 != proc 400 + drop 0 + lvl 0"]
+
+
+# F11's example: drained, no new drop since the line before it, and lost one full drop count short.
+_BEFORE = {"rx": 5900, "proc": 5860, "drop": 40, "lvl": 0, "lost": 0, "miss": 3, "rep_lost": 0}
+_SETTLED = {"rx": 6000, "proc": 5960, "drop": 40, "lvl": 0, "lost": 0, "miss": 3, "rep_lost": 0}
+
+
+def test_invariants_final_matches_seqcheck():
+    for s in _SNAPSHOTS + [_SETTLED]:
+        for transport, path in ((False, "timer"), (True, "stream")):
+            got = checks.invariants(s, transport=transport, final=True)
+            want = check_accounting(s, path=path, final=True, report_lost=True)
+            assert got == want, (s, transport, got, want)
+
+
+def test_a_settled_recovery_applies_the_timer_lower_bound():
+    """The S line test_slow_consumer accepts as recovered gets the final-line rules, as kwshost check does."""
+    assert checks.recovered(_BEFORE, _SETTLED)
+    assert checks.invariants(_SETTLED) == []  # the per-line rules alone pass it
+    assert checks.invariants(_SETTLED, final=True) == [
+        "lost 0 < drop 40: ring drops must show up as sequence holes"
+    ]
+    good = dict(_SETTLED, lost=40)
+    assert checks.recovered(_BEFORE, good) and checks.invariants(good, final=True) == []
+
+
+def test_recovered_needs_a_drained_backlog_no_new_miss_or_drop_and_frames():
+    assert not checks.recovered(_BEFORE, dict(_SETTLED, lvl=checks.STRIDE + 1, proc=5949))
+    assert checks.recovered(_BEFORE, dict(_SETTLED, lvl=checks.STRIDE, proc=5950))
+    assert not checks.recovered(_BEFORE, dict(_SETTLED, miss=4))
+    assert not checks.recovered(_BEFORE, dict(_SETTLED, drop=41, proc=5959))
+    assert not checks.recovered(_BEFORE, dict(_BEFORE))  # no frame received in between
+
+
+def test_last_settled_compares_the_last_two_s_lines():
+    def line(s):
+        return " ".join(["KWS S"] + [f"{k}={v}" for k, v in s.items()] + ["hwm=1", "run=1", "skip=0"])
+
+    assert checks.settled_last([line(_BEFORE), "KWS R junk", line(_SETTLED)])
+    assert not checks.settled_last([line(_SETTLED)])
+    assert not checks.settled_last([line(_BEFORE), line(dict(_SETTLED, drop=41, proc=5959))])

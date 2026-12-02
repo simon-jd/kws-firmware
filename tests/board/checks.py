@@ -12,28 +12,46 @@ from kwsboard import record
 from kwshost.compare import compare
 from kwshost.constants import SCORE_TOL, STRIDE_FRAMES
 from kwshost.results import latency_stats, parse_lines, percentile
-from kwshost.seqcheck import check_accounting, check_log
+from kwshost.seqcheck import check_accounting, check_log, settled
 
 STRIDE = STRIDE_FRAMES
 
 
-def invariants(s: dict, transport: bool = False, recovered: bool = True) -> list[str]:
-    """Per-line accounting for one S snapshot. The rules live in kwshost.seqcheck.
+def invariants(s: dict, transport: bool = False, recovered: bool = True, final: bool = False) -> list[str]:
+    """Accounting for one S snapshot. The rules live in kwshost.seqcheck.
 
-    Identity, lost <= drop on the timer path, and rep_lost == 0 when recovered. The timer
-    lower bound is a final-line rule and is not applied here.
+    Identity, lost <= drop on the timer path, and rep_lost == 0 when recovered. `final` adds
+    the final-line rules (on the timer path: lvl == 0 implies lost >= drop). Pass it only
+    for a line that is settled (kwshost.seqcheck.settled against the S line before it, as
+    `recovered` and `settled_last` check): mid-run the ring can drain before the frame after
+    the last drop has arrived.
     """
     return check_accounting(
         s,
         path="stream" if transport else "timer",
-        final=False,
+        final=final,
         report_lost=recovered,
     )
+
+
+def recovered(prev: dict, s: dict) -> bool:
+    """`s` shows a drained backlog: at most one stride queued, and no new miss or drop since `prev`.
+
+    `prev` is the S line read before `s`. Frames were received between the two
+    (kwshost.seqcheck.settled), so `s` is settled and takes the final-line rules.
+    """
+    return s["lvl"] <= STRIDE and s["miss"] == prev["miss"] and settled(prev, s)
 
 
 def s_lines(lines) -> list[dict]:
     """Every KWS S line in a list of console lines."""
     return parse_lines(lines).s
+
+
+def settled_last(lines) -> bool:
+    """True when the last S line in `lines` is settled against the S line before it."""
+    s = s_lines(lines)
+    return len(s) >= 2 and settled(s[-2], s[-1])
 
 
 def invariants_all(lines, transport: bool = False, recovered: bool = True) -> list[str]:

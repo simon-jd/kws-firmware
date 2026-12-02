@@ -20,8 +20,9 @@ def window_identity(s: dict[str, int]) -> int:
     return (s["proc"] + s["lost"]) // STRIDE_FRAMES - (WINDOW_FRAMES // STRIDE_FRAMES - 1)
 
 
-def check_invariants(s: dict[str, int], slots: int) -> None:
-    errs = check_accounting(s, "timer", final=False, slots=slots, report_lost=True)
+def check_invariants(s: dict[str, int], slots: int, final: bool = False) -> None:
+    """`final`: s is settled (no drop since the frames before it), so the timer lower bound applies."""
+    errs = check_accounting(s, "timer", final=final, slots=slots, report_lost=True)
     assert not errs, errs
     # Window identity holds only for one stream from seq 0 without `kws reset`.
     assert s["run"] + s["skip"] == window_identity(s), s
@@ -45,7 +46,7 @@ def test_clean_run_matches_expected(console, expected):
     assert ws == list(range(ws[0], ws[0] + CLEAN_WINDOWS)), "every window must run"
 
     s = console.stats()
-    check_invariants(s, console.banner["slots"])
+    check_invariants(s, console.banner["slots"], final=True)  # a clean run: no drop to wait for
     assert s["drop"] == s["lost"] == s["skip"] == s["miss"] == 0, s
     assert 0 < s["ram_arena"] <= 32768, s
 
@@ -75,7 +76,7 @@ def test_overload_then_recovery(console, expected):
     assert_matches(rec, expected)
 
     s3 = console.stats()
-    check_invariants(s3, console.banner["slots"])
+    check_invariants(s3, console.banner["slots"], final=True)  # 150 windows with no gap since the drops
     assert s3["lost"] == s3["drop"], s3
     for k in ("drop", "lost", "skip", "miss"):
         assert s3[k] == s2[k], (k, s2, s3)

@@ -240,3 +240,17 @@ def test_check_log_sent_applies_to_the_last_line_only():
     over = {"rx": 150, "proc": 150, "drop": 0, "lvl": 0, "lost": 0}
     errs = check_log([early, over], "stream", sent=100)
     assert errs == ["S line 1 (rx=150): device rx 150 > host sent 100"]
+
+
+def test_settled_needs_no_new_drop_and_a_received_frame():
+    from kwshost.seqcheck import settled
+
+    earlier = {"rx": 5900, "proc": 5860, "drop": 40, "lvl": 0, "lost": 40}
+    later = {"rx": 6000, "proc": 5960, "drop": 40, "lvl": 0, "lost": 40}
+    assert settled(earlier, later)
+    # A drop between the two lines: its hole may not be counted yet.
+    assert not settled(earlier, dict(later, drop=41, proc=5959))
+    # No frame received between them: the frame after the last drop may still be due.
+    assert not settled(earlier, earlier)
+    # rx went down: a `kws reset` or a reboot between them, not one run.
+    assert not settled(later, earlier)

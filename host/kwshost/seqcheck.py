@@ -104,6 +104,20 @@ def check_windows(rs, stride: int) -> WindowReport:
     return r
 
 
+def settled(earlier: dict, later: dict) -> bool:
+    """True when every ring drop counted in `later` was followed by a received frame.
+
+    `earlier` and `later` are two S lines of one run, earlier first. The drop count did
+    not change between them and at least one frame was received after `earlier` (rx went
+    up). Frames are offered in seq order, so the frame after the last drop was offered no
+    later than that one, and it was not dropped: it is in the ring or already consumed.
+    At lvl == 0 it has been consumed and the hole before it is counted, so the timer lower
+    bound (final=True in check_accounting) holds for `later`. A `kws reset` or a reboot
+    between the two lines makes rx go down, and then this is False.
+    """
+    return later["drop"] == earlier["drop"] and later["rx"] > earlier["rx"]
+
+
 def check_accounting(
     s: dict,
     path: str = "timer",
@@ -125,7 +139,8 @@ def check_accounting(
 
     The timer lower bound is a final-line rule, gated by `final` (default true, so a
     check of one line keeps its meaning). `check_log` passes final=False for every line
-    except the last.
+    except the last. The board and app tests pass final=True for a line that is settled
+    (see `settled`).
 
     - timer path, final, and lvl == 0: lost >= drop. Mid-run the consumer can drain the
       ring before the frame after the last drop has arrived (one 10 ms period), and for

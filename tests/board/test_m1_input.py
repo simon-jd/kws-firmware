@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 
 import pytest
-from checks import invariants, invariants_all, labels, s_lines
+from checks import invariants, invariants_all, labels, s_lines, settled_last
 from kwsboard import record
 from kwshost.cli import DEFAULT_BAUD  # CDC ACM ignores the line coding
 from kwshost.constants import FRAME_SAMPLES, FRAMES_PER_S
@@ -21,7 +21,8 @@ def test_timer_path(ctx, boot, expected):
     lines = con.collect(ctx.duration)
     s = con.stats()
     con.note(f"S {s}")
-    assert not invariants(s), invariants(s)
+    final = settled_last(con.lines)  # no drop since the S line before: the lower bound applies too
+    assert not invariants(s, final=final), invariants(s, final=final)
     assert not invariants_all(con.lines), invariants_all(con.lines)
     assert s["lost"] == 0 and s["drop"] == 0, s
     assert s["hwm"] < v["slots"], (s, v)  # the ring never filled up

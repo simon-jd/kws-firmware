@@ -11,7 +11,9 @@ from checks import (
     labels,
     overload_recovery,
     r_baseline,
+    recovered as backlog_drained,
     recovery_failure,
+    settled_last,
     timing,
 )
 from kwsboard import record
@@ -33,7 +35,8 @@ def test_inference_and_latency(ctx, boot, expected):
     con.note(f"clk {v['clk']} timing {t}")
     con.note(f"S {s}")
     assert t["n"] >= n - s["skip"]
-    assert not invariants(s), invariants(s)
+    final = settled_last(con.lines)  # no drop since the S line before: the lower bound applies too
+    assert not invariants(s, final=final), invariants(s, final=final)
     assert not invariants_all(con.lines), invariants_all(con.lines)
     c, err = labels(lines, expected)
     assert not err, err
@@ -215,13 +218,13 @@ def test_slow_consumer(ctx, boot, delay_ms):
     loaded = con.stats()
     t_inject0 = time.time()
     con.command("kws inject 0")
-    # recovered: backlog at most one stride and no new misses between two S lines
+    # recovered: backlog at most one stride, no new miss or drop since the S line before, frames received
     recovered, prev = None, loaded
     recovered_at = None
     for _ in range(60):
         line = con.read_until(lambda l: _s_of(l, con.note) is not None, timeout=30)[-1]
         s = _s_of(line)
-        if s["lvl"] <= STRIDE and s["miss"] == prev["miss"] and s["drop"] == prev["drop"]:
+        if backlog_drained(prev, s):
             recovered = s
             recovered_at = con.times[-1]
             break
@@ -229,8 +232,9 @@ def test_slow_consumer(ctx, boot, delay_ms):
     assert recovered is not None, f"no recovery after inject 0 (last S {prev})"
     con.note(f"inject {delay_ms}: inf_p50 {inf_us} us loaded {loaded} recovered {recovered}")
     overloaded = inf_us + delay_ms * 1000 > STRIDE * 10_000
-    for s in (loaded, recovered):
-        assert not invariants(s), invariants(s)
+    assert not invariants(loaded), invariants(loaded)  # still overloaded: per-line rules only
+    # settled (see checks.recovered): with the ring drained every drop is a counted hole
+    assert not invariants(recovered, final=True), invariants(recovered, final=True)
     assert not invariants_all(con.lines), invariants_all(con.lines)
     if overloaded:
         assert loaded["skip"] + loaded["drop"] > 0, f"overloaded but nothing skipped or dropped: {loaded}"
@@ -392,7 +396,7 @@ def test_stats_and_reset_under_overload(boot):
     for _ in range(60):
         line = con.read_until(lambda l: _s_of(l, con.note) is not None, timeout=30)[-1]
         s = _s_of(line)
-        if s["lvl"] <= STRIDE and s["miss"] == prev["miss"] and s["drop"] == prev["drop"]:
+        if backlog_drained(prev, s):
             recovered = s
             break
         prev = s
@@ -401,7 +405,7 @@ def test_stats_and_reset_under_overload(boot):
         f"recovered lost={recovered['lost']} drop={recovered['drop']} "
         f"rx={recovered['rx']} lvl={recovered['lvl']}"
     )
-    assert not invariants(recovered), invariants(recovered)
+    assert not invariants(recovered, final=True), invariants(recovered, final=True)
     assert recovered["lost"] == recovered["drop"], recovered
 
 
@@ -501,7 +505,7 @@ def test_dropped_seq_range(boot):
     for _ in range(60):
         line = con.read_until(lambda l: _s_of(l, con.note) is not None, timeout=30)[-1]
         s = _s_of(line)
-        if s["lvl"] <= STRIDE and s["miss"] == prev["miss"] and s["drop"] == prev["drop"]:
+        if backlog_drained(prev, s):
             recovered = s
             break
         prev = s
