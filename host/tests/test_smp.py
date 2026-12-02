@@ -1,6 +1,6 @@
 """scripts/smp.sh upgrade marks the uploaded image for test before it resets.
 
-smpmgr upload writes the file into the secondary slot and does not mark it pending.
+The upload (scripts/smp_upload.py) writes the file into the secondary slot and does not mark it pending.
 The script uploads, writes that image's hash for test (no --confirm), reads the state
 back, and resets only when the block for that hash says pending. A stand-in for
 smpmgr records every call. The test sets KWS_PORT, so no serial device is opened.
@@ -121,7 +121,7 @@ def _calls(log: Path) -> list[list[str]]:
 def _parse(argv: list[str]) -> tuple[list[str], dict[str, str]]:
     """Drop the program path and the global options. Flags such as --confirm stay as keys."""
     args = list(argv)
-    if args and not args[0].startswith("-") and args[0] not in {"image", "os", "upgrade"}:
+    if args and not args[0].startswith("-") and args[0] not in {"image", "os", "upgrade", "smp_upload"}:
         args = args[1:]
     pos: list[str] = []
     opts: dict[str, str] = {}
@@ -140,6 +140,18 @@ def _parse(argv: list[str]) -> tuple[list[str], dict[str, str]]:
     return pos, opts
 
 
+# Stand-in for scripts/smp_upload.py: records its arguments in the same log, as `smp_upload <args>`.
+_FAKE_UPLOAD = r"""#!/usr/bin/env python3
+import os
+import shlex
+import sys
+from pathlib import Path
+
+with Path(os.environ["SMP_FAKE_LOG"]).open("a", encoding="utf-8") as fh:
+    fh.write(shlex.join(["smp_upload", *sys.argv[1:]]) + "\n")
+"""
+
+
 def _run(tmp_path: Path, args: list[str], state: str, fake: str = _FAKE):
     script = fake
     fake = tmp_path / "smpmgr"
@@ -153,6 +165,10 @@ def _run(tmp_path: Path, args: list[str], state: str, fake: str = _FAKE):
     env = os.environ.copy()
     env["KWS_PORT"] = str(port)
     env["KWS_SMPMGR"] = str(fake)
+    uploader = tmp_path / "smp_upload"
+    uploader.write_text(_FAKE_UPLOAD, encoding="utf-8")
+    uploader.chmod(0o755)
+    env["KWS_SMP_UPLOAD"] = str(uploader)
     env["SMP_FAKE_LOG"] = str(log)
     env["SMP_FAKE_STATE"] = str(state_path)
     env.pop("KWS_BAUD", None)
@@ -173,10 +189,11 @@ def _build(tmp_path: Path, digest: bytes | None = HASH) -> tuple[Path, Path]:
 def _assert_transport(calls, port):
     assert calls, "smpmgr was not called"
     for argv in calls:
-        _pos, opts = _parse(argv)
+        pos, opts = _parse(argv)
         assert opts["--port"] == port
         assert opts["--baudrate"] == "115200"
-        assert opts["--timeout"] == "10"
+        # smp_upload.py's timeout is per reply, after which it resends; smpmgr's ends the command.
+        assert opts["--timeout"] == ("2" if pos[:1] == ["smp_upload"] else "10")
         assert opts["--logfile"] == "build/logs/smp.log"
         assert "--confirm" not in argv
 
@@ -192,7 +209,7 @@ def test_upgrade_uploads_marks_for_test_checks_pending_and_resets(tmp_path, layo
     result, calls, port = _run(tmp_path, ["upgrade", str(build)], _state(layout))
     pos = [_parse(argv)[0] for argv in calls]
     assert pos == [
-        ["image", "upload", str(image)],
+        ["smp_upload", str(image)],
         ["image", "state-write", HASH.hex()],
         ["image", "state-read"],
         ["os", "reset"],
@@ -217,7 +234,7 @@ def test_upgrade_does_not_reset_unless_the_uploaded_image_is_pending(tmp_path, s
     result, calls, port = _run(tmp_path, ["upgrade", str(build)], state)
     pos = [_parse(argv)[0] for argv in calls]
     assert pos == [
-        ["image", "upload", str(image)],
+        ["smp_upload", str(image)],
         ["image", "state-write", HASH.hex()],
         ["image", "state-read"],
     ], pos
@@ -336,7 +353,7 @@ def test_upload_only_uploads(tmp_path):
     build, image = _build(tmp_path)
     result, calls, port = _run(tmp_path, ["upload", str(build)], _state("multi"))
     assert result.returncode == 0, result.stderr
-    assert [_parse(argv)[0] for argv in calls] == [["image", "upload", str(image)]]
+    assert [_parse(argv)[0] for argv in calls] == [["smp_upload", str(image)]]
     _assert_transport(calls, port)
 
 

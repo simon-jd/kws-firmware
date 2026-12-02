@@ -9,7 +9,7 @@
 #   bash scripts/smp.sh test <build-dir>      only the test step: mark for test, check it is pending (no reset)
 #   bash scripts/smp.sh erase                 erase slot 1 (image erase 1)
 # Port: $KWS_PORT, or the first MCU-Link VCOM from scripts/lib/vcom.sh (any letter case).
-# smpmgr: $KWS_SMPMGR, or smpmgr on PATH. Log: build/logs/smp.log.
+# smpmgr: $KWS_SMPMGR, or smpmgr on PATH; the upload: scripts/smp_upload.py. Log: build/logs/smp.log.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/env.sh
@@ -76,9 +76,13 @@ signed_image() {
   [ -f "$img" ] || { echo "smp: $img missing (bash scripts/build.sh frdm-mcuboot-next)" >&2; exit 2; }
 }
 
+# The upload is scripts/smp_upload.py, not smpmgr's: it resends a request that gets no reply (some do while the
+# application prints on the same UART). $KWS_SMP_UPLOAD replaces it (the host tests).
+uploader=("$py" scripts/smp_upload.py)
+[ -n "${KWS_SMP_UPLOAD:-}" ] && uploader=("$KWS_SMP_UPLOAD")
 upload() {
   echo "smp: upload $img"
-  timeout 600 "${smp[@]}" image upload "$img"
+  timeout 900 "${uploader[@]}" --port "$port" --baudrate "${KWS_BAUD:-115200}" --timeout 2 --logfile "$log" "$img"
 }
 
 mark_for_test() {
