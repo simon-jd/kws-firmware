@@ -252,7 +252,11 @@ update `.gitignore` (`external/`, `.west/`), `docs/versions.md`.
   consumer has seen the frame after every hole. On the stream path that comparison is not applied, because the host
   decides the next seq and a drop just before the host stops, or just before a restart, leaves `lost` below `drop`
   with the ring empty. Every S line in the log is checked; the timer lower bound and the stream
-  transport bound are final-line rules.
+  transport bound are final-line rules. `check --path auto` (the default) takes the path from the last V
+  line: `clip=none` is a stream image, a clip CRC a timer image. With no V line (a capture started mid-run)
+  or a V line from before `clip=` existed, only the rules of both paths run, and a log they find no error in
+  ends with `CHECK INCOMPLETE` (exit 3), not `CHECK OK` (exit 0); `--path timer|stream` applies that path's
+  rules. A failed rule, a `KWS E` line or a log without S lines is `CHECK FAILED` (exit 1).
 - [x] Verify: `.venv/bin/pytest host/tests -q`; twister wire tests pass. Commit `h2: wire format and host tools`.
 
 ### Task 5: Model, features, INT8 quantisation, host accuracy check [host]

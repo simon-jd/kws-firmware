@@ -375,7 +375,7 @@ def test_check_fails_on_a_device_error(tmp_path, capsys):
 
 
 def test_check_ok_without_a_device_error(tmp_path, capsys):
-    rc, out = _run(tmp_path, ["check"], _CHECK_OK, capsys)
+    rc, out = _run(tmp_path, ["check"], _v_line("a1b2c3d4") + _CHECK_OK, capsys)
     assert rc == 0 and out.strip().endswith("CHECK OK"), out
     assert "DEVICE ERROR" not in out
     assert "malformed=0" in out
@@ -420,10 +420,12 @@ _STREAM_TRANSPORT_LOSS = (
 def test_check_without_v_line_applies_only_the_rules_of_both_paths(tmp_path, capsys):
     # The path is unknown: neither the timer bounds (lost <= drop, lost >= drop) nor the
     # stream bound without --sent. A stream log with transport loss and one with a trailing
-    # drop both pass; the output says which rules were left out.
+    # drop both raise no error; the output says which rules were left out, and the verdict
+    # is incomplete, not a pass.
     for text in (_TRAILING_DROP, _STREAM_TRANSPORT_LOSS):
         rc, out = _run(tmp_path, ["check"], text, capsys)
-        assert rc == 0 and "CHECK OK" in out, out
+        assert rc == 3 and "CHECK INCOMPLETE" in out and "CHECK OK" not in out, out
+        assert "ACCOUNTING ERROR" not in out, out
         assert "path=unknown (no V line" in out and "--path timer|stream" in out, out
     # Explicit --path still applies that path's rules to a log with no V line.
     rc, out = _run(tmp_path, ["check", "--path", "timer"], _TRAILING_DROP, capsys)
@@ -440,14 +442,54 @@ def test_check_without_v_line_keeps_the_rules_of_both_paths(tmp_path, capsys):
     rc, out = _run(tmp_path, ["check", "--sent", "998"], _STREAM_TRANSPORT_LOSS, capsys)
     assert rc == 1 and "lost 3 > drop 0 + transport 1" in out, out
     rc, out = _run(tmp_path, ["check", "--sent", "1000"], _STREAM_TRANSPORT_LOSS, capsys)
-    assert rc == 0, out
+    assert rc == 3 and "ACCOUNTING ERROR" not in out, out
 
 
 def test_check_v_line_without_clip_field_is_an_unknown_path(tmp_path, capsys):
     # Stream builds existed before the V line gained clip=, so an older V line says nothing about the path.
     old_v = "KWS V fw=0.1.0 git=abc123 slot=0 img=confirmed clk=150000000 model=1a2b3c4d\n"
     rc, out = _run(tmp_path, ["check"], old_v + _STREAM_TRANSPORT_LOSS, capsys)
-    assert rc == 0 and "path=unknown (V line has no clip=" in out, out
+    assert rc == 3 and "path=unknown (V line has no clip=" in out, out
+
+
+# The two timer-path logs of refactor-review F11 (third reproduction): 50 frames missing from the
+# sequence with no ring drop, i.e. holes that are not ring drops. The first has a V line from
+# before clip= existed, the second (a capture started mid-run) has no V line.
+_F11_HOLES_OLD_V = (
+    "KWS V fw=0.1.0 git=abc slot=0 img=test clk=150000000 model=6d36665f\n"
+    "KWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1 t_res=2 inf_us=1 gap=0 miss=0\n"
+    "KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=1 t_res=2 inf_us=1 gap=1 miss=0\n"
+    "KWS S rx=1000 proc=1000 drop=0 lvl=0 lost=50 hwm=3 run=90 skip=0 miss=0 ram_arena=1 stack_min=1 "
+    "rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0\n"
+)
+_F11_HOLES_NO_V = "KWS S rx=1000 proc=1000 drop=0 lvl=0 lost=50 hwm=3 run=99 skip=0 miss=0\n"
+
+
+def test_check_unknown_path_is_not_reported_as_a_full_pass(tmp_path, capsys):
+    # Without the path the timer rules cannot run, so lost 50 > drop 0 goes unchecked. The verdict
+    # and the exit code must say so, not read like a full pass.
+    for text, why in ((_F11_HOLES_OLD_V, "V line has no clip="), (_F11_HOLES_NO_V, "no V line")):
+        rc, out = _run(tmp_path, ["check"], text, capsys)
+        assert rc == 3, out
+        assert "CHECK OK" not in out and "ACCOUNTING ERROR" not in out, out
+        assert out.strip().splitlines()[-1] == (
+            "CHECK INCOMPLETE: input path unknown, timer and stream rules not checked "
+            "(pass --path timer|stream)"
+        ), out
+        assert f"path=unknown ({why}" in out, out
+        # With the path given, the timer rules apply and the holes fail the check.
+        rc, out = _run(tmp_path, ["check", "--path", "timer"], text, capsys)
+        assert rc == 1 and out.strip().endswith("CHECK FAILED"), out
+        assert "ACCOUNTING ERROR: S line 0 (rx=1000): lost 50 > drop 0" in out, out
+
+
+def test_check_unknown_path_with_an_error_still_fails(tmp_path, capsys):
+    # A failure that the rules of both paths (or a KWS E line) find is a failure, not incomplete.
+    broken = "KWS S rx=412 proc=400 drop=0 lvl=0 lost=0 hwm=1 run=1 skip=0 miss=0\n"
+    for text in (broken, _F11_HOLES_NO_V + "KWS E infer failed seq=5\n"):
+        rc, out = _run(tmp_path, ["check"], text, capsys)
+        assert rc == 1 and out.strip().endswith("CHECK FAILED"), out
+        assert "CHECK INCOMPLETE" not in out, out
 
 
 def test_check_auto_follows_the_last_v_line(tmp_path, capsys):

@@ -4,6 +4,7 @@
   python -m kwshost send --port /dev/ttyACM1 --clip clip.bin [--rate 1.0] [--loops 1] [--baud N]
   python -m kwshost throughput --port /dev/ttyACM1 [--seconds 10] [--baud N]
   python -m kwshost check --log run.log [--stride 10] [--sent N] [--path auto|timer|stream]
+      exit 0 CHECK OK, 1 CHECK FAILED, 3 CHECK INCOMPLETE (path unknown: only the rules of both paths ran)
   python -m kwshost report --log run.log [--title ...]   (markdown on stdout)
   python -m kwshost gen-vectors [--out tests/vectors]
 """
@@ -101,9 +102,16 @@ def _load(path: str) -> results.ResultLog:
     return results.parse_lines(Path(path).read_text(errors="replace").splitlines())
 
 
+# `check` exit codes: 0 every rule passed, 1 a rule failed (or a KWS E line, or no S line),
+# CHECK_INCOMPLETE_RC nothing failed but the input path was unknown, so the timer and stream
+# rules did not run. Not 2: argparse exits with 2 on a usage error.
+CHECK_INCOMPLETE_RC = 3
+
+
 def cmd_check(a) -> int:
     log = _load(a.log)
     ok = True
+    path = None
     w = seqcheck.check_windows(log.r, a.stride)
     print(
         f"windows={w.windows} skipped={w.skipped} gap_windows={w.gap_windows} "
@@ -145,8 +153,14 @@ def cmd_check(a) -> int:
         print(f"DEVICE ERROR: {text}")
         ok = False
     print(f"malformed={log.malformed}")
-    print("CHECK OK" if ok else "CHECK FAILED")
-    return 0 if ok else 1
+    if not ok:
+        print("CHECK FAILED")
+        return 1
+    if path == "unknown":
+        print("CHECK INCOMPLETE: input path unknown, timer and stream rules not checked (pass --path timer|stream)")
+        return CHECK_INCOMPLETE_RC
+    print("CHECK OK")
+    return 0
 
 
 def cmd_report(a) -> int:
@@ -233,7 +247,8 @@ def build_parser() -> argparse.ArgumentParser:
         default="auto",
         help="accounting rules: auto is stream when the last V line has clip=none, "
         "timer when it has a clip CRC, and only the rules of both paths when the log "
-        "has no V line or its V line has no clip=",
+        "has no V line or its V line has no clip= (then a log with no error ends with "
+        "CHECK INCOMPLETE, exit 3)",
     )
     p.set_defaults(fn=cmd_check)
     p = sub.add_parser("report")
