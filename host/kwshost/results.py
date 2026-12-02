@@ -1,4 +1,4 @@
-"""Parser for the device output lines (KWS V / R / S / U) and latency statistics."""
+"""Parser for the device output lines (KWS V / R / S / U / E) and latency statistics."""
 
 from __future__ import annotations
 
@@ -25,16 +25,24 @@ class ResultLog:
     u: list = field(default_factory=list)
     malformed: int = 0
     other: int = 0  # non-KWS lines (boot banner, printk)
+    e: list[str] = field(default_factory=list)  # text of KWS E lines, in order
 
 
 def parse_line(line: str):
-    """Return (type, dict) or None if the line is not a KWS line; raise ValueError if malformed."""
-    m = _LINE.search(line.strip())
+    """Return (type, dict) or None if the line is not a KWS record; raise ValueError if malformed."""
+    stripped = line.strip()
+    # Harness notes ('# HH:MM:SS ...', including lines logged during flash) are not device output.
+    if stripped.startswith("#"):
+        return None
+    m = _LINE.search(stripped)
     if not m:
         return None
     typ, rest = m.groups()
     if typ in _IGNORED:
         return None
+    # 'KWS E' is free text, a device-side failure: keep it out of the key=value path below.
+    if typ == "E":
+        return "E", {"text": rest}
     if typ not in _REQUIRED:
         raise ValueError(f"unknown type {typ}")
     d = {}
@@ -64,10 +72,15 @@ def parse_lines(lines) -> ResultLog:
             log.malformed += 1
             continue
         if p is None:
-            if line.strip():
+            # A '#' note returned None above: skip it entirely, do not count it as other.
+            stripped = line.strip()
+            if stripped and not stripped.startswith("#"):
                 log.other += 1
             continue
         typ, d = p
+        if typ == "E":
+            log.e.append(d["text"])  # free text after "KWS E ", not a field dict
+            continue
         {"V": log.v, "R": log.r, "S": log.s, "U": log.u}[typ].append(d)
     return log
 

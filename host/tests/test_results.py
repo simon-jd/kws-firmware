@@ -89,3 +89,34 @@ def test_banner_clip_and_slots():
                            f"clip={clip} slots=32"])
         assert log.malformed == 0
         assert log.v[0]["clip"] == clip and log.v[0]["slots"] == 32
+
+
+# Firmware printk strings (app/src): free text after "KWS E ", with sample numbers filled in.
+_DEVICE_ERRORS = [
+    "KWS E infer failed seq=5",
+    "KWS E init failed: -22",
+    "KWS E producer failed: -5",
+    "KWS E model schema 1 != 3",
+    "KWS E AllocateTensors failed (arena 65536 B)",
+    "KWS E model I/O mismatch",
+]
+
+
+def test_device_error_lines_are_text():
+    # Not key=value, so a token without '=' must not make the line malformed.
+    log = parse_lines(_DEVICE_ERRORS)
+    texts = [line.split("KWS E ", 1)[1] for line in _DEVICE_ERRORS]
+    assert (getattr(log, "e", None), log.malformed, log.other) == (texts, 0, 0)
+
+
+def test_harness_notes_are_skipped():
+    # Console.note writes "# HH:MM:SS ...", and lines read while flashing are logged the same way.
+    # A note is not a record even when it quotes a KWS line, including a line that would not parse.
+    log = parse_lines([
+        "# 12:00:01 harness ready",
+        "# 12:00:01 during flash: KWS V fw=0.1.1 git=aaaaaaaaaaaa slot=1 img=test clk=96000000 model=deadbeef",
+        "KWS V fw=0.1.0 git=be2cb6732e04 slot=0 img=confirmed clk=150000000 model=1a2b3c4d",
+        "# 12:00:01 during flash: KWS R w=3 se",
+        "   # 12:00:01 during flash: KWS Q what=1",
+    ])
+    assert ([v["fw"] for v in log.v], log.r, log.malformed, log.other) == (["0.1.0"], [], 0, 0)

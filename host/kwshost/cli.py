@@ -96,6 +96,10 @@ def cmd_check(a) -> int:
     else:
         print("no KWS S line in log")
         ok = False
+    # KWS E lines are device-side failures. Print each one and fail the check.
+    for text in log.e:
+        print(f"DEVICE ERROR: {text}")
+        ok = False
     print(f"malformed={log.malformed}")
     print("CHECK OK" if ok else "CHECK FAILED")
     return 0 if ok else 1
@@ -120,10 +124,17 @@ def cmd_report(a) -> int:
         f"{ms(st['inf_p50_us'])} | {ms(st['inf_max_us'])} | {st['miss_ratio']:.4f} | {st['gap_windows']} |"
     )
     if s:
-        keys = [k for k in ("rx", "proc", "drop", "lvl", "lost", "hwm", "run", "skip", "miss", "ram_arena", "stack_min") if k in s]
+        # This line's fields, in the order it printed them (later counters are appended on the device).
+        keys = list(s)
         print("\n| " + " | ".join(keys) + " |")
         print("|" + "---|" * len(keys))
         print("| " + " | ".join(str(s[k]) for k in keys) + " |")
+    if log.e:
+        print(f"\ndevice errors: {len(log.e)}")
+        print("```")
+        for text in log.e:
+            print(text)
+        print("```")
     return 0
 
 

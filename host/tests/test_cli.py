@@ -108,3 +108,104 @@ def test_docstring_usage_parses():
         except SystemExit as exc:
             raise AssertionError(f"rejected {line!r} as {argv}") from exc
     assert cmds == ["send", "throughput", "check", "report", "gen-vectors"]
+
+
+# Last S line carries every field report.c prints, plus one appended after them.
+_FULL_S = [
+    ("rx", 200), ("proc", 190), ("drop", 6), ("lvl", 4), ("lost", 6), ("hwm", 8),
+    ("run", 20), ("skip", 1), ("miss", 0), ("ram_arena", 24000), ("stack_min", 400),
+    ("rx_bad", 2), ("rx_ovr", 1), ("old", 5), ("rst", 1), ("rep_lost", 3), ("extra", 9),
+]
+# An older S line: the fields up through stack_min, and nothing after.
+_OLD_S = [
+    ("rx", 120), ("proc", 118), ("drop", 0), ("lvl", 2), ("lost", 0), ("hwm", 4),
+    ("run", 3), ("skip", 0), ("miss", 1), ("ram_arena", 24000), ("stack_min", 512),
+]
+_E_TEXTS = [
+    "infer failed seq=5",
+    "AllocateTensors failed (arena 65536 B)",
+]
+
+
+def _s_line(pairs) -> str:
+    return "KWS S " + " ".join(f"{k}={v}" for k, v in pairs)
+
+
+def _banner_and_result() -> str:
+    return (
+        "KWS V fw=0.1.0 git=be2cb6732e04 slot=0 img=confirmed clk=150000000 model=1a2b3c4d\n"
+        "KWS R w=0 seq=99 top=2 lbl=yes score=97 t_last=990000 t_res=1003000 inf_us=9000 gap=0 miss=0\n"
+    )
+
+
+def _full_log() -> str:
+    return (
+        _banner_and_result()
+        + _s_line(_OLD_S) + "\n"
+        + _s_line(_FULL_S) + "\n"
+        + "".join(f"KWS E {text}\n" for text in _E_TEXTS)
+    )
+
+
+def _run(tmp_path, argv, text: str, capsys):
+    path = tmp_path / "run.log"
+    path.write_text(text)
+    rc = cli.main([*argv, "--log", str(path)])
+    return rc, capsys.readouterr().out
+
+
+def _cells(row: str) -> list[str]:
+    return [c.strip() for c in row.strip().strip("|").split("|")]
+
+
+def _s_table(out: str):
+    lines = out.splitlines()
+    for i, line in enumerate(lines):
+        if line.startswith("| rx |"):
+            return _cells(line), _cells(lines[i + 2])
+    raise AssertionError(f"no S table:\n{out}")
+
+
+def test_report_s_table_uses_the_last_line_fields(tmp_path, capsys):
+    _rc, out = _run(tmp_path, ["report"], _full_log(), capsys)
+    header, data = _s_table(out)
+    assert header == [k for k, _v in _FULL_S], out
+    assert data == [str(v) for _k, v in _FULL_S]
+
+
+def test_report_prints_device_errors_in_a_fenced_block(tmp_path, capsys):
+    _rc, out = _run(tmp_path, ["report"], _full_log(), capsys)
+    lines = out.splitlines()
+    i = lines.index("device errors: 2")
+    assert lines[i + 1:i + 2 + len(_E_TEXTS) + 1] == ["```", *_E_TEXTS, "```"]
+
+
+def test_report_older_s_line_prints_its_own_fields_and_no_errors(tmp_path, capsys):
+    _rc, out = _run(tmp_path, ["report"], _banner_and_result() + _s_line(_OLD_S) + "\n", capsys)
+    header, data = _s_table(out)
+    assert header == [k for k, _v in _OLD_S]
+    assert data == [str(v) for _k, v in _OLD_S]
+    assert "rx_bad" not in out
+    assert "error" not in out.lower()
+
+
+# One window, and rx == proc + drop + lvl with the ring drained, so the check passes apart from E lines.
+_CHECK_OK = (
+    "KWS R w=0 seq=90 top=2 lbl=yes score=97 t_last=900000 t_res=909000 inf_us=8000 gap=0 miss=0\n"
+    "KWS S rx=100 proc=100 drop=0 lvl=0 lost=0 hwm=2 run=10 skip=0 miss=0\n"
+)
+
+
+def test_check_fails_on_a_device_error(tmp_path, capsys):
+    rc, out = _run(tmp_path, ["check"], _CHECK_OK + "KWS E infer failed seq=5\n", capsys)
+    assert rc == 1 and "DEVICE ERROR: infer failed seq=5" in out and "CHECK FAILED" in out, out
+    assert "windows=1 skipped=0 gap_windows=0 misaligned=0" in out
+    assert "last S: rx=100 proc=100 drop=0 lvl=0 lost=0" in out
+    assert "malformed=0" in out
+
+
+def test_check_ok_without_a_device_error(tmp_path, capsys):
+    rc, out = _run(tmp_path, ["check"], _CHECK_OK, capsys)
+    assert rc == 0 and out.strip().endswith("CHECK OK"), out
+    assert "DEVICE ERROR" not in out
+    assert "malformed=0" in out

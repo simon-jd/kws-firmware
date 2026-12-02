@@ -133,7 +133,9 @@ Device output lines (UART console, or CDC when path 2 is active), one per line, 
 KWS V fw=<semver> git=<sha> slot=<0|1> img=<confirmed|test> clk=<hz> model=<sha8>
 KWS R w=<win> seq=<last frame seq> top=<idx> lbl=<name> score=<int8> t_last=<us> t_res=<us> inf_us=<us> gap=<0|1> miss=<0|1>
 KWS S rx= proc= drop= lvl= lost= hwm= run= skip= miss= ram_arena= stack_min= rx_bad= rx_ovr= old= rst= rep_lost= dfirst= dlast=
+KWS E <text>
 ```
+`KWS E <text>` is free text, a device-side failure. `#` lines in harness logs are notes the parsers skip.
 
 Memory layout (internal 2 MB flash, 8 KB sectors; replaces the board default 80 K + 2×984 K; as built in Task 2, MCUboot mode swap-using-offset):
 
@@ -229,8 +231,9 @@ update `.gitignore` (`external/`, `.west/`), `docs/versions.md`.
   > 1 ms, throughput computed), `test_seqcheck_gaps_dups_reorder`, `test_results_parse` (V/R/S lines, malformed lines
   counted not fatal), `test_latency_stats` (P50/P99/max, miss ratio from R lines).
 - [x] Tests first (C ztest): same golden vectors decode on QEMU; `test_resync_after_garbage`; `test_truncated`.
-- [x] `kwshost` CLI: `send --port --wav --rate`, `throughput --port`, `check --log` (seq + accounting invariant),
-  `report --log` (latency table, markdown for `docs/results/`).
+- [x] `kwshost` CLI: `send --port --wav --rate`, `throughput --port`, `check --log` (seq + accounting invariant;
+  a `KWS E` line is a device error and fails the check), `report --log` (latency table, the S line's own fields,
+  and device errors; markdown for `docs/results/`). `#` lines in harness logs are notes; `check` and `report` skip them.
 - [x] Verify: `.venv/bin/pytest host/tests -q`; twister wire tests pass. Commit `h2: wire format and host tools`.
 
 ### Task 5: Model, features, INT8 quantisation, host accuracy check [host]
