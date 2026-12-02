@@ -205,7 +205,8 @@ as `6ef222b` (phase 1a, 8 commits), `d1cabca` (phase 1b, 9), `effadd4` (phase 2,
 including the first board bring-up fixes), `8efe958` (ML pipeline follow-ups, 5) and `44f8bfa` (phase 4, 4), then
 `83120b6` (the STATUS update for F35). Milestone and test-harness work is merged in the same range and is not part of
 the refactor: `759b5b8`, `62baef9`, `3eedc8b` (milestone 4, host side), `db3100f` (milestone 0), `63db994`
-(milestone 1), and `e863b24`, `f1850ed`, `9224430` (QEMU stream self-tests and the milestone 4 capture checks).
+(milestone 1), and `e863b24`, `f1850ed`, `9224430`, `1fb2147` (QEMU stream self-tests, the board stream buffer
+guard and the milestone 4 capture checks).
 
 This pass (Step 3 and this summary) is based on `63db994`: the plan's Task 12 `act=` values, the plan's `uv run`
 lines under the lock test, the `lost_seq` and `missing` comments in `sched.h`, the stream producer's restart
