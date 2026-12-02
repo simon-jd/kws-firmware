@@ -28,8 +28,10 @@ extern "C" {
 
 #define KWS_FRAME_SAMPLES 160 /* 10 ms at 16 kHz */
 
-/* kws_frame.flags */
-#define KWS_FRAME_F_STREAM BIT(0) /* came from the host stream path (else: timer/clip path) */
+/* kws_frame.flags. Nothing in the firmware reads these bits: a debugger looking
+ * at a ring slot uses them to see which producer wrote it.
+ */
+#define KWS_FRAME_F_STREAM BIT(0) /* host stream path; the timer producer leaves flags 0 */
 
 struct kws_frame {
 	uint32_t seq;  /* producer sequence number (timer path) or host sequence number (stream path) */

@@ -83,6 +83,8 @@ def check_windows(rs, stride: int) -> WindowReport:
 
 def check_accounting(s: dict, sent: int | None = None) -> list:
     """Errors in one KWS S line. Transport loss (sent - rx) is not an error here; report it separately."""
+    # dfirst/dlast are not checked here. On the stream path a restart between two drops makes the
+    # range span two streams, so dlast - dfirst means nothing there.
     errs = []
     if s["rx"] != s["proc"] + s["drop"] + s.get("lvl", 0):
         errs.append(f"rx {s['rx']} != proc {s['proc']} + drop {s['drop']} + lvl {s.get('lvl', 0)}")

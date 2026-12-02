@@ -1,10 +1,13 @@
 /*
  * Inference thread: the only consumer of the frame ring.
  *
- * For each frame: sequence check (kws_sched_on_frame) -> silence for missing frames -> MFCC column every 2 frames
- * into a 49-column feature ring -> release the slot. At each 100 ms boundary kws_sched_decide() picks
+ * For each frame: sequence check (kws_sched_on_frame) -> on a new stream, reset the front end and align its
+ * column phase to seq -> silence for missing frames (re-align when the fill is capped) -> an MFCC
+ * column on every odd seq into a 49-column feature ring -> release the slot. At each 100 ms boundary
+ * kws_sched_decide() picks
  * RUN (INT8 DS-CNN on the newest 1 s window, inline: at most one inference in flight by construction) or SKIP
- * (backlog above KWS_SKIP_BACKLOG). Results and counter snapshots go to the report thread through a message queue.
+ * (backlog above KWS_SKIP_BACKLOG). Results, counter snapshots and a copied `kws features` window go to the
+ * report thread through a message queue. The report thread prints the KWS F line; this thread does not.
  *
  * Window numbering matches app/audio/expected_results.csv: window w ends at sample 16000 + 1600 w of the input
  * stream, i.e. its last frame has seq = 10 w + 99; for the 12 s clip compare with row w mod 120.
@@ -22,6 +25,8 @@
 
 BUILD_ASSERT((CONFIG_KWS_RING_SLOTS & (CONFIG_KWS_RING_SLOTS - 1)) == 0, "ring slots: power of two");
 BUILD_ASSERT(KWS_IN_ROWS == KWS_FE_COLUMNS && KWS_IN_COLS == KWS_FE_COEFFS, "model input != feature shape");
+BUILD_ASSERT(IS_ENABLED(CONFIG_TIMER_HAS_64BIT_CYCLE_COUNTER),
+	     "absolute timestamps need a 64-bit cycle counter");
 
 static struct kws_frame slots[CONFIG_KWS_RING_SLOTS];
 struct kws_ring kws_ring;
@@ -43,22 +48,9 @@ static atomic_t inject_ms = ATOMIC_INIT(CONFIG_KWS_INJECT_DELAY_MS);
 K_THREAD_STACK_DEFINE(consumer_stack, CONFIG_KWS_CONSUMER_STACK);
 static struct k_thread consumer_thread;
 
-/* 64-bit cycle time, extended from the 32-bit counter (called at least every frame, far below the wrap period). */
-static uint64_t cyc_hi;
-static uint32_t cyc_last;
-
-static uint64_t now64(void)
-{
-	uint32_t c = k_cycle_get_32();
-
-	if (c < cyc_last) {
-		cyc_hi += 1ULL << 32;
-	}
-	cyc_last = c;
-	return cyc_hi | c;
-}
-
-/* A 32-bit stamp taken at most one wrap ago, as 64-bit time. */
+/* Producer t_rx is the low 32 bits of the cycle counter. A frame sits in the ring for far less than
+ * one 32-bit wrap (2^32/clk: about 29 s at 150 MHz), so extend that stamp against a 64-bit now.
+ */
 static uint64_t extend(uint64_t now, uint32_t stamp)
 {
 	return now - (uint32_t)((uint32_t)now - stamp);
@@ -121,17 +113,41 @@ static void post_stats(void)
 	m.s.stack_min = kws_consumer_stack_unused();
 	m.s.old = sched.st.seq_old;
 	m.s.rst = sched.st.restarts;
+	m.s.dfirst = rs.drop_first_seq;
+	m.s.dlast = rs.drop_last_seq;
 	kws_producer_counters(&m.s.rx_bad, &m.s.rx_ovr);
 	kws_report_post(&m);
 }
 
 static void reset_stats(void)
 {
+	struct kws_ring_snap rs;
 	unsigned int key = irq_lock();
 
+	/* Newest dropped seq first, then clear, while the producer cannot run. Queued frames
+	 * stay. Holes at or before that seq must not be counted again: those drops were part
+	 * of the total this reset discards.
+	 */
+	kws_ring_snapshot(&kws_ring, &rs);
 	kws_ring_reset_counters(&kws_ring);
 	irq_unlock(key);
-	kws_sched_reset_stats(&sched);
+	kws_sched_reset_stats(&sched, rs.drop > 0U, rs.drop_last_seq);
+}
+
+/* Shell requests. Reset before stats, so a paired request reports the cleared counters.
+ * Serviced on wake and after every frame: under overload the ring never drains, and a
+ * request must not wait for that.
+ */
+static void service_requests(void)
+{
+	atomic_val_t req = atomic_and(&ctl, ~(atomic_val_t)(CTL_STATS | CTL_RESET));
+
+	if ((req & CTL_RESET) != 0) {
+		reset_stats();
+	}
+	if ((req & CTL_STATS) != 0) {
+		post_stats();
+	}
 }
 
 static void push_samples(const int16_t *pcm)
@@ -142,6 +158,15 @@ static void push_samples(const int16_t *pcm)
 		memcpy(fring[fhead], col, sizeof(col));
 		fhead = (fhead + 1U) % KWS_FE_COLUMNS;
 	}
+}
+
+/* New stream: drop the previous session's columns and put the hop phase on this seq. */
+static void reset_front_end(uint32_t seq)
+{
+	kws_fe_init(&fe);
+	memset(fring, 0, sizeof(fring));
+	fhead = 0U;
+	kws_fe_align(&fe, seq);
 }
 
 static void build_input(void)
@@ -158,34 +183,32 @@ static uint32_t window_index(uint32_t seq)
 	return (seq + 1U) / KWS_STRIDE_FRAMES - KWS_WINDOW_FRAMES / KWS_STRIDE_FRAMES;
 }
 
-static void dump_features(uint32_t w)
-{
-	printk("KWS F w=%u", w);
-	for (uint32_t i = 0; i < ARRAY_SIZE(in_q); i++) {
-		printk(" %d", in_q[i]);
-	}
-	printk("\n");
-}
-
 static void run_window(uint32_t seq, uint32_t t_rx)
 {
 	struct kws_msg m = {.type = KWS_MSG_RESULT};
 	uint64_t t0, t1, t_last;
 	uint32_t ms;
+	atomic_val_t req;
 
 	build_input();
-	if ((atomic_and(&ctl, ~CTL_FEATURES) & CTL_FEATURES) != 0) {
-		dump_features(window_index(seq));
+	/* Copy before t0, same window as the result posted below. Printing stays on the
+	 * report thread. A request that arrives while that print still holds the buffer
+	 * waits for a later window instead of overwriting it.
+	 */
+	req = atomic_and(&ctl, ~(atomic_val_t)CTL_FEATURES);
+	if ((req & CTL_FEATURES) != 0 &&
+	    kws_features_dump_submit(window_index(seq), in_q, ARRAY_SIZE(in_q)) == -EBUSY) {
+		atomic_or(&ctl, CTL_FEATURES);
 	}
-	t0 = now64();
+	t0 = k_cycle_get_64();
 	if (kws_infer_run(in_q, out_q) != 0) {
 		printk("KWS E infer failed seq=%u\n", seq);
 	}
-	t1 = now64();
+	t1 = k_cycle_get_64();
 	ms = kws_ctl_inject();
 	if (ms > 0U) {
 		k_msleep(ms); /* debug: a slow consumer, so the ring backs up */
-		t1 = now64();
+		t1 = k_cycle_get_64();
 	}
 	t_last = extend(t1, t_rx);
 
@@ -225,9 +248,21 @@ static void handle_frame(const struct kws_frame *f)
 		kws_ring_consume_release(&kws_ring);
 		return;
 	}
-	/* Silence keeps windows time-aligned; beyond one window the old content is gone anyway. */
+	if (v.start) {
+		reset_front_end(seq);
+	}
+	/* Silence keeps windows time-aligned; beyond one window the old content is gone anyway.
+	 * The fill stops at one window, so a longer hole can leave an odd number of frames unpushed
+	 * and the column phase (one column every two frames) no longer ends on an odd seq.
+	 * kws_fe_align puts it back on this frame without inserting a sample: a capped fill is already
+	 * longer than the FFT window, so this column matches one extra silence frame, and the windows
+	 * after the gap contain only real frames on the seq grid.
+	 */
 	for (uint32_t i = 0; i < MIN(v.missing, (uint32_t)KWS_WINDOW_FRAMES); i++) {
 		push_samples(silence);
+	}
+	if (v.missing > 0U) {
+		kws_fe_align(&fe, seq);
 	}
 	push_samples(f->pcm);
 	kws_ring_consume_release(&kws_ring); /* slot back to the producer: the samples now live in fe */
@@ -235,7 +270,7 @@ static void handle_frame(const struct kws_frame *f)
 	if (v.boundaries > 0U) {
 		uint32_t backlog = kws_ring_level(&kws_ring);
 
-		if (kws_sched_decide(&sched, v.boundaries, backlog, seq) == KWS_RUN) {
+		if (kws_sched_decide(&sched, v.full, backlog, seq) == KWS_RUN) {
 			run_window(seq, t_rx);
 		}
 	}
@@ -249,22 +284,13 @@ static void consumer(void *a, void *b, void *c)
 
 	for (;;) {
 		(void)k_sem_take(&kws_frame_sem, K_FOREVER);
-		(void)now64();
-
-		atomic_val_t req = atomic_and(&ctl, ~(atomic_val_t)(CTL_STATS | CTL_RESET));
-
-		if ((req & CTL_RESET) != 0) {
-			reset_stats();
-		}
-		if ((req & CTL_STATS) != 0) {
-			post_stats();
-		}
+		service_requests();
 
 		const struct kws_frame *f;
 
 		while ((f = kws_ring_consume_peek(&kws_ring)) != NULL) {
 			handle_frame(f);
-			(void)now64();
+			service_requests();
 		}
 	}
 }

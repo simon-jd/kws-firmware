@@ -79,7 +79,7 @@ static void deliver(const struct kws_wire_frame *wf)
 	memcpy(f->pcm, wf->pcm, wf->n * sizeof(int16_t));
 	memset(&f->pcm[wf->n], 0, (KWS_FRAME_SAMPLES - wf->n) * sizeof(int16_t));
 	f->seq = wf->seq;
-	f->flags = 0U;
+	f->flags = KWS_FRAME_F_STREAM; /* debugger mark on the slot; nothing reads flags */
 	f->t_rx = k_cycle_get_32();
 	kws_ring_produce_commit(&kws_ring);
 	k_sem_give(&kws_frame_sem);
