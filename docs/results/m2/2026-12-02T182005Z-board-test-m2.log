@@ -1,0 +1,60 @@
+# pytest output of board-test.sh m2 -m m2 --build-dir build/app-frdm-mcuboot (session 2026-12-02T182005Z); the host checkout path is shortened to .
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: .
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 22 items / 13 deselected / 9 selected
+
+tests/board/test_m2_realtime.py ........F                                [100%]
+
+=================================== FAILURES ===================================
+________________________________ test_peak_ram _________________________________
+
+ctx = <conftest.Ctx object at 0x70fe931d7f80>
+boot = <function boot.<locals>._boot at 0x70fe9322e980>
+
+    def test_peak_ram(ctx, boot):
+        """Stack watermarks and the TFLM arena in use after one boot that ran every M2 load.
+    
+        In one boot: results, a `kws features` dump (printed by the report thread), `kws inject 250` (overload: ring
+        drops, skipped windows, a waiting post), `kws inject 0` until the backlog drains, `kws stats`. Then the kernel
+        shell's `kernel thread stacks` gives each thread's watermark (bytes never written since boot). No stack may
+        have run out, and the inference thread's figure is at most the S line's stack_min read before it (a watermark
+        only falls). Static RAM is the link map's (scripts/footprint.sh); the notes give the measured part of it.
+        """
+        con = boot()
+        con.banner()
+        con.read_until(lambda l: "KWS R w=20 " in l, timeout=90)
+        w, vals = con.features()
+        con.note(f"features w={w} n={len(vals)}")
+        con.command("kws inject 250")
+        con.collect(5.0 if not ctx.qemu else 3.0)
+        loaded = con.stats()
+        con.command("kws inject 0")
+        recovered, prev = None, loaded
+        for _ in range(60):
+            line = con.read_until(lambda l: _s_of(l, con.note) is not None, timeout=30)[-1]
+            s = _s_of(line)
+            if backlog_drained(prev, s):
+                recovered = s
+                break
+            prev = s
+        assert recovered is not None, f"no recovery after inject 0 (last S {prev})"
+        assert loaded["drop"] + loaded["skip"] > 0, f"inject 250 did not overload: {loaded}"
+        last = con.stats()
+        start = len(con.lines)
+        con.command("kernel thread stacks")
+        con.read_until(lambda l: "IRQ 00" in l and "real size" in l, timeout=10)
+        con.collect(0.5)
+        stacks = stack_usage(con.lines[start:])
+        for name, st in sorted(stacks.items()):
+            con.note(f"stack {name}: used {st['used']} of {st['size']} B (unused {st['unused']})")
+        con.note(f"ram_arena {last['ram_arena']} stack_min {last['stack_min']} loaded {loaded} recovered {recovered}")
+>       assert not stack_errors(stacks, PIPELINE_STACKS), stack_errors(stacks, PIPELINE_STACKS)
+E       AssertionError: ['no stack line for kws_report']
+E       assert not ['no stack line for kws_report']
+E        +  where ['no stack line for kws_report'] = stack_errors({'kws_infer': {'size': 4096, 'unused': 2212, 'used': 1884}, 'mcumgr smp': {'size': 2048, 'unused': 1800, 'used': 248}, 'shell_uart': {'size': 2048, 'unused': 968, 'used': 1080}, 'sysworkq': {'size': 1024, 'unused': 760, 'used': 264}, ...}, ['kws_infer', 'kws_report', 'shell_uart', 'IRQ 00'])
+
+tests/board/test_m2_realtime.py:563: AssertionError
+============ 1 failed, 8 passed, 13 deselected in 304.34s (0:05:04) ============

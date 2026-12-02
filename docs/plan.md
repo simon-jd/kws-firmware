@@ -442,10 +442,10 @@ As run (details and logs in `docs/results/m1.md`):
 
 ### Task 11: Milestone 2 — real-time firmware measurements [board]
 
-- [ ] Fixed model, clip, clock (record `SystemCoreClock`): pure inference time (cycle counter around `Invoke`, N ≥
+- [x] Fixed model, clip, clock (record `SystemCoreClock`): pure inference time (cycle counter around `Invoke`, N ≥
   1000), last-frame-to-result latency P50/P99/max, deadline miss ratio, peak RAM (static + TFLM arena + stack
   watermarks), on-board labels vs `expected_results.csv`, on-board features vs host features (`kws features`).
-- [ ] Slow consumer: `kws inject` 50/120/250 ms for 30 s each → verify drops/skips follow the written policy; measure
+- [x] Slow consumer: `kws inject` 50/120/250 ms for 30 s each → verify drops/skips follow the written policy; measure
   the time from `inject 0` until backlog ≤ 1 stride and no more misses. `test_slow_consumer` notes it as
   `recovery_ms=<device ms> host_recovery_s=<host s>` for `docs/results/m2.md`. The two are different intervals, not
   one interval on two clocks:
@@ -457,8 +457,18 @@ As run (details and logs in `docs/results/m1.md`):
   - `host_recovery_s` (host clock): from sending `kws inject 0` to the arrival of the first S line with `lvl` ≤ one
     stride and no new miss or drop since the S line before it (frames received in between). It starts before the
     injected delay has ended, and it ends only once a whole interval between two S lines has had no miss.
-- [ ] `docs/results/m2.md` + one-page design trade-offs draft. Commit `h2: milestone 2 real-time measurements`.
-- [ ] The on-board debugging episode is *not* done here (Task 14).
+- [x] `docs/results/m2.md` + one-page design trade-offs draft. Commit `h2: milestone 2 real-time measurements`.
+- [x] The on-board debugging episode is *not* done here (Task 14).
+
+As run (details and logs in `docs/results/m2.md`; firmware `3cc1d38`, `SystemCoreClock` 150 MHz):
+- 1,000 windows: `inf_us` median 57,806 µs (57,779–57,814), last frame to result P50 58,449 / P99 58,459 / max
+  58,459 µs, no miss, all 1,000 labels match; `Invoke` alone by the DWT counter: 8,666,180 cycles (57,774.5 µs),
+  50 runs within 8 cycles. Device features equal the host's (max difference 0).
+- Peak RAM: 82,888 B static (link map), arena 23,028 of 32,768 B in use, stack watermarks read with the kernel
+  shell's `kernel thread stacks` (smallest margin: the shell's, 968 B unused); at most 64.3 K ever written.
+- Slow consumer 50/120/250 ms: skips only at 50 and 120 ms, ring drops at 250 ms, `lost == drop` once drained,
+  `rep_lost 0`; `recovery_ms` 0.0 / 0.0 / 120.8 ms. The skip rule needs a ring larger than `KWS_SKIP_BACKLOG`
+  (an 8-slot ring recovered in 1.1–1.3 s); the build now checks it.
 
 ### Task 12: Milestone 3 — upgrade and recovery [board]
 

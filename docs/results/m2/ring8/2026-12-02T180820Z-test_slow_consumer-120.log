@@ -1,0 +1,12 @@
+# 18:08:43.298 flash build/n1-frdm-ring8 (pyocd)
+# 18:09:31.434 flash.sh: 5 programmer calls
+# 18:09:31.434 flash.sh: [0007159 C flash init timed out [__main__]
+# 18:09:31.434 flash.sh: # flash init timed out: call 2 of 3
+# 18:09:31.434 flash.sh: [0007246 C flash init timed out [__main__]
+# 18:09:31.434 flash.sh: FATAL ERROR: command exited with status 1: pyocd flash -e sector -a 0x10014000 -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware build/n1-frdm-ring8/app/zephyr/zephyr.signed.bin
+# 18:09:31.434 flash.sh: # flash init timed out: call 2 of 3
+# 18:09:31.434 flash.sh: [0007010 C flash init timed out [__main__]
+# 18:09:31.434 flash.sh: FATAL ERROR: command exited with status 1: pyocd flash -e sector -a 0x10000000 -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware build/n1-frdm-ring8/mcuboot/zephyr/zephyr.bin
+# 18:09:31.434 flash.sh: # flash init timed out: call 3 of 3
+# 18:09:31.434 flash.sh: [0006954 C flash init timed out [__main__]
+# 18:09:31.434 flash.sh: FATAL ERROR: command exited with status 1: pyocd flash -e sector -a 0x10000000 -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware build/n1-frdm-ring8/mcuboot/zephyr/zephyr.bin

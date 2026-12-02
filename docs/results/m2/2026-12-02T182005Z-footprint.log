@@ -1,0 +1,70 @@
+# bash scripts/footprint.sh; python scripts/footprint_summary.py (build/app-frdm-mcuboot/app at git 3cc1d38e6d42); the build host's checkout path components are shown as (checkout path)
+Memory region         Used Size  Region Size  %age Used
+           FLASH:       51524 B        80 KB     62.90%
+             RAM:       17880 B       320 KB      5.46%
+           SRAMX:           0 B        96 KB      0.00%
+Memory region         Used Size  Region Size  %age Used
+           FLASH:      355984 B     769898 B     46.24%
+             RAM:       82888 B       320 KB     25.30%
+           SRAMX:           0 B        96 KB      0.00%
+== rom_report (build/logs/footprint-rom.log)
+Root                                                                                           355972 100.00% 
+├── (hidden)                                                                                    30942   8.69% 
+├── (no paths)                                                                                  14450   4.06% 
+├── /                                                                                           59786  16.80% 
+├── OUTPUT_DIR                                                                                   1978   0.56% 
+├── WORKSPACE                                                                                  248816  69.90% 
+└── ZEPHYR_BASE                                                                                     0   0.00% 
+== ram_report (build/logs/footprint-ram.log)
+Root                                                                                            82413 100.00% 
+├── (hidden)                                                                                        6   0.01% 
+├── (no paths)                                                                                  32796  39.79% 
+├── /                                                                                           30119  36.55% 
+├── WORKSPACE                                                                                   19492  23.65% 
+└── ZEPHYR_BASE                                                                                     0   0.00% 
+== rom
+Root                                                           355972
+  (hidden)                                                        30942
+  (no paths)                                                      14450
+    __dtoa_engine                                                    1150
+    vfprintf                                                         2376
+  /                                                               59786
+    (checkout path)                                                 59786
+  OUTPUT_DIR                                                       1978
+    zephyr                                                           1978
+  WORKSPACE                                                      248816
+    external                                                       248720
+-- largest rom symbols
+  modules                                                        151306
+  lib                                                            143116
+  cmsis-dsp                                                       83340
+  Source                                                          83340
+  CommonTables                                                    79064
+  arm_common_tables.c                                             78936
+  zephyr                                                          65974
+  (checkout path)                                                 59786
+  (checkout path)                                                 59786
+  (checkout path)                                                 59786
+  (checkout path)                                                 59786
+  cmsis-nn                                                        57610
+== ram
+Root                                                            82413
+  (no paths)                                                      32796
+    _ZN12_GLOBAL__N_15arenaE                                        32768
+  /                                                               30119
+    (checkout path)                                                 30119
+  WORKSPACE                                                       19492
+    external                                                        19492
+-- largest ram symbols
+  (checkout path)                                                 30119
+  (checkout path)                                                 30119
+  (checkout path)                                                 30119
+  (checkout path)                                                 30119
+  app                                                             30119
+  src                                                             30119
+  consumer.c                                                      22834
+  zephyr                                                          19471
+  slots                                                           10624
+  subsys                                                           9237
+  kernel                                                           8822
+  init.c                                                           7105

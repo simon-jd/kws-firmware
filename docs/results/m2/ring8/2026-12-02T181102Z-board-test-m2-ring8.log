@@ -1,0 +1,11 @@
+# pytest output of board-test.sh n1-ring8b -m m2 -k 'slow_consumer and not 250' --build-dir build/n1-frdm-ring8 (session 2026-12-02T181102Z); the host checkout path is shortened to .
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: .
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 22 items / 20 deselected / 2 selected
+
+tests/board/test_m2_realtime.py ..                                       [100%]
+
+================= 2 passed, 20 deselected in 101.20s (0:01:41) =================

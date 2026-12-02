@@ -1,0 +1,70 @@
+# 18:22:20.714 reset (pyocd), image build/app-frdm-mcuboot
+# 18:22:22.904 before reset:  lbl=down score=63 t_last=1234008 t_res=1292468 inf_us=57813 gap=0 miss=0
+# 18:22:22.904 before reset: KWS R w=3 seq=129 top=5 lbl=down score=121 t_last=1334008 t_res=1392468 inf_us=57813 gap=0 miss=0
+# 18:22:22.904 before reset: KWS R w=4 seq=139 top=2 lbl=yes score=125 t_last=1434008 t_res=1492468 inf_us=57813 gap=0 miss=0
+# 18:22:22.904 before reset: KWS R w=5 seq=149 top=2 lbl=yes score=127 t_last=1534008 t_res=1592467 inf_us=57811 gap=0 miss=0
+# 18:22:22.904 before reset: KWS R w=6 seq=159 top=2 lbl=yes score=127 t_last=1634008 t_res=1692455 inf_us=57803 gap=0 miss=0
+# 18:22:22.904 before reset: KWS R w=7 seq=169 top=2 lbl=yes score=127 t_last=1734008 t_res=1792454 inf_us=57803 gap=0 miss=0
+# 18:22:22.904 before reset: KWS R w=8 seq=179 top=2 lbl=yes score=127 t_last=1834008 t_res=1892456 inf_us=57803 gap=0 miss=0
+# 18:22:22.904 before reset: KWS R w=9 seq=189 top=2 lbl=yes score=127 t_last=1934008 t_res=1992461 inf_us=57810 gap=0 miss=0
+# 18:22:22.904 before reset: KWS S rx=195 proc=190 drop=0 lvl=5 lost=0 hwm=5 run=10 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=1992590 t_busy=861594 t_fe=44985 t_inf=578056 t_rep=202018
+# 18:22:22.904 before reset: KWS R w=10 seq=199 top=2 lbl=yes score=127 t_last=2034008 t_res=2092456 inf_us=57803 gap=0 miss=0
+# 18:22:22.904 before reset: KWS R w=11 seq=209 top=2 lbl=yes score=127 t_last=2134008 t_res=2192461 inf_us=57810 gap=0 miss=0
+# 18:22:22.904 before reset: KWS R w=12 seq=219 top=2 lbl=yes score=127 t_last=2234008 t_res=2292463 inf_us=57810 gap=0 miss=0
+# 18:22:22.904 before reset: KWS R w=13 seq=229 top=1 lbl=_unknown_ score=-49 t_last=2334008 t_res=2392464 inf_us=57812 gap=0 miss=0
+# 18:22:22.904 before reset: KWS R w=14 seq=239 top=0 lbl=_silence_ score=-87 t_last=2434008 t_res=2492462 inf_us=57811 gap=0 miss=0
+18:22:21.765 *** Using Zephyr OS build 41d10b597304 ***
+18:22:21.768 *** Booting MCUboot 725d63c9d5bc ***
+18:22:21.770 I: Starting bootloader
+18:22:21.773 I: Image index: 0, Swap type: none
+18:22:21.776 I: Image index: 0, Swap type: none
+18:22:21.783 I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+18:22:21.790 I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+18:22:21.792 I: Boot source: none
+18:22:21.795 I: Image index: 0, Swap type: none
+18:22:21.798 I: Image index: 0, Swap type: none
+18:22:21.801 I: Image index: 0, Swap type: none
+18:22:21.804 I: Image index: 0, Swap type: none
+18:22:22.112 I: Bootloader chainload address offset: 0x14000
+18:22:22.115 I: Image version: v0.1.0
+18:22:22.118 I: Jumping to the first image slot
+18:22:22.132 *** Booting Zephyr OS build 41d10b597304 ***
+18:22:22.146 KWS V fw=0.1.0 git=3cc1d38e6d42 slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+18:22:22.153 [m
+18:22:23.223 [1;32mkws> [mKWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1034008 t_res=1092433 inf_us=57783 gap=0 miss=0
+18:22:23.323 KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=1134008 t_res=1192452 inf_us=57800 gap=0 miss=0
+18:22:23.422 KWS R w=2 seq=119 top=5 lbl=down score=63 t_last=1234008 t_res=1292463 inf_us=57813 gap=0 miss=0
+18:22:23.522 KWS R w=3 seq=129 top=5 lbl=down score=121 t_last=1334008 t_res=1392465 inf_us=57813 gap=0 miss=0
+18:22:23.622 KWS R w=4 seq=139 top=2 lbl=yes score=125 t_last=1434008 t_res=1492463 inf_us=57813 gap=0 miss=0
+18:22:23.722 KWS R w=5 seq=149 top=2 lbl=yes score=127 t_last=1534008 t_res=1592461 inf_us=57811 gap=0 miss=0
+18:22:23.822 KWS R w=6 seq=159 top=2 lbl=yes score=127 t_last=1634008 t_res=1692455 inf_us=57803 gap=0 miss=0
+18:22:23.922 KWS R w=7 seq=169 top=2 lbl=yes score=127 t_last=1734008 t_res=1792454 inf_us=57803 gap=0 miss=0
+18:22:24.022 KWS R w=8 seq=179 top=2 lbl=yes score=127 t_last=1834008 t_res=1892456 inf_us=57803 gap=0 miss=0
+18:22:24.122 KWS R w=9 seq=189 top=2 lbl=yes score=127 t_last=1934008 t_res=1992461 inf_us=57810 gap=0 miss=0
+18:22:24.142 KWS S rx=195 proc=190 drop=0 lvl=5 lost=0 hwm=5 run=10 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=1992590 t_busy=733048 t_fe=44975 t_inf=578056 t_rep=74596
+18:22:24.222 KWS R w=10 seq=199 top=2 lbl=yes score=127 t_last=2034008 t_res=2092456 inf_us=57803 gap=0 miss=0
+18:22:24.322 KWS R w=11 seq=209 top=2 lbl=yes score=127 t_last=2134008 t_res=2192461 inf_us=57810 gap=0 miss=0
+18:22:24.422 KWS R w=12 seq=219 top=2 lbl=yes score=127 t_last=2234008 t_res=2292463 inf_us=57810 gap=0 miss=0
+18:22:24.523 KWS R w=13 seq=229 top=1 lbl=_unknown_ score=-49 t_last=2334008 t_res=2392464 inf_us=57812 gap=0 miss=0
+18:22:24.623 KWS R w=14 seq=239 top=0 lbl=_silence_ score=-87 t_last=2434008 t_res=2492462 inf_us=57811 gap=0 miss=0
+18:22:24.723 KWS R w=15 seq=249 top=0 lbl=_silence_ score=-48 t_last=2534008 t_res=2592467 inf_us=57814 gap=0 miss=0
+18:22:24.823 KWS R w=16 seq=259 top=1 lbl=_unknown_ score=-54 t_last=2634008 t_res=2692463 inf_us=57812 gap=0 miss=0
+18:22:24.922 KWS R w=17 seq=269 top=3 lbl=no score=118 t_last=2734008 t_res=2792463 inf_us=57810 gap=0 miss=0
+18:22:25.022 KWS R w=18 seq=279 top=3 lbl=no score=127 t_last=2834008 t_res=2892461 inf_us=57810 gap=0 miss=0
+18:22:25.122 KWS R w=19 seq=289 top=3 lbl=no score=127 t_last=2934008 t_res=2992463 inf_us=57810 gap=0 miss=0
+18:22:25.142 KWS S rx=295 proc=290 drop=0 lvl=5 lost=0 hwm=5 run=20 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=2992592 t_busy=1440506 t_fe=69847 t_inf=1156165 t_rep=177982
+18:22:25.222 KWS R w=20 seq=299 top=3 lbl=no score=127 t_last=3034008 t_res=3092461 inf_us=57807 gap=0 miss=0
+# 18:22:25.223 > kws features
+18:22:25.224 kws features
+18:22:25.229 kws: next window's INT8 features follow as a KWS F line
+18:22:25.625 [1;32mkws> [mKWS F w=21 -82 29 45 59 36 58 41 46 43 41 -84 27 43 59 38 55 42 49 44 40 -87 30 43 55 38 55 42 49 44 43 -84 30 43 57 36 56 42 45 42 42 -87 29 45 56 36 58 42 48 43 40 -84 32 43 58 38 59 42 43 43 43 -87 29 40 56 40 57 42 47 41 42 -88 32 43 56 39 56 44 45 41 42 -90 30 43 56 40 56 42 47 41 43 -89 33 44 58 38 55 43 49 43 38 -92 35 43 55 38 55 45 44 43 42 -92 37 45 55 40 54 44 45 42 44 -99 40 48 56 40 49 44 46 43 44 -106 42 47 52 44 48 45 44 44 45 -108 44 47 52 44 46 45 45 45 43 -112 48 49 49 47 46 47 45 44 44 -111 45 48 50 48 48 48 46 43 44 -110 47 47 50 48 46 48 47 43 45 -112 47 47 50 47 44 47 45 45 45 -112 47 47 48 47 47 47 45 44 44 -56 16 25 70 37 46 50 41 46 43 -65 22 34 66 38 46 52 39 46 43 -80 45 52 64 49 42 49 41 41 40 -46 72 50 70 55 35 44 44 44 33 -19 70 37 69 52 39 46 37 46 37 23 73 31 71 41 41 44 28 49 46 34 75 31 66 44 40 47 30 49 43 25 74 35 59 44 46 47 37 46 46 23 76 32 57 39 48 51 43 45 44 13 75 37 56 37 50 50 46 43 42 15 76 35 57 35 48 49 47 42 40 6 78 37 59 32 47 48 47 42 39 -4 75 42 58 35 45 51 47 41 38 -18 72 43 57 36 48 52 51 46 44 -26 72 38 52 36 42 48 52 47 39 -48 71 40 50 38 41 48 50 44 37 -59 51 44 55 41 45 41 52 46 38 -69 43 44 57 42 49 41 43 41 41 -72 41 49 60 41 48 43 47 46 42 -78 41 52 61 43 49 47 48 45 43 -89 39 51 57 43 48 46 46 46 43 -96 41 49 56 45 47 46 44 46 43 -98 45 50 54 46 45 46 43 45 42 -100 46 50 50 48 41 44 42 43 43 -36 25 39 50 45 50 52 45 40 38 -6 28 36 41 41 42 52 47 43 48 -13 37 32 37 44 44 51 46 43 51 -42 44 41 43 45 47 51 43 41 51 -61 49 45 47 45 50 52 40 38 50
+18:22:25.634 KWS R w=21 seq=309 top=3 lbl=no score=127 t_last=3134008 t_res=3192473 inf_us=57810 gap=0 miss=0
+# 18:22:25.634 qemu=0 dump w=21 n=490 miss=0 lat=58465 median10=58455 spread=6 delta=10
+# 18:22:25.634 > kws features
+18:22:25.643 KWS R w=22 seq=319 top=3 lbl=no score=127 t_last=3234008 t_res=3292463 inf_us=57807 gap=0 miss=0
+18:22:25.651 KWS R w=23 seq=329 top=3 lbl=no score=127 t_last=3334008 t_res=3392467 inf_us=57811 gap=0 miss=0
+18:22:25.719 KWS R w=24 seq=339 top=3 lbl=no score=122 t_last=3434008 t_res=3492466 inf_us=57810 gap=0 miss=0
+18:22:25.728 KWS R w=25 seq=349 top=4 lbl=up score=121 t_last=3534008 t_res=3592468 inf_us=57810 gap=0 miss=0
+18:22:25.729 kws features
+18:22:25.734 kws: next window's INT8 features follow as a KWS F line
+18:22:26.124 [1;32mkws> [mKWS F w=26 23 73 31 71 41 41 44 28 49 46 34 75 31 66 44 40 47 30 49 43 25 74 35 59 44 46 47 37 46 46 23 76 32 57 39 48 51 43 45 44 13 75 37 56 37 50 50 46 43 42 15 76 35 57 35 48 49 47 42 40 6 78 37 59 32 47 48 47 42 39 -4 75 42 58 35 45 51 47 41 38 -18 72 43 57 36 48 52 51 46 44 -26 72 38 52 36 42 48 52 47 39 -48 71 40 50 38 41 48 50 44 37 -59 51 44 55 41 45 41 52 46 38 -69 43 44 57 42 49 41 43 41 41 -72 41 49 60 41 48 43 47 46 42 -78 41 52 61 43 49 47 48 45 43 -89 39 51 57 43 48 46 46 46 43 -96 41 49 56 45 47 46 44 46 43 -98 45 50 54 46 45 46 43 45 42 -100 46 50 50 48 41 44 42 43 43 -36 25 39 50 45 50 52 45 40 38 -6 28 36 41 41 42 52 47 43 48 -13 37 32 37 44 44 51 46 43 51 -42 44 41 43 45 47 51 43 41 51 -61 49 45 47 45 50 52 40 38 50 -76 54 53 50 47 45 50 39 40 47 -84 56 54 49 50 44 46 40 40 45 -88 56 56 52 48 47 45 41 42 44 -88 56 58 51 47 46 45 46 44 46 -88 58 59 51 47 46 43 43 43 42 -89 54 57 52 51 46 46 42 45 45 -91 55 56 52 50 47 45 43 43 42 -90 57 53 49 49 48 47 45 42 41 -21 81 37 35 32 37 42 51 40 44 38 74 39 40 32 42 38 47 44 44 57 76 40 40 32 42 41 47 47 37 58 77 43 39 31 42 41 47 49 39 51 76 46 38 30 43 40 45 46 40 28 77 44 33 33 43 38 45 45 44 6 76 47 38 33 48 35 43 44 42 -13 80 44 35 31 45 38 42 44 39 -27 79 48 36 34 44 38 45 44 39 -24 69 49 41 36 42 40 46 46 40 20 63 47 44 43 41 35 43 48 42 -12 58 51 47 50 44 34 45 47 44 -36 58 50 46 48 43 35 46 48 44 -58 59 51 46 44 42 38 43 47 43 -69 61 49 42 39 39 39 44 49 45 -72 63 51 42 40 39 42 46 46 46 -80 62 50 44 42 43 43 46 47 46

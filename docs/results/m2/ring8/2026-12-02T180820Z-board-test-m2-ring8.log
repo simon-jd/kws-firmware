@@ -1,0 +1,138 @@
+# pytest output of board-test.sh n1-ring8 -m m2 -k slow_consumer --build-dir build/n1-frdm-ring8 (session 2026-12-02T180820Z); the host checkout path is shortened to .
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: .
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 22 items / 19 deselected / 3 selected
+
+tests/board/test_m2_realtime.py FF.                                      [100%]
+
+=================================== FAILURES ===================================
+____________________________ test_slow_consumer[50] ____________________________
+
+ctx = <conftest.Ctx object at 0x74f3367796a0>
+boot = <function boot.<locals>._boot at 0x74f3365d2ac0>, delay_ms = 50
+
+    @pytest.mark.parametrize("delay_ms", [50, 120, 250])
+    def test_slow_consumer(ctx, boot, delay_ms):
+        """`kws inject <ms>` for a while, then 0: drops/skips follow the policy and the backlog drains.
+    
+        The recovery time is a measurement, noted for docs/results/m2.md. No numeric bound.
+        Two intervals, defined in plan Task 11: recovery_ms in device time (checks.overload_recovery)
+        and host_recovery_s on the host clock (inject 0 sent -> the S line accepted as recovered).
+        """
+        hold = 30.0 if not ctx.qemu else 5.0
+>       con = boot()
+              ^^^^^^
+
+tests/board/test_m2_realtime.py:214: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/board/conftest.py:190: in _boot
+    con = ctx.target.boot(log_path, build_dir, **kw)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/board/kwsboard.py:639: in boot
+    self.flash(want, clip=self.clip_pending)  # the runner resets the target after programming
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <kwsboard.BoardTarget object at 0x74f336f245c0>
+build_dir = PosixPath('./build/n1-frdm-ring8')
+clip = True
+
+    def flash(self, build_dir: Path, clip: bool = False) -> None:
+        args = ["bash", "scripts/flash.sh", "-r", self.runner]
+        if clip:
+            args.append("--clip")
+        args.append(str(build_dir))
+        self.flash_notes = []
+        r = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=600)
+        try:
+            self.flash_notes = flash_log_notes(Path(self.flash_log).read_text(errors="replace"))
+        except OSError as e:
+            self.flash_notes = [f"no flash log: {e}"]
+        if r.returncode != 0:
+>           raise RuntimeError(f"flash failed ({' '.join(args)}):\n{r.stdout[-2000:]}{r.stderr[-2000:]}")
+E           RuntimeError: flash failed (bash scripts/flash.sh -r pyocd --clip ./build/n1-frdm-ring8):
+E           flash FAILED (pyocd): tail of build/logs/flash.log:
+E           0002086 I Erasing... [loader]
+E           [---|---|---|---|---|---|---|---|---|----]
+E           [0007125 C flash init timed out [__main__]
+E           # flash init timed out: call 2 of 3
+E           + timeout 300 pyocd flash --no-wait -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware --base-address 0x194000 app/audio/clip.bin
+E           0001897 I Loading ./app/audio/clip.bin at 0x00194000 [load_cmd]
+E           0001902 I Erasing... [loader]
+E           [---|---|---|---|---|---|---|---|---|----]
+E           [0006942 C flash init timed out [__main__]
+E           # flash init timed out: call 3 of 3
+E           + timeout 300 pyocd flash --no-wait -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware --base-address 0x194000 app/audio/clip.bin
+E           0002151 I Loading ./app/audio/clip.bin at 0x00194000 [load_cmd]
+E           0002154 I Erasing... [loader]
+E           [---|---|---|---|---|---|---|---|---|----]
+E           [0007192 C flash init timed out [__main__]
+
+tests/board/kwsboard.py:594: RuntimeError
+___________________________ test_slow_consumer[120] ____________________________
+
+ctx = <conftest.Ctx object at 0x74f3367796a0>
+boot = <function boot.<locals>._boot at 0x74f3365d2700>, delay_ms = 120
+
+    @pytest.mark.parametrize("delay_ms", [50, 120, 250])
+    def test_slow_consumer(ctx, boot, delay_ms):
+        """`kws inject <ms>` for a while, then 0: drops/skips follow the policy and the backlog drains.
+    
+        The recovery time is a measurement, noted for docs/results/m2.md. No numeric bound.
+        Two intervals, defined in plan Task 11: recovery_ms in device time (checks.overload_recovery)
+        and host_recovery_s on the host clock (inject 0 sent -> the S line accepted as recovered).
+        """
+        hold = 30.0 if not ctx.qemu else 5.0
+>       con = boot()
+              ^^^^^^
+
+tests/board/test_m2_realtime.py:214: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/board/conftest.py:190: in _boot
+    con = ctx.target.boot(log_path, build_dir, **kw)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/board/kwsboard.py:639: in boot
+    self.flash(want, clip=self.clip_pending)  # the runner resets the target after programming
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <kwsboard.BoardTarget object at 0x74f336f245c0>
+build_dir = PosixPath('./build/n1-frdm-ring8')
+clip = True
+
+    def flash(self, build_dir: Path, clip: bool = False) -> None:
+        args = ["bash", "scripts/flash.sh", "-r", self.runner]
+        if clip:
+            args.append("--clip")
+        args.append(str(build_dir))
+        self.flash_notes = []
+        r = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=600)
+        try:
+            self.flash_notes = flash_log_notes(Path(self.flash_log).read_text(errors="replace"))
+        except OSError as e:
+            self.flash_notes = [f"no flash log: {e}"]
+        if r.returncode != 0:
+>           raise RuntimeError(f"flash failed ({' '.join(args)}):\n{r.stdout[-2000:]}{r.stderr[-2000:]}")
+E           RuntimeError: flash failed (bash scripts/flash.sh -r pyocd --clip ./build/n1-frdm-ring8):
+E           flash FAILED (pyocd): tail of build/logs/flash.log:
+E           [1/9] Recording the source commit for the banner
+E           [1/6] Performing build step for 'mcuboot'
+E           ninja: no work to do.
+E           [3/6] Completed 'app'
+E           [5/6] No install step for 'mcuboot'
+E           [6/6] Completed 'mcuboot'
+E           WARNING: Specifying runner options for multiple domains is experimental.
+E           If problems are experienced, please specify a single domain using '--domain <domain>'
+E           -- west flash: using runner pyocd
+E           Flashing file: ./build/n1-frdm-ring8/mcuboot/zephyr/zephyr.bin
+E           0001923 I Loading ./build/n1-frdm-ring8/mcuboot/zephyr/zephyr.bin at 0x10000000 [load_cmd]
+E           0001924 I Erasing... [loader]
+E           [---|---|---|---|---|---|---|---|---|----]
+E           [0006954 C flash init timed out [__main__]
+E           FATAL ERROR: command exited with status 1: pyocd flash -e sector -a 0x10000000 -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware ./build/n1-frdm-ring8/mcuboot/zephyr/zephyr.bin
+
+tests/board/kwsboard.py:594: RuntimeError
+============ 2 failed, 1 passed, 19 deselected in 141.36s (0:02:21) ============
