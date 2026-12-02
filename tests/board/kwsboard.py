@@ -325,6 +325,7 @@ class BoardTarget:
         self.serial = None
         self.stream_port: str | None = None
         self._stop = threading.Event()
+        self._reader: threading.Thread | None = None
 
     def flash(self, build_dir: Path, clip: bool = False) -> None:
         args = ["bash", "scripts/flash.sh", "-r", self.runner]
@@ -351,7 +352,8 @@ class BoardTarget:
         self.serial = serial.Serial(self.port, self.baud, timeout=0.1)
         self.serial.reset_input_buffer()
         q: "queue.Queue[str]" = queue.Queue()
-        threading.Thread(target=_pump, args=(self.serial.readline, q, self._stop), daemon=True).start()
+        self._reader = threading.Thread(target=_pump, args=(self.serial.readline, q, self._stop), daemon=True)
+        self._reader.start()
         return Console(q, self.serial.write, log_path)
 
     def smp(self, *args: str, timeout: float = 600) -> str:
@@ -381,7 +383,12 @@ class BoardTarget:
         return con
 
     def close(self) -> None:
+        # Stop the reader and wait for it (readline returns within the 0.1 s port timeout) before closing the port:
+        # pyserial's read on a port closed under it fails with a TypeError inside os.read.
         self._stop.set()
+        if self._reader is not None:
+            self._reader.join(timeout=2.0)
+            self._reader = None
         if self.serial is not None:
             self.serial.close()
             self.serial = None
