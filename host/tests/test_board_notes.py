@@ -29,8 +29,8 @@ class _Board(kwsboard.BoardTarget):
     def __init__(self, build_dir: Path, flash: bool = True):
         super().__init__("fake", "pyocd", build_dir, flash=flash, clip=False)
 
-    def attach(self, log_path: Path) -> kwsboard.Console:
-        return kwsboard.Console(queue.Queue(), lambda _data: None, log_path)
+    def attach(self, log_path: Path, baud=None, shell=True) -> kwsboard.Console:
+        return kwsboard.Console(queue.Queue(), lambda _data: None, log_path, shell=shell)
 
     def flash(self, build_dir: Path, clip: bool = False) -> None:
         self.flashed = Path(build_dir)
@@ -130,8 +130,8 @@ class _FlashingBoard(kwsboard.BoardTarget):
         super().__init__("fake", "pyocd", build_dir, flash=True, clip=False)
         self.flash_log = flash_log
 
-    def attach(self, log_path: Path) -> kwsboard.Console:
-        return kwsboard.Console(queue.Queue(), lambda _data: None, log_path)
+    def attach(self, log_path: Path, baud=None, shell=True) -> kwsboard.Console:
+        return kwsboard.Console(queue.Queue(), lambda _data: None, log_path, shell=shell)
 
     def reset(self) -> None:
         pass

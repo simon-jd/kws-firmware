@@ -1,6 +1,7 @@
 """Board milestone tests (Tasks 9-13). Run with scripts/board-test.sh, or directly:
 
     pytest tests/board -m m0 --port auto --runner pyocd --build-dir build/app-frdm-mcuboot
+    pytest tests/board -m m1 --stream-transport vcom     # path 2 over the MCU-Link VCOM (USB1 not cabled)
     pytest tests/board --qemu build/app-qemu-m33        # self-test of the harness, no board
 
 On the board every test skips with the reason when `lsusb -d 1fc9:` finds nothing. Logs:
@@ -9,6 +10,7 @@ stamp = session start, UTC, YYYY-MM-DDTHHMMSSZ; -2, -3 when the name is taken.
 """
 from __future__ import annotations
 
+import contextlib
 import csv
 import sys
 from pathlib import Path
@@ -42,6 +44,11 @@ def pytest_addoption(parser):
     g.addoption("--build-dir", default="build/app-frdm-mcuboot", help="image under test (timer + flash clip)")
     g.addoption("--stream-build-dir", default=None, help="stream image (default: frdm-stream / qemu-m33-stream)")
     g.addoption("--stream-port", default="auto", help="host->board stream tty (auto: the CDC ACM by-id entry)")
+    g.addoption("--stream-transport", default="cdc", choices=["cdc", "vcom"],
+                help="board path 2: cdc (USB CDC ACM on the high-speed USB1 connector) or vcom (the fallback: the "
+                     "frdm-stream-vcom image streams over the MCU-Link VCOM console UART at --stream-baud, no shell)")
+    g.addoption("--stream-baud", type=int, default=921600,
+                help="vcom: the stream image's console and stream rate (its devicetree current-speed)")
     g.addoption("--npu-build-dir", default=None, help="NPU variant (Task 13)")
     g.addoption("--no-flash", action="store_true", help="board: reset only, the image is already flashed")
     g.addoption("--flash-clip", action="store_true", default=True,
@@ -88,7 +95,12 @@ class Ctx:
         self.qemu = o("--qemu") is not None
         self.duration = o("--duration") or (30.0 if self.qemu else 600.0)
         self.build_dir = _abs(o("--qemu")) if self.qemu else _abs(o("--build-dir"))
-        default_stream = "build/app-qemu-m33-stream" if self.qemu else "build/app-frdm-stream"
+        # QEMU streams over its own pty; on the board, vcom shares the console tty
+        self.stream_vcom = not self.qemu and o("--stream-transport") == "vcom"
+        if self.qemu:
+            default_stream = "build/app-qemu-m33-stream"
+        else:
+            default_stream = "build/app-frdm-stream-vcom" if self.stream_vcom else "build/app-frdm-stream"
         self.stream_build_dir = _abs(o("--stream-build-dir") or default_stream)
         self.npu_build_dir = _abs(o("--npu-build-dir"))
         base = o("--results-dir") or default_results_dir(self.qemu)
@@ -114,13 +126,31 @@ class Ctx:
             return
         self.target = BoardTarget(port, o("--runner"), self.build_dir, o("--baud"), flash=not o("--no-flash"),
                                   clip=flash_clip_wanted(o))
+        if self.stream_vcom:
+            self.target.consoles[self.stream_build_dir] = (o("--stream-baud"), False)
 
     def stream_port(self) -> str | None:
         if self.qemu:
             return self.target.stream_port
+        if self.stream_vcom:
+            return self.target.port
         if self.stream_port_opt != "auto":
             return self.stream_port_opt
         return find_port(CDC_GLOB)
+
+    @contextlib.contextmanager
+    def open_stream(self, port_name: str):
+        """The port path 2 writes its frames to. vcom: the console's own port (same tty, already at the stream
+        rate; a second open at another rate would change the line under the console), left open. Else the stream
+        tty at DEFAULT_BAUD (CDC ACM and the QEMU pty ignore the line coding), closed afterwards."""
+        if self.stream_vcom:
+            yield self.target.serial
+            return
+        import serial
+        from kwshost.cli import DEFAULT_BAUD
+
+        with serial.Serial(port_name, DEFAULT_BAUD, timeout=0.1, write_timeout=5) as port:
+            yield port
 
 
 @pytest.fixture(scope="session")

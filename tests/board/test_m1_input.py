@@ -1,12 +1,15 @@
-"""M1: both input paths with accounting (Task 10)."""
+"""M1: both input paths with accounting (Task 10).
+
+Path 2 on the board streams over USB CDC ACM, or with `--stream-transport vcom` over the MCU-Link VCOM. The VCOM
+stream image has no shell, so its final S line comes from the periodic ones (`_final_stats`).
+"""
 from __future__ import annotations
 
 import time
 
 import pytest
 from checks import invariants, invariants_all, labels, s_lines, settled_last
-from kwsboard import record
-from kwshost.cli import DEFAULT_BAUD  # CDC ACM ignores the line coding
+from kwsboard import record, stats_without_shell
 from kwshost.constants import FRAME_SAMPLES, FRAMES_PER_S
 
 pytestmark = pytest.mark.m1
@@ -35,9 +38,9 @@ def _open_stream(ctx, boot):
     """Boot the stream image.
 
     Returns (console, stream tty, banner fields, time.monotonic() when the V line was read).
-    QEMU's pty is the stream port. Returns only after `KWS I stream=ready`, so the
-    caller does not write before RX is enabled. `banner_mono` stays the time the
-    V line was read.
+    QEMU's pty is the stream port; with vcom, the console tty. Returns only after
+    `KWS I stream=ready`, so the caller does not write before RX is enabled. `banner_mono`
+    stays the time the V line was read. Write through ctx.open_stream(stream tty).
     """
     if not (ctx.stream_build_dir / "zephyr/zephyr.elf").exists():
         pytest.skip(f"stream image not built: {ctx.stream_build_dir} (scripts/build.sh frdm-stream)")
@@ -64,8 +67,27 @@ def _stream_rate(ctx, rate: float) -> float:
     return rate
 
 
+def _final_stats(con, port, seq: int, clip_pcm, sent: int) -> tuple[dict, int]:
+    """(the S line that counts every frame sent, frames added for it).
+
+    With a shell: `kws stats`, nothing added. The VCOM stream image has none: the stream
+    continues at 1x from `seq` (the next seq of the last session, carrying the clip frames
+    that seq picks) until a periodic S line counts every frame sent (stats_without_shell).
+    """
+    from kwshost.sender import FrameSender
+
+    if con.shell:
+        return con.stats(), 0
+    sender = FrameSender(port, period_s=0.010, seq0=seq)
+    s, added = stats_without_shell(con, sender, lambda seq0, n: _pcm_for_seqs(clip_pcm, seq0, n), sent)
+    con.note(f"no shell: final S line after {added} more frames from seq {seq}")
+    assert s is not None, "no KWS S line from the stream image"
+    return s, added
+
+
 def _stream_session(ctx, boot, clip_pcm, rate: float, seconds: float):
-    import serial
+    """Stream the clip, looped, for `seconds` at `rate`. Returns (console, send stats, lines up to
+    the final count, final S line, frames sent in all: the stream plus what _final_stats added)."""
     from kwshost.sender import FrameSender
 
     con, port_name, _, _ = _open_stream(ctx, boot)
@@ -73,22 +95,23 @@ def _stream_session(ctx, boot, clip_pcm, rate: float, seconds: float):
     frames = int(seconds * FRAMES_PER_S * rate)
     loops = (frames + len(clip_pcm) // FRAME - 1) // (len(clip_pcm) // FRAME)
     pcm = (clip_pcm * loops)[: frames * FRAME]
-    with serial.Serial(port_name, DEFAULT_BAUD, timeout=0.1, write_timeout=5) as port:
-        st = FrameSender(port, period_s=0.010 / rate).send_pcm(pcm)
-    con.note(f"sent {st.frames} frames at {st.bytes_per_s:.0f} B/s (rate {rate}x) on {port_name}")
-    lines = con.collect(3.0)
-    s = con.stats()
+    with ctx.open_stream(port_name) as port:
+        sender = FrameSender(port, period_s=0.010 / rate)
+        st = sender.send_pcm(pcm)
+        con.note(f"sent {st.frames} frames at {st.bytes_per_s:.0f} B/s (rate {rate}x) on {port_name}")
+        lines = con.collect(3.0)
+        s, added = _final_stats(con, port, sender.seq, clip_pcm, st.frames)
     con.note(f"S {s}")
-    return con, st, lines, s
+    return con, st, lines, s, st.frames + added
 
 
 def test_stream_path(ctx, boot, clip_pcm, expected):
     """Path 2: host stream at 100 frames/s: every frame arrives, is processed, labels match."""
-    con, st, lines, s = _stream_session(ctx, boot, clip_pcm, 1.0, ctx.duration)
+    con, st, lines, s, sent = _stream_session(ctx, boot, clip_pcm, 1.0, ctx.duration)
     assert not invariants(s, transport=True), invariants(s, transport=True)
     assert not invariants_all(con.lines, transport=True), invariants_all(con.lines, transport=True)
     assert s["rx_bad"] == 0 and s["rx_ovr"] == 0, s
-    assert s["rx"] == st.frames, f"transport loss {st.frames - s['rx']} frames"
+    assert s["rx"] == sent, f"transport loss {sent - s['rx']} frames"
     if not ctx.qemu:
         assert s["drop"] == 0, s  # QEMU's pty delivers in bursts; the board must keep up at 1x
     c, err = labels(lines, expected)
@@ -105,7 +128,6 @@ def test_stream_restart_and_garbage(ctx, boot, clip_pcm, expected):
     expected_results.csv. A ring drop just before the host stops or restarts never becomes
     a hole, so lost == drop is not required.
     """
-    import serial
     from kwshost import frame
     from kwshost.sender import FrameSender
     from kwshost.seqcheck import check_log
@@ -113,19 +135,21 @@ def test_stream_restart_and_garbage(ctx, boot, clip_pcm, expected):
     con, port_name, _, _ = _open_stream(ctx, boot)
     rate = _stream_rate(ctx, 1.0)
     period = 0.010 / rate
-    with serial.Serial(port_name, DEFAULT_BAUD, timeout=0.1, write_timeout=5) as port:
+    with ctx.open_stream(port_name) as port:
         s1 = FrameSender(port, period_s=period).send_pcm(clip_pcm)
         port.write(b"\x00garbage\x17\x42\x00")
         bad = bytearray(frame.encode(frame.Frame(frame.TYPE_AUDIO, 5000, 0, [1] * frame.SAMPLES)))
         bad[5] ^= 0xFF  # inside the COBS body: CRC (or COBS) check fails
         port.write(bytes(bad))
-        s2 = FrameSender(port, period_s=period).send_pcm(clip_pcm, max_frames=600)
-    con.note(f"sent {s1.frames}+{s2.frames} frames at {s1.bytes_per_s:.0f} B/s (rate {rate}x) on {port_name}")
-    con.collect(3.0)
-    s = con.stats()
+        sender2 = FrameSender(port, period_s=period)
+        s2 = sender2.send_pcm(clip_pcm, max_frames=600)
+        con.note(f"sent {s1.frames}+{s2.frames} frames at {s1.bytes_per_s:.0f} B/s (rate {rate}x) on {port_name}")
+        con.collect(3.0)
+        upto = len(con.lines)  # the two sessions; frames _final_stats adds continue session 2
+        s, added = _final_stats(con, port, sender2.seq, clip_pcm, s1.frames + s2.frames)
     con.note(f"S {s}")
-    sent = s1.frames + s2.frames
-    c, err = labels(con.lines, expected)
+    sent = s1.frames + s2.frames + added
+    c, err = labels(con.lines[:upto], expected)
     con.note(
         f"labels windows={c.windows} matches={c.matches} gap_windows={c.gap_windows} "
         f"max_score_diff={c.max_score_diff}"
@@ -192,7 +216,6 @@ def test_stream_alignment(ctx, boot, clip_pcm, expected):
     Every non-gap window matches expected_results.csv. Lost frames become gap windows and are
     not scored, and the windows after them still have to line up.
     """
-    import serial
     from kwshost.sender import FrameSender
 
     n_odd, n_after, n_restart, n_odd_restart = 501, 500, 400, 400
@@ -212,14 +235,15 @@ def test_stream_alignment(ctx, boot, clip_pcm, expected):
         (0, n_restart),
         (seq_odd_restart, n_odd_restart),
     )
-    with serial.Serial(port_name, DEFAULT_BAUD, timeout=0.1, write_timeout=5) as port:
+    with ctx.open_stream(port_name) as port:
         sent = []
         for seq0, nframes in segments:
-            st = FrameSender(port, period_s=period, seq0=seq0).send_pcm(_pcm_for_seqs(clip_pcm, seq0, nframes))
+            sender = FrameSender(port, period_s=period, seq0=seq0)
+            st = sender.send_pcm(_pcm_for_seqs(clip_pcm, seq0, nframes))
             sent.append(st.frames)
-    con.note(f"alignment sent {sent} from seq {[seq0 for seq0, _ in segments]} at {rate}x on {port_name}")
-    lines = con.collect(3.0)
-    s = con.stats()
+        con.note(f"alignment sent {sent} from seq {[seq0 for seq0, _ in segments]} at {rate}x on {port_name}")
+        lines = con.collect(3.0)
+        s, _ = _final_stats(con, port, sender.seq, clip_pcm, sum(sent))
     con.note(f"S {s}")
     assert not invariants(s, transport=True), invariants(s, transport=True)
     assert not invariants_all(con.lines, transport=True), invariants_all(con.lines, transport=True)
@@ -258,10 +282,12 @@ def test_timestamps_after_idle(ctx, boot, clip_pcm):
     boot). On QEMU, icount jumps an idle guest to the next timer deadline, so guest time runs
     far ahead of the host stopwatch and only the uptime bounds apply. The QEMU self-test skips
     this unless KWS_SELFTEST_SLOW=1.
+
+    The VCOM stream image has no shell, so no `kernel uptime`: there every R line has to sit
+    between the idle and the host time since the banner plus 3 s instead.
     """
     import os
     import re
-    import serial
     from kwshost.results import parse_lines
     from kwshost.sender import FrameSender
 
@@ -281,18 +307,19 @@ def test_timestamps_after_idle(ctx, boot, clip_pcm):
     idle_s = wrap_s + 5.0
     con.note(f"clk={clk} wrap={wrap_s:.3f}s idle={idle_s:.3f}s, sending nothing")
     time.sleep(idle_s)
-    up0 = uptime_us()
-    assert up0 > wrap_s * 1_000_000, f"uptime {up0} us after the idle is under one wrap ({wrap_s:.3f} s)"
+    up0 = uptime_us() if con.shell else None
+    if up0 is not None:
+        assert up0 > wrap_s * 1_000_000, f"uptime {up0} us after the idle is under one wrap ({wrap_s:.3f} s)"
 
     nframes = 300
     rate = _stream_rate(ctx, 1.0)
-    with serial.Serial(port_name, DEFAULT_BAUD, timeout=0.1, write_timeout=5) as port:
+    with ctx.open_stream(port_name) as port:
         sender = FrameSender(port, period_s=0.010 / rate, seq0=0)
         st = sender.send_pcm(_pcm_for_seqs(clip_pcm, 0, nframes))
-    con.note(f"sent {st.frames} frames from seq 0 at {rate}x on {port_name}")
-    lines = con.collect(3.0)
+        con.note(f"sent {st.frames} frames from seq 0 at {rate}x on {port_name}")
+        lines = con.collect(3.0)
     elapsed_s = time.monotonic() - banner_mono
-    up1 = uptime_us()
+    up1 = uptime_us() if con.shell else None
     rs = parse_lines(lines).r
     assert rs, "no R line after the stream"
     first = rs[0]
@@ -302,9 +329,13 @@ def test_timestamps_after_idle(ctx, boot, clip_pcm):
     )
     late = [r for r in rs if r["t_last"] > r["t_res"]]
     assert not late, late
-    out = [r for r in rs if not up0 <= r["t_last"] <= r["t_res"] <= up1]
+    if con.shell:
+        lo, hi, what = up0, up1, "the uptime span"
+    else:
+        lo, hi, what = idle_s * 1_000_000, (elapsed_s + 3.0) * 1_000_000, "[idle, host elapsed + 3 s]"
+    out = [r for r in rs if not lo <= r["t_last"] <= r["t_res"] <= hi]
     assert not out, (
-        f"R lines outside the uptime span [{up0}, {up1}] us (idle {idle_s:.3f}s, "
+        f"R lines outside {what} [{lo:.0f}, {hi:.0f}] us (idle {idle_s:.3f}s, "
         f"host_elapsed {elapsed_s:.3f}s): {out[:3]}"
     )
     if not ctx.qemu:
@@ -318,10 +349,10 @@ def test_timestamps_after_idle(ctx, boot, clip_pcm):
 @pytest.mark.board_only
 def test_stream_2x(ctx, boot, clip_pcm):
     """Path 2 at 2x for 10 s: shows where loss happens. Transport loss = sent - rx; ring loss = drop."""
-    con, st, lines, s = _stream_session(ctx, boot, clip_pcm, 2.0, 10.0)
-    transport = st.frames - s["rx"]
-    con.note(f"2x: sent {st.frames} transport_loss {transport} ring_drop {s['drop']} skip {s['skip']} "
-             f"rx_bad {s['rx_bad']} rx_ovr {s['rx_ovr']}")
+    con, st, lines, s, sent = _stream_session(ctx, boot, clip_pcm, 2.0, 10.0)
+    transport = sent - s["rx"]
+    con.note(f"2x: sent {st.frames} (+{sent - st.frames} at 1x for the final count) transport_loss {transport} "
+             f"ring_drop {s['drop']} skip {s['skip']} rx_bad {s['rx_bad']} rx_ovr {s['rx_ovr']}")
     assert not invariants(s, transport=True), invariants(s, transport=True)
     assert not invariants_all(con.lines, transport=True), invariants_all(con.lines, transport=True)
     assert transport >= 0
