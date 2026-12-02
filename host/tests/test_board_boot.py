@@ -6,7 +6,7 @@ runs. A reset-only boot attaches to an image that is already running. In both ca
 lines queued before the reset's boot starts belong to an earlier boot: they are logged
 as notes, and the first readable line is the boot-start line of the new boot (MCUboot's
 `*** Using Zephyr OS build` / `*** Booting MCUboot`, or `*** Booting Zephyr OS build` for
-an image without MCUboot).
+an image without MCUboot; an MCUboot image prints that one too, when MCUboot jumps to it).
 """
 
 import queue
@@ -15,6 +15,8 @@ import sys
 import threading
 import time
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests" / "board"))
@@ -216,3 +218,44 @@ def test_a_boot_start_that_arrived_before_the_reset_is_not_the_new_boot(tmp_path
         con.close()
     assert con.lines == _NEW_BOOT, con.lines
     assert len(_before_notes(log)) == 3
+
+
+@pytest.mark.parametrize("later_s", [0.05, 0.6])
+def test_a_runner_boot_that_starts_after_flash_returns_is_waited_for(tmp_path, later_s):
+    """flash.sh returns before any line of the runner's boot is queued; the boot queued so far (slot 0's, between
+    programming steps) has already printed its V line. boot() still waits for the runner's boot and its V line
+    before the reset, so that boot's lines (here up to stream=ready) are notes and banner() reads the new boot."""
+    slot0_boot = [*_MCUBOOT, _ZEPHYR, _OLD_V, _r(0)]
+    killed = [*_MCUBOOT, _ZEPHYR, _OLD_V, _READY, _r(0)]
+    board = _Board(tmp_path / "app", on_flash=slot0_boot, flash_later=killed, later_s=later_s,
+                   on_reset=_NEW_BOOT, reset_s=0.5)
+    log = tmp_path / "boot.log"
+    con = board.boot(log)
+    try:
+        assert con.banner(timeout=2)["git"] == "222222222222"
+        con.stream_ready(timeout=2)
+        _read_all(con)
+    finally:
+        con.close()
+        if board.feeder is not None:
+            board.feeder.join(timeout=2)
+    assert [e[0] for e in board.events] == ["banner queued", "reset"], board.events
+    assert con.lines == _NEW_BOOT, con.lines
+    during = [ln for ln in log.read_text().splitlines() if " during flash: " in ln]
+    assert len(during) == len(slot0_boot) + len(killed), during
+
+
+def test_after_a_flash_the_reset_waits_for_a_late_runner_boot(tmp_path):
+    """Everything queued during the flash is a finished boot: boot() still listens for LATE_BOOT_S before the
+    reset (a runner's boot may not have printed yet), and then resets."""
+    board = _Board(tmp_path / "app", on_flash=[*_MCUBOOT, _ZEPHYR, _OLD_V, _r(0)], on_reset=_NEW_BOOT)
+    log = tmp_path / "boot.log"
+    t0 = time.time()
+    con = board.boot(log)
+    try:
+        assert con.banner(timeout=2)["git"] == "222222222222"
+    finally:
+        con.close()
+    waited = board.events[0][1] - t0
+    assert board.events[0][0] == "reset"
+    assert kwsboard.LATE_BOOT_S <= waited < kwsboard.LATE_BOOT_S + 1.0, waited

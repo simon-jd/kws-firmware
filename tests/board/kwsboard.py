@@ -195,12 +195,18 @@ def format_host_time(host_time: float) -> str:
 
 
 # The first line of a boot: MCUboot prints `*** Using Zephyr OS build` and `*** Booting MCUboot`, an image without
-# MCUboot (the VCOM stream image) `*** Booting Zephyr OS build`. A reset can cut a line, so the text may follow
-# other output on the same line.
+# MCUboot (the VCOM stream image) `*** Booting Zephyr OS build`. The application behind MCUboot prints
+# `*** Booting Zephyr OS build` too, when MCUboot jumps to it (about 0.4 s later), so one MCUboot boot has two of
+# these lines; only the first after a reset starts the boot. A reset can cut a line, so the text may follow other
+# output on the same line.
 BOOT_START = ("*** Using Zephyr OS build", "*** Booting MCUboot", "*** Booting Zephyr OS build")
 # After flash.sh, how long boot() waits for a boot still printing its banner (a boot-start line, no KWS V line yet)
 # before it resets the target.
 SETTLE_S = 5.0
+# After flash.sh, when no boot queued so far is still printing its banner, how long boot() keeps listening for the
+# runner's boot to start before it resets the target. On the board the runner's boot has printed its first lines
+# by the time flash.sh returns (the `during flash:` notes of every M2 flash); this covers a reset that lands later.
+LATE_BOOT_S = 1.0
 
 
 def boot_start(line: str) -> bool:
@@ -276,20 +282,21 @@ class Console:
             _arrived, line = _queued_line(item)
             self.note(f"{label}: {line}")
 
-    def settle_as_notes(self, label: str, wait: float = SETTLE_S) -> None:
-        """Log lines already queued as notes, like drain_as_notes. If the newest boot among them has not printed its
-        KWS V line yet (a boot-start line and no V line after it), keep logging lines as notes until it does, at
-        most `wait` seconds. A reset after this does not catch that boot half way through its banner."""
+    def settle_as_notes(self, label: str, wait: float = SETTLE_S, late: float | None = None) -> None:
+        """Log lines as notes, like drain_as_notes, until no boot is printing its banner and none has started for
+        `late` seconds (default LATE_BOOT_S). A boot is printing its banner from a boot-start line until its KWS V
+        line; such a boot is waited for at most `wait` seconds from its start. A boot that starts within `late`
+        seconds (the runner's boot when its reset lands after flash.sh returns) is waited for the same way. A reset
+        after this does not catch a boot half way through its banner."""
+        late = LATE_BOOT_S if late is None else late
         open_boot = False
-        end = time.monotonic() + wait
+        quiet_end = time.monotonic() + late  # no boot open: listen for a late boot-start until then
+        end = quiet_end
         while True:
             try:
-                if open_boot:
-                    item = self.q.get(timeout=max(0.01, end - time.monotonic()))
-                else:
-                    item = self.q.get_nowait()
+                item = self.q.get(timeout=max(0.01, end - time.monotonic()))
             except queue.Empty:
-                if open_boot and time.monotonic() < end:
+                if time.monotonic() < end:
                     continue
                 if open_boot:
                     self.note(f"{label}: no KWS V line within {wait:g} s of that boot's start")
@@ -297,9 +304,12 @@ class Console:
             _arrived, line = _queued_line(item)
             self.note(f"{label}: {line}")
             if boot_start(line):
+                if not open_boot:
+                    end = time.monotonic() + wait
                 open_boot = True
-            elif "KWS V " in line:
+            elif "KWS V " in line and open_boot:
                 open_boot = False
+                end = quiet_end
 
     def skip_to_boot(self, since: float, label: str) -> None:
         """From now on, until a boot-start line that arrived at or after `since` (host time, e.g. just before a

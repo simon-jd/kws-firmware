@@ -359,10 +359,12 @@ As built:
   program the clip with the first flash of a session; `--no-flash-clip` skips it), `--no-flash`, `--duration`,
   `--qemu <build dir>`, `--attach` (board: no flash and no reset; only the power-cycle check runs). The board's
   console logs go to `docs/results/<mN>/<stamp>-<test>.log` (stamp = session start, UTC, `YYYY-MM-DDTHHMMSSZ`;
-  `-2`, `-3` when the name is taken). A board boot (flash, or reset only) reads only the boot that its own reset
-  started: what the console queued before (`during flash:`), and every line up to the first boot-start line that
-  arrived after the reset began (`before reset:`), is logged as a note. After a flash the harness first waits for a
-  boot still printing its banner.
+  `-2`, `-3` when the name is taken). A board boot (flash, or reset only) reads from the first boot-start line that
+  arrives after its own reset began: what the console queued before (`during flash:`), and every line up to that
+  boot-start line (`before reset:`), is logged as a note. After a flash the harness first waits for the runner's
+  boot to print its V line: a boot still printing its banner, or one that starts within 1 s of flash.sh returning
+  (`LATE_BOOT_S`). So it reads only the boot its own reset started as long as the runner's boot starts within that
+  second (on the board it has always started before flash.sh returns) and no other boot starts during the reset.
 - `scripts/flash.sh [-r runner] [--clip] <dir> | --clip-only [dir] | --reset`. The clip goes to the audio partition
   at the address in that build's zephyr.dts (`--clip-only` defaults to `build/app-frdm-mcuboot`), with
   pyocd/LinkServer, because `west flash` does not program it. Fails fast with no probe.
