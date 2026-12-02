@@ -14,16 +14,20 @@ Flow:
 """
 from __future__ import annotations
 
+import re
 import time
 
 import pytest
-from checks import reboot_note, reboot_times
+from checks import inference_change, inference_us, reboot_note, reboot_times
 from kwsboard import record
 
 pytestmark = [pytest.mark.m3]
 
 BASE, NEXT, FAULT = "0.1.0", "0.1.1", "0.1.2"
 SELFTEST_S = 90  # 30 windows at 100 ms plus model warm-up, with margin; a reboot adds MCUboot swap time
+# Inference time is compared over INF_SAMPLE_N R lines (one per 100 ms window when the image keeps up), read within
+# INF_SAMPLE_S; a slow image prints fewer, so the wait is generous.
+INF_SAMPLE_N, INF_SAMPLE_S = 10, 20.0
 
 
 def _image(ctx, name):
@@ -64,6 +68,22 @@ def _last_verdict_time(con) -> float:
     raise AssertionError(f"no decided U line in {con.lines[-3:]}")
 
 
+def _inference_sample(con, label: str) -> list[int]:
+    got: list[int] = []
+    end = time.monotonic() + INF_SAMPLE_S
+    while len(got) < INF_SAMPLE_N and time.monotonic() < end:
+        line = con.readline(end - time.monotonic())
+        if line is not None:
+            got += inference_us([line])
+    con.note(f"inference {label}: {len(got)} R lines, inf_us {min(got, default=0)}..{max(got, default=0)}")
+    return got
+
+
+def _check_inference(con, label: str, before: list[int]) -> None:
+    err = inference_change(before, _inference_sample(con, label))
+    assert err is None, f"{label}: {err}"
+
+
 def test_selftest_verdict(ctx, boot):
     """The running image's self-test passes on the known clip; the shell re-prints the verdict."""
     con = boot()
@@ -88,6 +108,7 @@ def test_upgrade_and_revert(ctx, boot, log_path):
         u = con.selftest(SELFTEST_S)
         assert u["st"] == "pass", u
         assert u["act"] in ("confirmed", "none"), u
+        base_inf = _inference_sample(con, f"{BASE} before the upgrade")
         con.note(f"smp upgrade {nxt}")
         con.close()
 
@@ -99,6 +120,7 @@ def test_upgrade_and_revert(ctx, boot, log_path):
         u = con.selftest(SELFTEST_S)
         assert (u["st"], u["act"], u.get("err")) == ("pass", "confirmed", 0), u
         _note_reboot(con, "smp-upgrade", t_upgrade)
+        _check_inference(con, f"{NEXT} after the swap and its confirm", base_inf)
         con.close()
 
         # the confirmed upgrade survives a reset
@@ -128,6 +150,34 @@ def test_upgrade_and_revert(ctx, boot, log_path):
         u = con.selftest(SELFTEST_S)
         assert (u["st"], u["act"]) == ("pass", "none"), u
         _note_reboot(con, "revert", t_revert)
+        _check_inference(con, f"{NEXT} after the revert", base_inf)
         con.close()
     finally:
         ctx.target.flashed = None  # the board no longer holds the base image
+
+
+@pytest.mark.board_only
+def test_flash_erase_keeps_inference_speed(ctx, boot, log_path):
+    """A flash operation of the running image (SMP `image erase 1`) leaves one inference as fast as before.
+
+    The image management group skips the erase of an empty slot, so slot 1 must hold an image first:
+    test_upgrade_and_revert leaves one there; otherwise the base image is uploaded and the board reset.
+    """
+    con = boot()
+    con.banner()
+    con.close()
+    if not re.search(r"slot=1\b", ctx.target.smp("state")):
+        ctx.target.smp("upload", str(ctx.build_dir))
+        con = boot()  # a fresh boot after the upload's own flash writes
+        con.banner()
+        con.close()
+    assert re.search(r"slot=1\b", ctx.target.smp("state")), "slot 1 is still empty"
+    con = ctx.target.attach(log_path)
+    before = _inference_sample(con, "before erase")
+    con.note("smp erase")
+    con.close()
+    ctx.target.smp("erase")
+    con = ctx.target.attach(log_path)
+    _check_inference(con, "after erase", before)
+    con.close()
+    assert not re.search(r"slot=1\b", ctx.target.smp("state")), "slot 1 was not erased"

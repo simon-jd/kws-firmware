@@ -6,6 +6,7 @@ recovery from host-timed console lines.
 from __future__ import annotations
 
 import re
+import statistics
 from dataclasses import dataclass
 
 from kwsboard import KWS_STATS_EVERY, ROOT, record  # noqa: F401  (ROOT: puts host/ on sys.path via conftest)
@@ -326,3 +327,25 @@ def reboot_note(label: str, got: RebootTimes) -> str:
     verdict = f"verdict_s{'<=' if got.verdict_requested or span else '='}{got.verdict_s:.3f}"
     call = f" reset_call_s={got.action_s:.3f}" if span else ""
     return f"reboot {label}: {banner} {verdict}{call}"
+
+
+# A flash operation of the running image (an SMP upload or erase, the self-test's confirm) or MCUboot's swap before
+# it must not change how long one inference takes. The median inf_us after it may differ from the one before by at
+# most INF_CHANGE_TOL (relative); the board's run-to-run spread is about 0.03 % (docs/results/m2.md).
+INF_CHANGE_TOL = 0.02
+
+
+def inference_us(lines) -> list[int]:
+    """inf_us of every R line in `lines`."""
+    return [r["inf_us"] for r in parse_lines(lines).r]
+
+
+def inference_change(before: list[int], after: list[int], n: int = 5, tol: float = INF_CHANGE_TOL) -> str | None:
+    """None when both lists hold at least `n` values and their medians differ by at most `tol` of the first;
+    otherwise what is wrong."""
+    if len(before) < n or len(after) < n:
+        return f"too few R lines to compare inference time: {len(before)} before, {len(after)} after (need {n})"
+    b, a = statistics.median(before), statistics.median(after)
+    if abs(a - b) > tol * b:
+        return f"inference time changed: median inf_us {b:g} before, {a:g} after ({a / b:.2f}x)"
+    return None

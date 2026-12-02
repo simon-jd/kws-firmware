@@ -96,7 +96,7 @@ mark_for_test() {
 }
 
 case "${1:-}" in
-  state) "${smp[@]}" image state-read ;;
+  state) env -u FORCE_COLOR -u CLICOLOR_FORCE COLUMNS=1000 NO_COLOR=1 TERM=dumb "${smp[@]}" image state-read ;;
   upgrade)
     signed_image "${2:-}"
     image_hash "$img" > /dev/null || exit $?   # before the upload: an image with no hash cannot be marked

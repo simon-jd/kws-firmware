@@ -204,3 +204,31 @@ def test_read_stacks_stops_after_its_tries(tmp_path):
         con.close()
     assert len(sent) == 2
     assert checks.stack_errors(got, ["kws_report"]) == ["no stack line for kws_report"]
+
+
+def _r(w, inf_us):
+    return (f"KWS R w={w} seq={w * 10} top=2 lbl=yes score=100 t_last={w * 100000} t_res={w * 100000 + 58000} "
+            f"inf_us={inf_us} gap=0 miss=0")
+
+
+def test_inference_us_reads_every_r_line_and_nothing_else():
+    lines = ["# 12:00:00.000 note", _r(1, 57800), "KWS S rx=1 proc=1 drop=0 lvl=0 lost=0 hwm=1 run=1 skip=0 miss=0",
+             _r(2, 57810), "kws> "]
+    assert checks.inference_us(lines) == [57800, 57810]
+
+
+def test_inference_change_accepts_the_same_speed_and_rejects_a_slowdown():
+    fast = [57800, 57806, 57810, 57813, 57796]
+    assert checks.inference_change(fast, [57805] * 5) is None
+    # The board after a flash write with the cache held cleared: about 296 ms per window.
+    err = checks.inference_change(fast, [296000, 296100, 296200, 295960, 296190])
+    assert err is not None and "5.12x" in err, err
+    # The limit is relative to the median before, in both directions.
+    assert checks.inference_change([100000] * 5, [102000] * 5) is None
+    assert checks.inference_change([100000] * 5, [102001] * 5) is not None
+    assert checks.inference_change([100000] * 5, [97999] * 5) is not None
+
+
+def test_inference_change_needs_enough_lines_on_both_sides():
+    assert "too few" in checks.inference_change([57800] * 4, [57800] * 5)
+    assert "too few" in checks.inference_change([57800] * 5, [])
