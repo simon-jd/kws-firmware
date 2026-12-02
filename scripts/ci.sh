@@ -10,7 +10,7 @@ mkdir -p build/logs
 step_twister() {
 	local log=build/logs/ci-twister.log
 	if west twister -T "$PWD/tests/kwscore" -T "$PWD/app" -p qemu_cortex_m3 -p mps2/an521/cpu0 -p frdm_mcxn947/mcxn947/cpu0 \
-		-O build/twister-ci --inline-logs >"$log" 2>&1; then
+		-O build/twister-ci --clobber-output --inline-logs >"$log" 2>&1; then
 		grep -E 'INFO +- [0-9]+ of [0-9]+ executed test configurations passed|test cases passed' "$log" | tail -n 2
 	else
 		grep -E 'FAILED|ERROR|Assertion failed|test configurations passed' "$log" | head -n 30
@@ -45,7 +45,7 @@ step_ml() {
 	local log=build/logs/ci-ml.log
 	if [ -d ml/tests ]; then
 		# TF may touch the shared GPU: take its lock (dataset-dependent tests skip when data/ is absent)
-		flock /var/tmp/rtx4090.lock uv run --directory ml python -m pytest -q -p no:cacheprovider tests \
+		flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m pytest -q -p no:cacheprovider tests \
 			>"$log" 2>&1 || { tail -n 30 "$log"; return 1; }
 		tail -n 1 "$log"
 	fi

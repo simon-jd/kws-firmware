@@ -37,7 +37,7 @@ def test_features_match_host(ctx, boot, expected_features):
     w, got = con.features()
     w %= 120  # the clip loops every 120 windows (1200 frames)
     if w not in expected_features:
-        pytest.skip(f"window {w} not in expected_features.csv (kws.ref_features --windows)")
+        pytest.skip(f"window {w} not in expected_features.csv (kws.ref_features)")
     ref = expected_features[w]
     assert len(got) == len(ref)
     diff = max(abs(a - b) for a, b in zip(got, ref))

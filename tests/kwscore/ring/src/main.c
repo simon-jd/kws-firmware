@@ -159,8 +159,12 @@ ZTEST(kws_ring, test_hwm)
 	zassert_equal(s.rx, s.released + s.drop + s.level, "invariant survives a reset");
 }
 
-/* Seed of test_invariant_random; 0 picks a random one. Set it to a printed seed to replay a failure. */
+/* Seed of test_invariant_random; 0 picks a random one. To replay a failure, build with the printed seed, e.g.
+ * west twister ... -x EXTRA_CFLAGS=-DRANDOM_SEED=0x1234abcdU (or edit the default here).
+ */
+#ifndef RANDOM_SEED
 #define RANDOM_SEED 0U
+#endif
 
 static uint32_t xorshift32(uint32_t *x)
 {

@@ -58,7 +58,7 @@ def test_c_matches_python_silence():
     np.testing.assert_allclose(cfe.window(x), F.mfcc(x), atol=1e-4)
 
 
-@pytest.mark.skipif(not data.have_data(), reason="dataset not downloaded")
+@pytest.mark.skipif(not data.have_data(), reason="dataset not fetched (kws.data fetch)")
 def test_c_features_match_python():
     """200 official test clips: INT8 features within +-1 LSB for >= 99 % of values (plan, Task 5)."""
     tl = data.test_list()

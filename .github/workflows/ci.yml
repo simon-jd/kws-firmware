@@ -1,19 +1,44 @@
 name: ci
+# Runs the same steps as scripts/ci.sh, the CI of record on the build host (external design specification). The
+# repository has no remote yet, so this workflow has never run and is unverified. It is kept in step with ci.sh and
+# pinned to what Zephyr v4.5.0's own CI uses (external/zephyr/.github/workflows/twister.yaml): the ci-repo-cache
+# v0.29.4 image, whose Zephyr SDK 1.0.1 is under /opt/toolchains, and the actions by commit.
+# Not run here: `ci.sh ml` (TensorFlow with the CUDA stack and the GPU lock; it runs on the build host).
 on: [push, pull_request]
 jobs:
-  host:
+  ci:
     runs-on: ubuntu-24.04
-    container: ghcr.io/zephyrproject-rtos/ci:v0.28.4
+    timeout-minutes: 90
+    container:
+      image: ghcr.io/zephyrproject-rtos/ci-repo-cache:v0.29.4.20260912
+      options: '--entrypoint /bin/bash'
+    defaults:
+      run:
+        shell: bash
+        working-directory: kws-firmware
     steps:
-      - uses: actions/checkout@v4
-        with: { path: kws-firmware }
-      - name: West workspace
-        working-directory: kws-firmware
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: kws-firmware
+          fetch-depth: 0 # the firmware banner's git= field runs `git describe`
+          persist-credentials: false
+      - name: Workspace, host venv and SDK
         run: |
-          west init -l manifest
-          west update -o=--depth=1 -n
-      - name: Twister (QEMU unit tests + frdm build-only)
-        working-directory: kws-firmware
-        run: |
-          west twister -T tests/kwscore -T app -p qemu_cortex_m3 -p mps2/an521/cpu0 \
-            -p frdm_mcxn947/mcxn947/cpu0 -O build/twister-ci --inline-logs
+          git config --global --add safe.directory "$PWD"
+          python3 -m pip install --user --break-system-packages uv==0.13.5
+          export PATH="$HOME/.local/bin:$PATH"
+          bash scripts/setup-tools.sh venv
+          bash scripts/setup-tools.sh west
+          mkdir -p .tools && ln -sfn /opt/toolchains/zephyr-sdk-1.0.1 .tools/zephyr-sdk-1.0.1
+      - name: Fast set (host tests, lib/kwscore on QEMU)
+        run: bash scripts/ci.sh fast
+      - name: Twister (lib/kwscore and app on QEMU, frdm build-only)
+        run: bash scripts/ci.sh twister
+      - name: Board harness self-test on QEMU
+        run: bash scripts/ci.sh board-selftest
+      - name: Logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-logs
+          path: kws-firmware/build/logs/

@@ -1,0 +1,25 @@
+# Host tools for building, flashing and testing the firmware (the repo's .venv, Python 3.12). Versions are those in
+# docs/versions.md. scripts/setup-tools.sh installs them, and Zephyr's and MCUboot's requirement files, with
+# `uv pip install -c host-constraints.txt`, the full pinned set of the working .venv.
+# The ML pipeline is a separate uv project in ml/ (ml/pyproject.toml, ml/uv.lock).
+[project]
+name = "kws-firmware-host"
+version = "0.1.0"
+description = "kws-firmware host tools: west, pyocd, pytest, pyserial, smpmgr"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "west==1.5.0",
+  "pyocd==0.46.1",
+  "pytest==9.2.0",
+  "pyserial==3.5",
+  "smpmgr==0.20.2",
+]
+
+[tool.uv]
+# Not a uv-managed project: `uv run` here must not sync .venv (it also holds Zephyr's requirements).
+managed = false
+
+[tool.pytest.ini_options]
+# rootdir is this directory, so pytest's cache is ./.pytest_cache (git-ignored); the scripts' runs pass
+# -p no:cacheprovider, under which a cache_dir option here would only raise PytestConfigWarning.
+testpaths = ["host/tests"]
