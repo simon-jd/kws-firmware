@@ -1,7 +1,8 @@
 """Board test harness core: one console API over the FRDM-MCXN947 (serial) or a QEMU build (self-test).
 
 A Target boots an image and yields a Console. Every console line is kept and written to the test's log
-file (docs/results/<milestone>/<date>-<test>.log on the board, build/board-selftest/... on QEMU).
+file (docs/results/<milestone>/<stamp>-<test>.log on the board, build/board-selftest/... on QEMU;
+stamp = session start, UTC, YYYY-MM-DDTHHMMSSZ, with -2, -3 when the name is taken).
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ import signal
 import subprocess
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -68,6 +70,47 @@ def find_vcom(by_id: str | os.PathLike = "/dev/serial/by-id") -> str | None:
         raise RuntimeError(f"kws_vcom_port: {r.stderr.strip()}")
     line = r.stdout.strip()
     return os.path.realpath(line) if line else None
+
+
+def session_stamp(now: datetime | None = None) -> str:
+    """UTC session start, `YYYY-MM-DDTHHMMSSZ` (no colons).
+
+    A naive `now` is read as UTC. An aware value is converted to UTC. None is the current UTC time.
+    Taken once, when the pytest session builds its context.
+    """
+    if now is None:
+        now = datetime.now(timezone.utc)
+    elif now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    else:
+        now = now.astimezone(timezone.utc)
+    return now.strftime("%Y-%m-%dT%H%M%SZ")
+
+
+def log_file(results: str | Path, milestone: str, test_name: str, stamp: str) -> Path:
+    """`<results>/<milestone>/<stamp>-<test_name>.log`.
+
+    When that file already exists, the first free `<stamp>-<test_name>-N.log` (N = 2, 3, ...).
+    The existing file is not opened. One test computes this once and every Console appends to it.
+    """
+    directory = Path(results) / milestone
+    path = directory / f"{stamp}-{test_name}.log"
+    n = 2
+    while path.exists():
+        path = directory / f"{stamp}-{test_name}-{n}.log"
+        n += 1
+    return path
+
+
+def default_results_dir(qemu: bool) -> str:
+    """`docs/results` on the board, `build/board-selftest` for the QEMU self-test."""
+    return "build/board-selftest" if qemu else "docs/results"
+
+
+def milestone_name(module_name: str) -> str:
+    """Milestone directory for a test module: `test_m2_realtime` -> `m2`, else `misc`."""
+    mod = module_name.split(".")[-1]  # test_m0_boot -> m0
+    return mod.split("_")[1] if mod.startswith("test_m") else "misc"
 
 
 class Console:

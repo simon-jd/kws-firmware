@@ -318,8 +318,9 @@ As built:
 `scripts/board-detect.sh`, `scripts/flash.sh`.
 
 - [x] Harness flashes via `west flash -r <runner>`, opens the serial port, collects lines into
-  `docs/results/<milestone>/<date>-<test>.log`, and runs the `kwshost` checks. Tests skip with a clear reason when
-  `lsusb -d 1fc9:` finds nothing.
+  `docs/results/<milestone>/<stamp>-<test>.log` (stamp = session start, UTC, `YYYY-MM-DDTHHMMSSZ`; `-2`, `-3` when
+  the name is taken), and runs the `kwshost` checks. Tests skip with a clear reason when `lsusb -d 1fc9:` finds
+  nothing.
 - [x] Self-test without board: the harness runs against the QEMU build (serial over a pty) for `test_m0_boot` and the
   parsing paths. Commit `h2: board test harness`.
 
@@ -327,7 +328,8 @@ As built:
 - `bash scripts/board-test.sh <name> [pytest args]` runs `tests/board` (log `build/logs/board-<name>.log`). Options:
   `--port auto` (MCU-Link VCOM by-id), `--runner pyocd|linkserver`, `--build-dir`, `--stream-build-dir`,
   `--stream-port auto` (CDC ACM by-id `*kws-firmware_stream*`), `--npu-build-dir`, `--flash-clip`, `--no-flash`,
-  `--duration`, `--qemu <build dir>`. The board's console logs go to `docs/results/<mN>/<date>-<test>.log`.
+  `--duration`, `--qemu <build dir>`. The board's console logs go to `docs/results/<mN>/<stamp>-<test>.log`
+  (stamp = session start, UTC, `YYYY-MM-DDTHHMMSSZ`; `-2`, `-3` when the name is taken).
 - `scripts/flash.sh [-r runner] [--clip] <dir> | --clip-only | --reset`. The clip goes to the audio partition
   (0x194000) with pyocd/LinkServer, because `west flash` does not program it. Fails fast with no probe.
 - `scripts/board-detect.sh`: exit 0 ready, 2 absent, 3 blocked; prints the udev rule when blocked. The pyocd
