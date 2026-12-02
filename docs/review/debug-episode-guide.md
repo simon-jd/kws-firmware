@@ -15,9 +15,8 @@ Conventions:
   `scripts/board-test.sh` and the Zephyr `west` runners for this board (`pyocd`, `linkserver`, `jlink`); they have
   not yet been run on the board for this guide. pyOCD is in the repository's `.venv`; NXP LinkServer is a separate
   install from NXP.
-- **(QEMU)** marks a command that has been run on the QEMU build (`mps2/an521/cpu0`, `bash scripts/build.sh
-  qemu-m33` and `qemu-m33-stream`) at the commit that added this guide. QEMU's timing is not the board's: there it
-  shows that the commands, symbols and expressions work, not how the board behaves. Unmarked commands run on the
+- **(QEMU)** marks a command exercised on the QEMU build (`mps2/an521/cpu0`, `qemu-m33` and `qemu-m33-stream`).
+  Use the board for timing measurements. Unmarked commands run on the
   build host alone (building, the host checks on a saved log).
 - Symbol names and debugger expressions were checked against the `frdm` and `frdm-stream` ELFs
   (`arm-zephyr-eabi-nm`, and `arm-zephyr-eabi-gdb` without a target); section 4.6 says which debugger steps were
@@ -41,7 +40,7 @@ report thread kws_report:  print() -> console (KWS R, KWS S, KWS F lines)
 |---|---|---|---|
 | receive (stream path) | bytes that do not fit the byte ring | `rx_ovr` (S line) | `uart_isr`, `app/src/producer_stream.c` |
 | receive (stream path) | frames with bad COBS, magic, version, length or CRC | `rx_bad` (S line) = `wire.crc + wire.proto + wire.size + wire.cobs + wire.overrun` | `kws_wire_rx_feed`, `lib/kwscore/src/frame_wire.c` |
-| receive (stream path) | frames the host sent that never arrived | `sent - rx` (`transport_loss` in `kwshost check --sent`) | host side |
+| receive (stream path) | frames sent but not yet accounted for at the ring | `sent - rx` (`transport_loss` in `kwshost check --sent`); take the final snapshot in section 3.3 | host side |
 | queue | a frame that arrives while the ring is full (the incoming frame is dropped) | `drop`, `dfirst`, `dlast`; see also `hwm`, `lvl` | `kws_ring_produce_drop`, `lib/kwscore/src/ring.c` |
 | consumer | a forward jump in seq: every missing seq is counted, at most one window (100 frames) of the hole is filled with silence | `lost` (S line), `gap=1` (R line) | `kws_sched_on_frame`, `lib/kwscore/src/sched.c` |
 | consumer | an old or duplicate seq; a stream restart | `old`, `rst` | `kws_sched_on_frame` |
@@ -131,39 +130,65 @@ bash scripts/qemu-run.sh 55 build/app-qemu-m33 /tmp/overload.txt     # log: buil
 ### 3.3 Stream path: the same clip from the host
 
 `kwshost send` paces frames on an absolute schedule (`--rate 1.0` is one frame per 10 ms, `2.0` one per 5 ms) and
-numbers them from seq 0. For an overload, send faster than real time, or set `kws inject <ms>` on the console first
-and send at 1x.
+numbers them from seq 0. Start each manual send from a fresh boot with its own console log, including the V line.
+Wait for `KWS I stream=ready`. For an overload, send faster than real time, or set `kws inject <ms>` on the console
+first and send at 1x. Leave the counters running until the final snapshot.
 
 ```bash
 # (board) frdm-stream: console on the VCOM, frames on the CDC ACM port
-(cd host && python -m kwshost send --port /dev/serial/by-id/<the *kws-firmware_stream* entry> --clip ../app/audio/clip.bin \
+(cd host && python -m kwshost send --port /dev/serial/by-id/*kws-firmware_stream* --clip ../app/audio/clip.bin \
     --rate 2.0 --loops 5)
+```
+
+**Final snapshot (frdm-stream and QEMU).** Once the sender returns, keep its `sent frames=` count (`N`) and stop
+sending. Type `kws stats` on the firmware console and wait for a new `KWS S` line. Request another at least one
+second later. Repeat until two replies have `lvl=0` and the same `rx`. Check that the last reply has reached the
+saved log before running `kwshost check`. A periodic S line can precede the end of the send even when its ring was
+empty. Comparing that old `rx` with `N` would count later arrivals as transport loss.
+
+If the final `rx` is below `N`, record the deficit at that observation time and investigate pending input and
+receiver errors. If you cannot get a final snapshot, omit `--sent` and leave transport loss undetermined.
+The manual `frdm-stream-vcom` run has no shell and may never print another periodic S line after the last frame.
+Use its harness test for a counted run. The harness can send extra frames to reach a periodic S line;
+include those in the total and compare its logged final `rx` and `lvl`.
+
+```bash
+# (board) frdm-stream only, after the final snapshot in run-before.log
+read -rp 'Frame count printed by send: ' N
+(cd host && python -m kwshost check --log ../run-before.log --sent "$N")
 # (board) the harness version: 10 s at 2x, then the accounting checks
 bash scripts/board-test.sh m1 -m m1 -k test_stream_2x
 bash scripts/board-test.sh m1 -m m1 --stream-transport vcom -k test_stream_2x
 ```
 
-`send` prints `sent frames=<N> bytes=... duration_s=... bytes_per_s=... late_max_ms=...`; keep `N` for
-`kwshost check --sent N`. Because every `send` starts at seq 0, reboot the board between sends: after a short send
-the next one's frames are taken as old (`old`), see "Interfaces" in `docs/plan.md`.
-
-On QEMU the stream port is a host pty. Start the stream image with its console in one terminal; QEMU prints
-`char device redirected to /dev/pts/<n> (label hostS0)`. Wait for `KWS I stream=ready`, then send from a second
-terminal and check the saved console log (quit QEMU with Ctrl-a x):
+On QEMU, start the stream image in terminal 1. In terminal 2, use the pty named in
+`char device redirected to /dev/pts/<n> (label hostS0)`. Run `. scripts/env.sh` in both terminals.
 
 ```bash
 # (QEMU) terminal 1: console, logged
 bash scripts/build.sh qemu-m33-stream
 west build -d build/app-qemu-m33-stream -t run 2>&1 | tee build/logs/stream-run.log
+# (QEMU) terminal 2, once terminal 1 prints KWS I stream=ready
+read -rp 'Stream pty printed by QEMU: ' port
+(cd host && python -m kwshost send --port "$port" --clip ../app/audio/clip.bin --rate 2.0)
+```
+
+Back in terminal 1, type `kws stats` after the sender finishes and repeat it as described under **Final snapshot**
+above. In terminal 2, compare the checker's `last S:` counters with that final reply:
+
+```bash
 # (QEMU) terminal 2
-(cd host && python -m kwshost send --port /dev/pts/<n> --clip ../app/audio/clip.bin --rate 2.0)
-(cd host && python -m kwshost check --log ../build/logs/stream-run.log --sent <N>)
+read -rp 'Frame count printed by send: ' N
+(cd host && python -m kwshost check --log ../build/logs/stream-run.log --sent "$N")
+```
+
+Quit QEMU in terminal 1 with Ctrl-a x before starting the harness. The pty may stall on the first write and
+deliver frames in bursts. Record the sender's `late_max_ms` alongside the device's `skip` and `drop`.
+
+```bash
 # (QEMU) the harness test that sends garbage and a frame with a bad CRC (rx_bad) between two streams
 bash scripts/qemu-stream.sh
 ```
-
-QEMU's clock does not follow the host's pacing, so the stream does not overload there; it only shows that the
-commands and the check work.
 
 ## 4. Instruments
 
@@ -293,8 +318,7 @@ arm-zephyr-eabi-gdb build/app-qemu-m33/zephyr/zephyr.elf -ex 'target remote :123
 Breakpoints and watchpoints. The last column says what happened when each was tried on QEMU's gdbstub with a live
 target (`qemu-m33` for the timer path, `qemu-m33-stream` for the stream path, under `kws inject 250` where a drop was
 needed). "Stopped" means it was set and the target stopped on it (or, for `dprintf`, printed). "Set, did not fire"
-means gdb accepted it but that loss never happened on QEMU, so the stop itself is untested; on the board it fires
-only if that loss occurs.
+means gdb accepted it and the counter stayed constant during that run.
 
 | Command | Stops when | Then look at | On QEMU |
 |---|---|---|---|
@@ -352,9 +376,10 @@ Work from the counters first and confirm with one stop. These are the questions;
 1. **Where is the hole?** R lines with `gap=1`, `lost` growing in the S lines, `gap_windows` in `kwshost check`. A
    watch on `'consumer.c'::sched.st.lost_seq` stops at the first counted hole: at that stop `next_seq` still holds
    the first missing seq, and the `seq` argument of `kws_sched_on_frame` is the first frame after the hole.
-2. **Did the device receive those frames?** On the stream path compare the host's `sent` with `rx`
-   (`transport_loss`), and look at `rx_bad` and `rx_ovr`; the watches on `rx_ovr` and `wire.crc` stop where bytes or
-   frames are rejected. A break on `kws_ring_produce_commit` or `kws_ring_produce_drop` with `seq == <first missing
+2. **Did the device receive those frames?** Compare the stream sender's count with `rx` in the final snapshot from
+   section 3.3. A change in `rx_ovr` shows bytes lost at the receive buffer. A change in `wire.crc` shows a CRC
+   failure. If `rx_bad` grew, also inspect `wire.proto`, `wire.size`, `wire.cobs` and `wire.overrun` for the other
+   decoder rejections. A break on `kws_ring_produce_commit` or `kws_ring_produce_drop` with `seq == <first missing
    seq>` (for `commit`, test `r->slots[r->head & r->mask].seq`) shows whether the producer ever handled it.
 3. **Did they enter the ring?** `drop` and the range `dfirst`..`dlast` against the missing seqs, `hwm` against
    `slots=`, `lvl` at the time; `dprintf` on `kws_ring_produce_drop` lists every dropped seq to compare with the hole.
@@ -377,12 +402,16 @@ moment.
 - Earlier board runs of the same tests, with their logs, are in `docs/results/m2.md` ("Slow consumer") and
   `docs/results/m1.md` (the stream at 2x). They record the board's counters under this overload, so read them after
   the episode, as a third column to compare with.
-- Compare both logs:
+- For two manual stream captures with a shell, take the final snapshot from section 3.3 in **each** run. Add
+  `--sent N` to each check below using that run's sender count. For timer input, or a manual stream capture
+  without a final snapshot, run the checks as shown and leave transport loss blank.
 
 ```bash
 cd host
-python -m kwshost check --log before.log [--sent N] ; python -m kwshost check --log after.log [--sent N]
-python -m kwshost report --log before.log --title before ; python -m kwshost report --log after.log --title after
+python -m kwshost check --log ../run-before.log
+python -m kwshost check --log ../run-after.log
+python -m kwshost report --log ../run-before.log --title before
+python -m kwshost report --log ../run-after.log --title after
 ```
 
 - Rerun the harness tests that cover the path (`test_slow_consumer`, `test_dropped_seq_range`,

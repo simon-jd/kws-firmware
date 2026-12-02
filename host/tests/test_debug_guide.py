@@ -5,7 +5,7 @@ longer exists, so a rename in the code fails here instead of leaving the guide w
 - the symbol and function tables of section 4.5: each name is defined in the file its row gives;
 - gdb commands: functions in break/tbreak/dprintf, 'file.c'::statics, struct fields after `kws_ring.`, `r->`,
   `s->`, `sched.`, `wire.` and slot indexing, and every variable in a break condition, dprintf argument, watch or
-  print (a parameter of the breakpoint's function, or a variable at file scope);
+  print (at a function breakpoint, parameters and file-scope names visible from its source file);
 - section 1: the functions in the diagram and in the Code column of its table;
 - every name in backticks that has an underscore occurs in the sources, Kconfig fragments, scripts, host tools or
   board tests;
@@ -70,10 +70,14 @@ def _strip_c_comments(text: str) -> str:
     return re.sub(r"//[^\n]*", " ", text)
 
 
-def _defines(text: str, name: str) -> bool:
-    """`name` is defined at file scope in this C/C++ text: a function body, a variable, or a Zephyr DEFINE macro."""
+def _defines(text: str, name: str, extern_only: bool = False) -> bool:
+    """`name` is defined at file scope in this C/C++ text: a function body, a variable, or a Zephyr DEFINE macro.
+    With `extern_only`, a `static` definition does not count (it is not visible from other files)."""
     text = _strip_c_comments(text)
     n = re.escape(name)
+    if extern_only:
+        # File-local definitions in these sources put the storage class on the declaration line.
+        text = re.sub(r"^.*\bstatic\b.*$", "", text, flags=re.M)
     # Function definition: a line starting at column 0 with `name(`, whose statement opens a body before any `;`.
     for m in re.finditer(rf"^[A-Za-z_][^\n;{{}}]*?\b{n}\s*\(", text, re.M):
         rest = text[m.end():]
@@ -340,8 +344,8 @@ def board_test_problems(guide: str, repo: dict) -> list:
 C_WORDS = {"sizeof", "if", "struct", "unsigned", "int"}
 
 
-def _params(repo: dict, fn: str) -> set:
-    """Parameter names of the definition of function `fn` in the C/C++ sources (empty if it takes none)."""
+def _function_scope(repo: dict, fn: str) -> tuple:
+    """(file, parameter names) of the definition of function `fn` in the C/C++ sources (no names if it takes none)."""
     for rel, text in repo.items():
         if Path(rel).suffix not in SOURCE_SUFFIXES:
             continue
@@ -352,7 +356,7 @@ def _params(repo: dict, fn: str) -> set:
                 n = re.search(r"(\w+)\s*(?:\[[^\]]*\])?\s*$", decl.strip())
                 if n and n.group(1) != "void":
                     names.add(n.group(1))
-            return names
+            return rel, names
     raise AssertionError(f"no definition of {fn}")
 
 
@@ -365,14 +369,16 @@ def _free_names(expr: str) -> set:
     return {m.group(1) for m in re.finditer(r"(?<![\w.>])(?<!->)([A-Za-z_]\w*)", expr)} - C_WORDS
 
 
-def _is_global(repo: dict, name: str) -> bool:
-    return any(_defines(t, name) for rel, t in repo.items() if Path(rel).suffix in SOURCE_SUFFIXES)
+def _is_global(repo: dict, name: str, from_file: str | None = None) -> bool:
+    return any(_defines(t, name, extern_only=from_file is not None and rel != from_file)
+               for rel, t in repo.items() if Path(rel).suffix in SOURCE_SUFFIXES)
 
 
 def _gdb_commands(guide: str) -> list:
     """(context function or None, command) for every gdb command the guide gives: the command column of the
     section 4.6 table (a break row's "Then look at" prints run in that function's frame), the inline `print`
-    commands in that column, and the lines of the code blocks that start with a gdb command."""
+    commands in that column, break/tbreak/dprintf commands in backticks in the running text, and the lines of the
+    code blocks that start with a gdb command."""
     cmds = []
     for row in _table_rows(_section(guide, "4.6 Debugger")):
         own = [c for c in _ticked(row[0]) if re.match(r"(break|tbreak|watch|dprintf) ", c)]
@@ -384,15 +390,20 @@ def _gdb_commands(guide: str) -> list:
     for block in _code_blocks(guide):
         for line in block.splitlines():
             line = line.split("  #")[0].strip()
-            if re.match(r"(print|watch) ", line):
+            if re.match(r"(print|watch|break|tbreak|dprintf) ", line):
                 cmds.append((None, line))
+    prose = re.sub(r"^```[a-z]*\n.*?^```", "", guide, flags=re.M | re.S)
+    for unit in _units(prose):
+        if not unit.startswith("|"):
+            cmds += [(None, c) for c in _ticked(unit) if re.match(r"(?:break|tbreak|dprintf) \w+", c)]
     return cmds
 
 
 def gdb_expression_problems(guide: str, repo: dict) -> list:
-    """Every variable in a gdb condition, dprintf argument, watch or print is a parameter of the function the
-    breakpoint is on, or a variable defined at file scope in the sources; `break <fn> if` conditions and dprintf
-    arguments use the function's own parameter names."""
+    """Every variable in a gdb condition, dprintf argument, watch or print names something gdb can see there.
+    At a breakpoint on a function (its condition, its dprintf arguments, and the prints run in its frame): a
+    parameter of that function, a variable at file scope in that function's own file, or a non-static variable at
+    file scope in any file. Elsewhere: a variable at file scope in any file (gdb finds a static by name too)."""
     probs = []
     for ctx, cmd in _gdb_commands(guide):
         m = re.match(r"(?:break|tbreak) (\w+)(?: if (.*))?$", cmd)
@@ -403,11 +414,13 @@ def gdb_expression_problems(guide: str, repo: dict) -> list:
             fn, expr = d.group(1), d.group(2)
         else:
             fn, expr = ctx, re.sub(r"^(print|watch) ", "", cmd)
-        local = _params(repo, fn) if fn and _is_global(repo, fn) else set()
-        for name in sorted(_free_names(expr)):
-            if name not in local and not _is_global(repo, name):
-                where = f"a parameter of {fn} or " if fn else ""
-                probs.append(f"`{cmd}`: {name} is not {where}a variable in the sources")
+        names = _free_names(expr)
+        if not names:
+            continue
+        rel, params = _function_scope(repo, fn) if fn and _is_global(repo, fn) else (None, set())
+        for name in sorted(names - params):
+            if not _is_global(repo, name, from_file=rel):
+                probs.append(f"`{cmd}`: {name} is out of scope" + (f" in {fn}" if fn else ""))
     return probs
 
 
@@ -681,6 +694,24 @@ def test_a_renamed_breakpoint_parameter_fails(guide, repo):
     assert any("backlog" in p for p in gdb_expression_problems(guide, src))
     bad = _swap(guide, ',seq,r->drop`', ',frame_seq,r->drop`')
     assert any("frame_seq" in p for p in gdb_expression_problems(bad, repo))
+
+
+def test_unrelated_static_cannot_supply_a_breakpoint_parameter(guide, repo):
+    # seq is also a static in producer_timer.c. Renaming ring.c's parameter must invalidate all three uses.
+    path = "lib/kwscore/src/ring.c"
+    signature = "void kws_ring_produce_drop(struct kws_ring *r, uint32_t seq)"
+    start, tail = repo[path].split(signature)
+    body, end = tail.split("\n}", 1)
+    src = {**repo, path: start + re.sub(r"\bseq\b", "frame_number", signature + body) + "\n}" + end}
+    problems = gdb_expression_problems(guide, src)
+    for command in ("dprintf kws_ring_produce_drop,", "print seq`", "break kws_ring_produce_drop if seq =="):
+        assert any(command in p for p in problems), (command, problems)
+
+
+def test_dprintf_checks_parameters_of_its_own_target(guide, repo):
+    bad = _swap(guide, "dprintf kws_ring_produce_drop,", "dprintf kws_ring_produce_commit,")
+    assert any("dprintf kws_ring_produce_commit," in p and "`: seq " in p
+               for p in gdb_expression_problems(bad, repo))
 
 
 def test_a_wrong_watch_or_print_variable_fails(guide, repo):
