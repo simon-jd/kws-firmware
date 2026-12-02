@@ -100,3 +100,22 @@ def test_workflow_follows_ci_sh_and_zephyr_ci():
     if zci.exists():
         images = set(re.findall(r"image: (\S+)", zci.read_text()))
         assert job["container"]["image"] in images, images
+
+
+def test_board_evidence_logs_are_not_ignored():
+    """Board console logs under docs/results are evidence; build logs stay ignored.
+
+    `git check-ignore -q --no-index` exits 0 when a path is ignored and 1 when it is not.
+    The paths need not exist and need not be tracked.
+    """
+    import subprocess
+
+    def ignored(rel: str) -> bool:
+        r = subprocess.run(["git", "check-ignore", "-q", "--no-index", rel], cwd=ROOT)
+        assert r.returncode in (0, 1), r.returncode
+        return r.returncode == 0
+
+    assert not ignored("docs/results/m0/2026-01-01-test_banner.log")
+    assert not ignored("docs/results/m2/2026-01-01T000000Z-x.log")
+    assert ignored("build/logs/ci-host.log")
+    assert ignored("build/board-selftest/m0/x.log")
