@@ -7,14 +7,16 @@
  *    silence so windows stay time-aligned. A frame with an old/duplicate seq at most one window behind
  *    is discarded (seq_old); further behind it starts a new stream (restarts++, warm-up again), e.g. a
  *    new host session from seq 0. Stride boundaries follow seq: they fall on seq % stride == stride - 1.
- *  - advances the window clock (real + silence-filled frames) and reports how many window boundaries
- *    (every `stride` frames) were crossed.
- * At a boundary the caller asks kws_sched_decide(backlog) whether to run inference on the newest window:
- *  - warm-up: fewer than `window` frames seen since start -> KWS_INGEST (not a skip);
- *  - backlog > skip_backlog frames, or an inference is still in flight -> KWS_SKIP (win_skip++);
- *  - otherwise -> KWS_RUN (win_run++), the scheduler marks one inference in flight.
- * Boundaries crossed inside one silence-filled gap beyond the first are windows that can never run;
- * they count as skipped.
+ *  - advances the window clock (real + silence-filled frames, saturating at `window`) and reports how
+ *    many stride boundaries this step crossed (`boundaries`), and how many of those had a full window
+ *    (`full`). A boundary has a full window when, at the frame it falls on, frames since start (real +
+ *    silence) are >= `window`.
+ * The caller passes `full` to kws_sched_decide() for the newest full window:
+ *  - full == 0 -> KWS_INGEST (not a skip). Warm-up boundaries, including ones inside a silence-filled
+ *    gap, are ingest;
+ *  - otherwise full-window boundaries inside that gap, past the newest, can never run, so
+ *    win_skip += full - 1. The newest full window is KWS_SKIP (win_skip++) when backlog > skip_backlog
+ *    or an inference is still in flight, else KWS_RUN (win_run++), and one inference is marked in flight.
  * kws_sched_on_result() closes the in-flight inference and counts a deadline miss when
  * t_result - t_last_rx > deadline (all in the same tick unit, wrap-safe).
  */
@@ -49,6 +51,7 @@ struct kws_frame_verdict {
 	bool discard;        /* old/duplicate seq: do not feed it to the feature pipeline */
 	uint32_t missing;    /* frames to fill with silence before this one */
 	uint32_t boundaries; /* window boundaries crossed by (missing + this frame) */
+	uint32_t full;       /* of those, boundaries with frames since start >= window */
 };
 
 struct kws_sched {
@@ -68,8 +71,10 @@ struct kws_sched {
 
 void kws_sched_init(struct kws_sched *s, uint32_t stride, uint32_t window, uint32_t skip_backlog);
 struct kws_frame_verdict kws_sched_on_frame(struct kws_sched *s, uint32_t seq);
-/* Call once per kws_frame_verdict with boundaries > 0, after the frame has been ingested. */
-enum kws_action kws_sched_decide(struct kws_sched *s, uint32_t boundaries, uint32_t backlog,
+/* Call once per kws_frame_verdict with boundaries > 0, after the frame has been ingested.
+ * `full` is v.full: boundaries whose window was full. 0 is warm-up, so the result is KWS_INGEST.
+ */
+enum kws_action kws_sched_decide(struct kws_sched *s, uint32_t full, uint32_t backlog,
 				 uint32_t last_seq);
 /* Returns true if the result missed its deadline. */
 bool kws_sched_on_result(struct kws_sched *s, uint32_t t_last_rx, uint32_t t_result, uint32_t deadline);

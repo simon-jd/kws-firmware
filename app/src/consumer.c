@@ -235,7 +235,7 @@ static void handle_frame(const struct kws_frame *f)
 	if (v.boundaries > 0U) {
 		uint32_t backlog = kws_ring_level(&kws_ring);
 
-		if (kws_sched_decide(&sched, v.boundaries, backlog, seq) == KWS_RUN) {
+		if (kws_sched_decide(&sched, v.full, backlog, seq) == KWS_RUN) {
 			run_window(seq, t_rx);
 		}
 	}

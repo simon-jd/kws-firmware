@@ -84,11 +84,11 @@ ZTEST(kws_sched, test_restart_on_backward_jump)
 	/* The window has to refill with frames of the new session before anything runs. */
 	for (uint32_t q = 1; q < 99; q++) {
 		v = kws_sched_on_frame(&s, q);
-		zassert_equal(kws_sched_decide(&s, v.boundaries, 0, q), KWS_INGEST, "seq %u", q);
+		zassert_equal(kws_sched_decide(&s, v.full, 0, q), KWS_INGEST, "seq %u", q);
 	}
 	v = kws_sched_on_frame(&s, 99);
 	zassert_equal(v.boundaries, 1);
-	zassert_equal(kws_sched_decide(&s, v.boundaries, 0, 99), KWS_RUN);
+	zassert_equal(kws_sched_decide(&s, v.full, 0, 99), KWS_RUN);
 
 	/* Within one window behind is still a late/duplicate frame. */
 	v = kws_sched_on_frame(&s, 99 - WINDOW + 1);
@@ -121,7 +121,7 @@ ZTEST(kws_sched, test_run_every_stride)
 			continue;
 		}
 		boundaries += v.boundaries;
-		enum kws_action a = kws_sched_decide(&s, v.boundaries, 0, q);
+		enum kws_action a = kws_sched_decide(&s, v.full, 0, q);
 
 		if (a == KWS_RUN) {
 			runs++;
@@ -182,7 +182,7 @@ ZTEST(kws_sched, test_gap_boundaries_count_as_skips)
 	zassert_equal(v.missing, 35);
 	zassert_equal(s.st.lost_seq, 35, "the whole hole is lost, not one stride of it");
 	zassert_equal(v.boundaries, 3);
-	zassert_equal(kws_sched_decide(&s, v.boundaries, 0, WINDOW + 35), KWS_RUN);
+	zassert_equal(kws_sched_decide(&s, v.full, 0, WINDOW + 35), KWS_RUN);
 	zassert_equal(s.st.win_skip, 2, "boundaries inside the gap can never run");
 	zassert_true(kws_sched_window_has_gap(&s, WINDOW + 35));
 	zassert_true(kws_sched_window_has_gap(&s, WINDOW + 33 + WINDOW));
@@ -203,10 +203,53 @@ ZTEST(kws_sched, test_hole_longer_than_window)
 	zassert_equal(s.st.gaps, 1);
 	zassert_equal(s.st.restarts, 0);
 	zassert_equal(v.boundaries, 15);
-	zassert_equal(kws_sched_decide(&s, v.boundaries, 0, WINDOW + 150), KWS_RUN);
+	zassert_equal(kws_sched_decide(&s, v.full, 0, WINDOW + 150), KWS_RUN);
 	zassert_equal(s.st.win_skip, 14);
 	zassert_true(kws_sched_window_has_gap(&s, WINDOW + 150));
 	zassert_false(kws_sched_window_has_gap(&s, WINDOW + 150 + WINDOW), "hole left the window");
+}
+
+/*
+ * Warm-up boundaries are ingest, including ones that fall inside a silence-filled gap.
+ * Stride 10, window 100: seqs 0..49 then 129 crosses 8 boundaries (59..129), but only the
+ * four at 99, 109, 119 and 129 have a full window. run + skip is (proc + lost) / 10 - 9.
+ */
+ZTEST(kws_sched, test_warmup_gap_not_skipped)
+{
+	struct kws_frame_verdict v;
+
+	/* A hole that ends before the window is full crosses boundaries and counts nothing. */
+	feed(0, 20);
+	v = kws_sched_on_frame(&s, 49); /* 20..48 missing; clock ends at 50 */
+	zassert_equal(v.missing, 29);
+	zassert_equal(v.boundaries, 3, "seqs 29, 39 and 49");
+	zassert_equal(v.full, 0, "the hole ends before the window is full");
+	zassert_true(s.clock < WINDOW);
+	zassert_equal(kws_sched_decide(&s, v.full, 0, 49), KWS_INGEST);
+	zassert_equal(s.st.win_skip, 0);
+	zassert_equal(s.st.win_run, 0);
+
+	kws_sched_init(&s, STRIDE, WINDOW, SKIPB);
+	for (uint32_t q = 0; q < 50; q++) {
+		v = kws_sched_on_frame(&s, q);
+		if (v.boundaries > 0U) {
+			zassert_equal(v.full, 0);
+			zassert_equal(kws_sched_decide(&s, v.full, 0, q), KWS_INGEST, "seq %u", q);
+		}
+	}
+	v = kws_sched_on_frame(&s, 129); /* 50..128 missing */
+	zassert_equal(v.missing, 79);
+	zassert_equal(v.boundaries, 8, "seqs 59, 69, ..., 129");
+	zassert_equal(v.full, 4, "seqs 99, 109, 119 and 129");
+	zassert_equal(kws_sched_decide(&s, v.full, 0, 129), KWS_RUN);
+	TC_PRINT("warmup-gap: boundaries=%u full=%u missing=%u run=%u skip=%u proc=%u lost=%u ident=%u\n",
+		 v.boundaries, v.full, v.missing, s.st.win_run, s.st.win_skip, s.st.proc, s.st.lost_seq,
+		 (s.st.proc + s.st.lost_seq) / STRIDE - (WINDOW / STRIDE - 1));
+	zassert_equal(s.st.win_skip, 3, "warm-up boundaries inside the gap are not skips");
+	zassert_equal(s.st.win_run, 1);
+	zassert_equal(s.st.win_run + s.st.win_skip,
+		      (s.st.proc + s.st.lost_seq) / STRIDE - (WINDOW / STRIDE - 1),
+		      "run + skip == (proc + lost) / 10 - 9");
 }
 
 ZTEST(kws_sched, test_deadline_miss)
@@ -280,7 +323,7 @@ ZTEST(kws_sched, test_skip_then_recover)
 			if (t >= p2_settle) {
 				max_backlog_p2 = MAX(max_backlog_p2, backlog);
 			}
-			if (kws_sched_decide(&s, v.boundaries, backlog, q) == KWS_RUN) {
+			if (kws_sched_decide(&s, v.full, backlog, q) == KWS_RUN) {
 				uint32_t t_inf = (t < p2_start) ? 400 : 20;
 
 				if (t < p2_start && kws_sched_window_has_gap(&s, q)) {
@@ -328,7 +371,7 @@ ZTEST(kws_sched, test_stats_invariant)
 			continue;
 		}
 		bool warm = s.clock >= WINDOW;
-		enum kws_action a = kws_sched_decide(&s, v.boundaries, q % 23, q);
+		enum kws_action a = kws_sched_decide(&s, v.full, q % 23, q);
 
 		if (warm) {
 			post_warm += v.boundaries;
@@ -338,6 +381,36 @@ ZTEST(kws_sched, test_stats_invariant)
 		}
 	}
 	zassert_equal(s.st.win_run + s.st.win_skip, post_warm);
+	/* Seq 0 with holes inside the first window: one closed window per stride after warm-up. */
+	zassert_equal(s.st.win_run + s.st.win_skip,
+		      (s.st.proc + s.st.lost_seq) / STRIDE - (WINDOW / STRIDE - 1),
+		      "run + skip == (proc + lost) / 10 - 9");
 	zassert_true(s.st.win_skip > 0);
 	zassert_true(s.st.win_run > 0);
+
+	/* The same identity for one hole [a, a + h) that starts in warm-up and ends before, at or
+	 * past the first full window (the stream above never crosses the end of warm-up in a gap).
+	 */
+	const uint32_t end = 250;
+
+	for (uint32_t a = 1; a < WINDOW; a++) {
+		for (uint32_t h = 1; a + h < end && h < 150; h += 7) {
+			kws_sched_init(&s, STRIDE, WINDOW, SKIPB);
+			for (uint32_t q = 0; q < end; q++) {
+				if (q == a) {
+					q += h;
+				}
+				struct kws_frame_verdict v = kws_sched_on_frame(&s, q);
+
+				if (v.boundaries > 0U && kws_sched_decide(&s, v.full, 0, q) == KWS_RUN &&
+				    (q % 3) != 0) {
+					kws_sched_on_result(&s, 0, 1, 100);
+				}
+			}
+			zassert_equal(s.st.lost_seq, h);
+			zassert_equal(s.st.win_run + s.st.win_skip, end / STRIDE - (WINDOW / STRIDE - 1),
+				      "hole [%u, %u): run %u skip %u", a, a + h, s.st.win_run,
+				      s.st.win_skip);
+		}
+	}
 }
