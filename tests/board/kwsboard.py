@@ -1,8 +1,10 @@
 """Board test harness core: one console API over the FRDM-MCXN947 (serial) or a QEMU build (self-test).
 
-A Target boots an image and yields a Console. Every console line is kept and written to the test's log
-file (docs/results/<milestone>/<stamp>-<test>.log on the board, build/board-selftest/... on QEMU;
-stamp = session start, UTC, YYYY-MM-DDTHHMMSSZ, with -2, -3 when the name is taken).
+A Target boots an image and yields a Console. Every console line is kept bare (in `lines`) and written
+to the test's log with the UTC time it arrived, `HH:MM:SS.mmm`, in front of the device text. Notes are
+`# HH:MM:SS.mmm <text>`. The log file is docs/results/<milestone>/<stamp>-<test>.log on the board and
+build/board-selftest/... on QEMU (stamp = session start, UTC, YYYY-MM-DDTHHMMSSZ, with -2, -3 when the
+name is taken).
 """
 from __future__ import annotations
 
@@ -122,14 +124,46 @@ def milestone_name(module_name: str) -> str:
     return mod.split("_")[1] if mod.startswith("test_m") else "misc"
 
 
-class Console:
-    """Lines from a target, with helpers. `source` is a queue of decoded lines filled by a reader thread."""
+def format_host_time(host_time: float) -> str:
+    """UTC `HH:MM:SS.mmm` for a host epoch time. Milliseconds are truncated, not rounded."""
+    dt = datetime.fromtimestamp(host_time, timezone.utc)
+    return f"{dt.strftime('%H:%M:%S')}.{dt.microsecond // 1000:03d}"
 
-    def __init__(self, source: "queue.Queue[str]", write, log_path: Path):
+
+def _queued_line(item) -> tuple[float, str]:
+    """`(host time, device line)` as the reader queued it.
+
+    A bare string was queued by a host test: stamp it when it is read. The device
+    text is unchanged either way.
+    """
+    if (
+        isinstance(item, tuple)
+        and len(item) == 2
+        and isinstance(item[1], str)
+        and isinstance(item[0], (int, float))
+        and not isinstance(item[0], bool)
+    ):
+        return float(item[0]), item[1]
+    return time.time(), item
+
+
+class Console:
+    """Lines from a target, with helpers.
+
+    `source` is a queue filled by a reader thread with `(host_time, line)`, the host
+    time taken when the line arrived. Host tests queue a bare string; that string is
+    stamped when it is read. `lines` is the device text. `times` is the host epoch
+    time of each line, in the same order. The log line is `HH:MM:SS.mmm <device line>`
+    (UTC). A note is `# HH:MM:SS.mmm <text>`.
+    """
+
+    def __init__(self, source: "queue.Queue[str | tuple[float, str]]", write, log_path: Path):
         self.q = source
         self._back: list[str] = []
         self._write = write
         self.lines: list[str] = []
+        self.times: list[float] = []
+        self.requests: list[tuple[float, str]] = []  # (host time, command) of every command() sent
         log_path.parent.mkdir(parents=True, exist_ok=True)
         self.log_path = log_path
         self.log = open(log_path, "a", buffering=1)
@@ -139,15 +173,16 @@ class Console:
 
     def note(self, text: str) -> None:
         """A harness annotation in the log (prefixed '#', ignored by the parsers)."""
-        self.log.write(f"# {time.strftime('%H:%M:%S')} {text}\n")
+        self.log.write(f"# {format_host_time(time.time())} {text}\n")
 
     def drain_as_notes(self, label: str) -> None:
         """Log lines already queued as notes. Do not wait, and do not leave them readable."""
         while True:
             try:
-                line = self.q.get_nowait()
+                item = self.q.get_nowait()
             except queue.Empty:
                 return
+            _arrived, line = _queued_line(item)
             self.note(f"{label}: {line}")
 
     def unread(self, line: str) -> None:
@@ -158,11 +193,13 @@ class Console:
         if self._back:
             return self._back.pop()
         try:
-            line = self.q.get(timeout=max(0.01, timeout))
+            item = self.q.get(timeout=max(0.01, timeout))
         except queue.Empty:
             return None
+        host_time, line = _queued_line(item)
         self.lines.append(line)
-        self.log.write(line + "\n")
+        self.times.append(host_time)
+        self.log.write(f"{format_host_time(host_time)} {line}\n")
         return line
 
     def read_until(self, pred, timeout: float) -> list[str]:
@@ -188,6 +225,7 @@ class Console:
         return got
 
     def command(self, cmd: str) -> None:
+        self.requests.append((time.time(), cmd))
         self.note(f"> {cmd}")
         self._write(f"{cmd}\r".encode())
 
@@ -252,7 +290,8 @@ class Console:
         return rec["w"], rec["vals"]
 
 
-def _pump(read_line, q: "queue.Queue[str]", stop: threading.Event) -> None:
+def _pump(read_line, q: "queue.Queue[tuple[float, str]]", stop: threading.Event) -> None:
+    """Queue `(host time, line)` when the newline is read, not when a test consumes it."""
     buf = b""
     while not stop.is_set():
         try:
@@ -264,7 +303,7 @@ def _pump(read_line, q: "queue.Queue[str]", stop: threading.Event) -> None:
         buf += chunk
         while b"\n" in buf:
             raw, buf = buf.split(b"\n", 1)
-            q.put(raw.decode(errors="replace").rstrip("\r"))
+            q.put((time.time(), raw.decode(errors="replace").rstrip("\r")))
 
 
 class QemuTarget:
@@ -284,7 +323,7 @@ class QemuTarget:
         if not (self.build_dir / "zephyr/zephyr.elf").exists():
             raise FileNotFoundError(f"{self.build_dir}: not built")
         self._stop = threading.Event()
-        q: "queue.Queue[str]" = queue.Queue()
+        q: "queue.Queue[tuple[float, str]]" = queue.Queue()
         self.proc = subprocess.Popen(["west", "build", "-d", str(self.build_dir), "-t", "run"], cwd=ROOT,
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         threading.Thread(target=_pump, args=(self.proc.stdout.readline, q, self._stop), daemon=True).start()
@@ -360,7 +399,7 @@ class BoardTarget:
         self._stop = threading.Event()
         self.serial = serial.Serial(self.port, self.baud, timeout=0.1)
         self.serial.reset_input_buffer()
-        q: "queue.Queue[str]" = queue.Queue()
+        q: "queue.Queue[tuple[float, str]]" = queue.Queue()
         self._reader = threading.Thread(target=_pump, args=(self.serial.readline, q, self._stop), daemon=True)
         self._reader.start()
         return Console(q, self.serial.write, log_path)

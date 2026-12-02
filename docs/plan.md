@@ -406,7 +406,9 @@ As built:
   1000), last-frame-to-result latency P50/P99/max, deadline miss ratio, peak RAM (static + TFLM arena + stack
   watermarks), on-board labels vs `expected_results.csv`, on-board features vs host features (`kws features`).
 - [ ] Slow consumer: `kws inject` 50/120/250 ms for 30 s each → verify drops/skips follow the written policy; measure
-  the time from `inject 0` until backlog ≤ 1 stride and no more misses.
+  the time from `inject 0` until backlog ≤ 1 stride and no more misses. `test_slow_consumer` notes that measurement
+  as `recovery_ms=<device ms> host_recovery_s=<host s>` for `docs/results/m2.md` (`recovery_ms` from the R lines,
+  `host_recovery_s` from the host clock).
 - [ ] `docs/results/m2.md` + one-page design trade-offs draft. Commit `h2: milestone 2 real-time measurements`.
 - [ ] The on-board debugging episode is *not* done here (Task 14).
 
@@ -420,7 +422,7 @@ As built:
   needs a switchable hub or a manual unplug: if neither, write the steps and mark that row `pending manual`.
 - [ ] `docs/results/m3.md`. Commit `h2: milestone 3 upgrade and recovery`.
 
-As built before the board (commit `h2: upgrade self-test and SMP (host side)`), so the boxes above are only on-board runs:
+As built before the board (commit `h2: upgrade self-test and SMP (host side)`):
 - Self-test verdict in `lib/kwscore` (`kws/selftest.h`, ztest `kws.core.selftest`); app glue `app/src/selftest.c`
   in the report thread: first 30 non-gap windows vs `expected_top.inc` (generated from `app/audio/expected_results.csv`),
   max 2 mismatches; prints `KWS U st=pass|fail ... act=confirmed|reboot|none`; `kws selftest` re-prints it.
@@ -433,6 +435,12 @@ As built before the board (commit `h2: upgrade self-test and SMP (host side)`), 
   through `KWS_VERSION_FILE` (environment, because sysbuild does not forward `app_*` CMake variables).
 - QEMU: twister `kws.app.selftest_pass` / `kws.app.selftest_fault` pass; the board test `test_selftest_verdict` passes
   on QEMU; `test_upgrade_and_revert` (upload 0.1.1 → confirm → reset survives → upload 0.1.2 → fail → revert) is board-only.
+- Reboot times are recorded by the harness. `test_upgrade_and_revert` notes
+  `reboot <label>: banner_s=<host s> verdict_s=<host s>` for the SMP upgrade reset, the plain reset, the reboot of
+  the faulty image and the revert (host time from the reset, or from smpmgr returning, to the V line and to the U
+  verdict). `<=` instead of `=` marks a line that came after a `kws version` / `kws selftest` request: the boot
+  banner or the verdict may have printed before the console was reopened, so that time is an upper bound.
+- Reset during an upgrade (via the debugger) and power-loss recovery remain open board checks.
 
 ### Task 13: Milestone 4 — CPU vs Neutron NPU [board]
 

@@ -14,7 +14,11 @@ Flow:
 """
 from __future__ import annotations
 
+import time
+
 import pytest
+from checks import reboot_times
+from kwsboard import record
 
 pytestmark = [pytest.mark.m3]
 
@@ -33,6 +37,32 @@ def _after_smp_reset(ctx, log_path, timeout=SELFTEST_S):
     """The console is reopened after smpmgr has reset the target: the banner may already be gone."""
     con = ctx.target.attach(log_path)
     return con, con.version(timeout=timeout)
+
+
+def _note_reboot(con, label: str, t_action: float) -> None:
+    """Host time from the reboot action to the V line and the decided U line.
+
+    `<=` marks a line that came after a `kws version` / `kws selftest` request: it may be the
+    reply, because the boot banner or the verdict printed before the console was reopened
+    (after smpmgr's reset), so the time is an upper bound.
+    """
+    assert len(con.times) == len(con.lines)
+    got = reboot_times(t_action, list(zip(con.times, con.lines)), con.requests)
+    assert got is not None, (
+        f"reboot {label}: no V line and decided U line after the action (last: {con.lines[-3:]})"
+    )
+    banner = f"banner_s{'<=' if got.banner_requested else '='}{got.banner_s:.3f}"
+    verdict = f"verdict_s{'<=' if got.verdict_requested else '='}{got.verdict_s:.3f}"
+    con.note(f"reboot {label}: {banner} {verdict}")
+
+
+def _last_verdict_time(con) -> float:
+    """Host time of the latest decided U line (st=running is not a verdict)."""
+    for arrived, line in zip(reversed(con.times), reversed(con.lines)):
+        u = record(line, "U")
+        if u is not None and u["st"] != "running":
+            return arrived
+    raise AssertionError(f"no decided U line in {con.lines[-3:]}")
 
 
 def test_selftest_verdict(ctx, boot):
@@ -64,31 +94,40 @@ def test_upgrade_and_revert(ctx, boot, log_path):
 
         # good upgrade: test mode -> self-test -> confirmed
         ctx.target.smp("upgrade", str(nxt))
+        t_upgrade = time.time()  # smpmgr has returned; the reset was the last step
         con, v = _after_smp_reset(ctx, log_path)
         assert v["fw"] == NEXT, v
         u = con.selftest(SELFTEST_S)
         assert (u["st"], u["act"], u.get("err")) == ("pass", "confirmed", 0), u
+        _note_reboot(con, "smp-upgrade", t_upgrade)
         con.close()
 
         # the confirmed upgrade survives a reset
         con = ctx.target.attach(log_path)
+        t_reset = time.time()
         ctx.target.reset()
         v = con.banner(timeout=SELFTEST_S)
         assert v["fw"] == NEXT, v
-        assert con.selftest(SELFTEST_S)["act"] == "none"
+        u = con.selftest(SELFTEST_S)
+        assert u["act"] == "none"
+        _note_reboot(con, "reset", t_reset)
         con.note(f"smp upgrade {fault}")
         con.close()
 
         # faulty upgrade: fails its self-test, reboots unconfirmed, MCUboot reverts to NEXT
         ctx.target.smp("upgrade", str(fault))
+        t_fault = time.time()
         con, v = _after_smp_reset(ctx, log_path)
         assert v["fw"] == FAULT, v
         u = con.selftest(SELFTEST_S)
         assert (u["st"], u["act"]) == ("fail", "reboot"), u
+        _note_reboot(con, "fault", t_fault)
+        t_revert = _last_verdict_time(con)  # the fail verdict is what reboots into the revert
         v = con.banner(timeout=SELFTEST_S)  # after the revert swap
         assert v["fw"] == NEXT, f"no revert: {v}"
         u = con.selftest(SELFTEST_S)
         assert (u["st"], u["act"]) == ("pass", "none"), u
+        _note_reboot(con, "revert", t_revert)
         con.close()
     finally:
         ctx.target.flashed = None  # the board no longer holds the base image

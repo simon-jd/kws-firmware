@@ -4,7 +4,16 @@ from __future__ import annotations
 import time
 
 import pytest
-from checks import STRIDE, invariants, invariants_all, labels, timing
+from checks import (
+    STRIDE,
+    invariants,
+    invariants_all,
+    labels,
+    overload_recovery,
+    r_baseline,
+    recovery_failure,
+    timing,
+)
 from kwsboard import record
 from kwshost.constants import CLIP_WINDOWS, FE_COEFFS, FE_COLUMNS
 
@@ -171,26 +180,50 @@ def test_features_dump_keeps_deadline(ctx, boot):
     assert len(again["vals"]) == FEATURE_VALUES, f"{len(again['vals'])} values, want {FEATURE_VALUES}"
 
 
+def _overload_from(con, t_inject0, baseline):
+    """R records in arrival order, and the index of the first one at or after `kws inject 0`."""
+    assert len(con.times) == len(con.lines)
+    records = []
+    inject0_index = None
+    for arrived, line in zip(con.times, con.lines):
+        rec = _r_of(line)
+        if rec is None:
+            continue
+        if inject0_index is None and arrived >= t_inject0:
+            inject0_index = len(records)
+        records.append(rec)
+    if inject0_index is None:
+        inject0_index = len(records)
+    return overload_recovery(records, inject0_index, baseline), records
+
+
 @pytest.mark.parametrize("delay_ms", [50, 120, 250])
 def test_slow_consumer(ctx, boot, delay_ms):
-    """`kws inject <ms>` for a while, then 0: drops/skips follow the policy and the backlog drains."""
+    """`kws inject <ms>` for a while, then 0: drops/skips follow the policy and the backlog drains.
+
+    The recovery time is a measurement, noted for docs/results/m2.md. No numeric bound.
+    """
     hold = 30.0 if not ctx.qemu else 5.0
     con = boot()
     con.banner()
     con.read_until(lambda l: "KWS R w=2 " in l, timeout=60)
     lines = con.collect(2.0)
     inf_us = timing(lines)["inf_p50_us"] or 0
+    baseline = r_baseline([r for line in lines if (r := _r_of(line)) is not None])
     con.command(f"kws inject {delay_ms}")
     con.collect(hold)
     loaded = con.stats()
+    t_inject0 = time.time()
     con.command("kws inject 0")
     # recovered: backlog at most one stride and no new misses between two S lines
     recovered, prev = None, loaded
+    recovered_at = None
     for _ in range(60):
         line = con.read_until(lambda l: _s_of(l, con.note) is not None, timeout=30)[-1]
         s = _s_of(line)
         if s["lvl"] <= STRIDE and s["miss"] == prev["miss"] and s["drop"] == prev["drop"]:
             recovered = s
+            recovered_at = con.times[-1]
             break
         prev = s
     assert recovered is not None, f"no recovery after inject 0 (last S {prev})"
@@ -203,6 +236,22 @@ def test_slow_consumer(ctx, boot, delay_ms):
         assert loaded["skip"] + loaded["drop"] > 0, f"overloaded but nothing skipped or dropped: {loaded}"
     else:
         assert loaded["drop"] == 0, f"not overloaded ({inf_us} us + {delay_ms} ms) but frames dropped: {loaded}"
+
+    # Device time needs ten settled windows after inf_us is back. The S line can
+    # arrive while latency is still falling, so keep reading until those windows
+    # are in the log. host_recovery_s stops at the S line accepted above.
+    found, records = _overload_from(con, t_inject0, baseline)
+    if found is None and baseline is not None:
+        end = time.monotonic() + 30
+        while found is None and time.monotonic() < end:
+            if con.readline(max(0.01, end - time.monotonic())) is None:
+                continue
+            found, records = _overload_from(con, t_inject0, baseline)
+    assert found is not None, recovery_failure(records)
+    assert recovered_at is not None
+    host_recovery_s = recovered_at - t_inject0
+    assert found.recovery_ms is not None and host_recovery_s is not None
+    con.note(f"recovery_ms={found.recovery_ms:.3f} host_recovery_s={host_recovery_s:.3f}")
 
 
 def _s_of(line: str, note=None) -> dict | None:

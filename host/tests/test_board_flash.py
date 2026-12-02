@@ -27,7 +27,7 @@ _NEW_U = "KWS U st=pass checked=30 bad=0 first_bad_w=-1 got=0 want=0 act=confirm
 # The image an earlier upgrade left in slot 0. Same shape, different firmware and verdict.
 _STALE_V = "KWS V fw=0.1.1 git=be2cb6732e04 slot=0 img=confirmed clk=150000000 model=1a2b3c4d"
 _STALE_U = "KWS U st=pass checked=11 bad=0 first_bad_w=-1 got=0 want=0 act=none err=0"
-_NOTE = re.compile(r"^# \d{2}:\d{2}:\d{2} during flash: ")
+_NOTE = re.compile(r"^# \d{2}:\d{2}:\d{2}\.\d{3} during flash: ")
 
 
 class _Board(kwsboard.BoardTarget):

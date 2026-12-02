@@ -8,6 +8,7 @@ when that file already exists. One test still has one path, so every Console it 
 
 import importlib.util
 import queue
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -117,7 +118,13 @@ def test_one_session_appends_every_console_to_one_file(tmp_path):
     second = ["KWS V fw=0.1.1 slot=1", "KWS U st=pass act=confirmed"]
     _write_console(path, first)
     _write_console(path, second)
-    assert path.read_text().splitlines() == first + second
+    # Each device line is stored bare in Console.lines and written with a UTC arrival prefix.
+    body = []
+    for line in path.read_text().splitlines():
+        m = re.match(r"^(\d{2}:\d{2}:\d{2}\.\d{3}) (.*)$", line)
+        assert m, line
+        body.append(m.group(2))
+    assert body == first + second
     stamped = kwsboard.session_stamp(now)
     assert not (path.parent / f"{stamped}-test_upgrade_and_revert-2.log").exists()
 
