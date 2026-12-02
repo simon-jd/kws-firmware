@@ -633,7 +633,7 @@ see Interfaces), with the NPU rows of `docs/results/m4.md` marked not measured.
 
 ### Task 14: User debugging episode preparation and review page [host, last]
 
-- [ ] `docs/review/debug-episode-guide.md`: how to reproduce an overload sequence gap with the same clip (commands),
+- [x] [Debugging guide](review/debug-episode-guide.md) covers how to reproduce an overload sequence gap with the same clip (commands),
   what instrumentation exists (counters, first/last dropped seq, timestamps, `kws stats`, ring head/tail symbols to
   watch, breakpoints and watchpoints to set with pyocd gdbserver / LinkServer + `west debug`), how to decide receive vs
   queue vs inference, and how to rerun the same audio after a fix and compare accounting.
