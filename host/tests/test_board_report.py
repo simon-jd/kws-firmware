@@ -2,11 +2,13 @@
 
 The inference thread posts one message per result (S field `run` counts results since boot) and an S message after
 every KWS_STATS_EVERY-th result, plus one per `kws stats`. The report thread, lowest in priority, prints them in
-order; a message that does not fit its queue is counted in rep_lost. Under overload (path 2 at 2x) the report thread
-may not run until the load stops, so rep_lost can be non-zero there; what must hold is printed + rep_lost == posted.
-On the board, path 2 at 2x over the VCOM printed 45 R and 5 S lines with run=120, rep_lost=82: 45 + 5 + 82 = 120 + 12.
+order; a post that finds the queue full waits for a slot (KWS_REPORT_WAIT_MS), and a message for which none frees in
+time is counted in rep_lost. report_errors checks printed + rep_lost == posted. Before posts waited, path 2 at 2x over
+the VCOM printed 45 R and 5 S lines with run=120, rep_lost=82 (45 + 5 + 82 = 120 + 12): balanced, but 82 results lost,
+which is why test_stream_2x also requires rep_lost == 0 (the last test here keeps it so).
 """
 
+import ast
 import sys
 from pathlib import Path
 
@@ -61,3 +63,22 @@ def test_lines_of_an_earlier_boot_do_not_count():
     lines, s = _log(120, 12, 120, 0)
     earlier = [V, *(_r(w) for w in range(7)), _s(7, 0)]
     assert checks.report_errors(earlier + lines, s) == []
+
+
+def _calls(fn, name):
+    return [n for n in ast.walk(fn) if isinstance(n, ast.Call) and getattr(n.func, "id", None) == name]
+
+
+def test_the_2x_board_test_requires_no_lost_result():
+    """test_stream_2x applies the per-line accounting with rep_lost == 0 (recovered left at its default True) to the
+    final S line and to every S line, and also checks report_errors."""
+    src = (ROOT / "tests" / "board" / "test_m1_input.py").read_text()
+    fn = next(n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "test_stream_2x")
+    for name in ("invariants", "invariants_all"):
+        calls = _calls(fn, name)
+        assert calls, f"test_stream_2x does not call {name}"
+        for c in calls:
+            relaxed = [k for k in c.keywords if k.arg == "recovered"]
+            assert not relaxed, f"test_stream_2x passes recovered= to {name} (line {c.lineno})"
+            assert len(c.args) <= 2, f"test_stream_2x passes recovered positionally to {name} (line {c.lineno})"
+    assert _calls(fn, "report_errors"), "test_stream_2x does not check report_errors"

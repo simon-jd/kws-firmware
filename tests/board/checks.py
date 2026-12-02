@@ -64,9 +64,9 @@ def report_errors(lines, s: dict, requested: int = 0) -> list[str]:
 
     `s` is the final S line (the last message posted). The inference thread posts one message per result (`run`
     counts them), an S message after every KWS_STATS_EVERY-th result and one per `kws stats` (`requested`); the
-    report thread prints them, and a message that does not fit its queue is counted in rep_lost. The R and S lines
-    after the last V line plus rep_lost must make up exactly the messages posted, so no result goes missing
-    uncounted even when the report thread falls behind.
+    report thread prints them, and a message for which no queue slot freed within KWS_REPORT_WAIT_MS is counted in
+    rep_lost. The R and S lines after the last V line plus rep_lost must make up exactly the messages posted, so no
+    result goes missing uncounted even when the report thread falls behind.
     """
     start = max((i for i, line in enumerate(lines) if record(line, "V") is not None), default=-1) + 1
     log = parse_lines(lines[start:])

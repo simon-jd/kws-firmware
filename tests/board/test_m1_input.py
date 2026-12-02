@@ -349,20 +349,21 @@ def test_timestamps_after_idle(ctx, boot, clip_pcm):
 @pytest.mark.board_only
 def test_stream_2x(ctx, boot, clip_pcm):
     """Path 2 at 2x for 10 s: shows where loss happens. Transport loss = sent - rx; ring loss = drop; windows the
-    scheduler leaves out = skip; report lines that did not fit the report queue = rep_lost.
+    scheduler leaves out = skip.
 
-    At 2x a window comes every 50 ms and one inference takes about 58 ms, so the inference thread always has
-    work: the scheduler skips windows, and the report thread (lowest priority) may not run until the stream
-    stops. Report lines lost then are a counted loss, not an error here (the 1x tests require none). What must
-    hold: the accounting rules on every S line, and every result printed or counted (report_errors).
+    At 2x a window comes every 50 ms and an inference takes longer (57.7 ms with no bytes arriving, more while they
+    do), so the inference thread always has work and the scheduler skips windows: the written policy. A result,
+    once computed, is not lost: the report thread prints while a post waits for a queue slot, so rep_lost must stay
+    0 here as in the 1x tests (the accounting rules on every S line), and every message the device posted must be
+    on the console (report_errors).
     """
     con, st, lines, s, sent = _stream_session(ctx, boot, clip_pcm, 2.0, 10.0)
     transport = sent - s["rx"]
     con.note(f"2x: sent {st.frames} (+{sent - st.frames} at 1x for the final count) transport_loss {transport} "
              f"ring_drop {s['drop']} skip {s['skip']} report_lost {s['rep_lost']} rx_bad {s['rx_bad']} "
              f"rx_ovr {s['rx_ovr']}")
-    assert not invariants(s, transport=True, recovered=False), invariants(s, transport=True, recovered=False)
-    errs = invariants_all(con.lines, transport=True, recovered=False)
+    assert not invariants(s, transport=True), invariants(s, transport=True)
+    errs = invariants_all(con.lines, transport=True)
     assert not errs, errs
     errs = report_errors(con.lines, s, requested=1 if con.shell else 0)
     assert not errs, errs
