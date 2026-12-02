@@ -261,6 +261,22 @@ ZTEST(kws_sched, test_warmup_gap_not_skipped)
 	zassert_equal(s.st.win_run + s.st.win_skip,
 		      (s.st.proc + s.st.lost_seq) / STRIDE - (WINDOW / STRIDE - 1),
 		      "run + skip == (proc + lost) / 10 - 9");
+
+	/* Starts at seq 5, so the warm-up count includes phase0. 5..54, then 159 (55..158 missing):
+	 * boundaries at 59..159 (11), full from 109 (6). run + skip is still (proc + lost) / 10 - 9.
+	 */
+	kws_sched_init(&s, STRIDE, WINDOW, SKIPB);
+	feed(5, 55); /* seqs 5..54 */
+	v = kws_sched_on_frame(&s, 159); /* 55..158 missing */
+	zassert_equal(v.missing, 104);
+	zassert_equal(v.boundaries, 11, "seqs 59, 69, ..., 159");
+	zassert_equal(v.full, 6, "seqs 109, 119, 129, 139, 149 and 159");
+	zassert_equal(kws_sched_decide(&s, v.full, 0, 159), KWS_RUN);
+	zassert_equal(s.st.win_skip, 5, "warm-up boundaries inside the gap are not skips");
+	zassert_equal(s.st.win_run, 1);
+	zassert_equal(s.st.win_run + s.st.win_skip,
+		      (s.st.proc + s.st.lost_seq) / STRIDE - (WINDOW / STRIDE - 1),
+		      "run + skip == (proc + lost) / 10 - 9");
 }
 
 ZTEST(kws_sched, test_deadline_miss)
