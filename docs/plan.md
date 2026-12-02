@@ -134,8 +134,10 @@ KWS V fw=<semver> git=<sha> slot=<0|1> img=<confirmed|test> clk=<hz> model=<sha8
 KWS R w=<win> seq=<last frame seq> top=<idx> lbl=<name> score=<int8> t_last=<us> t_res=<us> inf_us=<us> gap=<0|1> miss=<0|1>
 KWS S rx= proc= drop= lvl= lost= hwm= run= skip= miss= ram_arena= stack_min= rx_bad= rx_ovr= old= rst= rep_lost= dfirst= dlast=
 KWS E <text>
+KWS I stream=ready
 ```
 `KWS E <text>` is free text, a device-side failure. `#` lines in harness logs are notes the parsers skip.
+`KWS I stream=ready` is printed once, by stream images only, when the stream UART's RX is enabled; the host must not send before it.
 
 Memory layout (internal 2 MB flash, 8 KB sectors; replaces the board default 80 K + 2×984 K; as built in Task 2, MCUboot mode swap-using-offset):
 
@@ -311,7 +313,8 @@ As built:
 - S line gained `rx_bad rx_ovr old rst` and `dfirst`/`dlast` (first and newest dropped seq since boot or the last
   `kws reset`, 0 when `drop` is 0); `rx_bad`/`rx_ovr` are cumulative (`kws reset` keeps them).
 - `bash scripts/qemu-stream.sh`: streams the clip twice (seq 0..1199, then a restart at 0) with garbage and a
-  broken-CRC frame in between. Result: 147/147 labels match (max diff 2), rx=1800 = proc+drop+lvl, lost=drop=9,
+  broken-CRC frame in between. It waits for `KWS I stream=ready` after the banner before opening the stream pty
+  for writing. Result: 147/147 labels match (max diff 2), rx=1800 = proc+drop+lvl, lost=drop=9,
   rx_bad=2, rst=1, old=0 at about 23.6 kB/s.
 
 ### Task 8: Board test harness [host]

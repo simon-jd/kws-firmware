@@ -120,3 +120,21 @@ def test_harness_notes_are_skipped():
         "   # 12:00:01 during flash: KWS Q what=1",
     ])
     assert ([v["fw"] for v in log.v], log.r, log.malformed, log.other) == (["0.1.0"], [], 0, 0)
+
+
+def test_stream_ready_line_is_ignored():
+    """`KWS I stream=ready` is start-up information: not a record and not malformed.
+
+    An ignored line counts in `other`, the same as an F row. The V, R and S
+    records match the same log without the I line, and `other` is one higher.
+    """
+    base = [
+        "KWS V fw=0.1.0 git=be2cb6732e04 slot=0 img=confirmed clk=150000000 model=1a2b3c4d",
+        "KWS R w=0 seq=99 top=2 lbl=yes score=97 t_last=990000 t_res=1003000 inf_us=9000 gap=0 miss=0",
+        "KWS S rx=120 proc=118 drop=0 lvl=2 lost=0 hwm=4 run=3 skip=0 miss=1",
+    ]
+    plain = parse_lines(base)
+    with_i = parse_lines([base[0], "KWS I stream=ready", *base[1:]])
+    assert with_i.malformed == 0
+    assert (with_i.v, with_i.r, with_i.s) == (plain.v, plain.r, plain.s)
+    assert with_i.other == plain.other + 1

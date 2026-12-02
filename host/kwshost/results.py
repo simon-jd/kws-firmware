@@ -1,4 +1,4 @@
-"""Parser for the device output lines (KWS V / R / S / U / E) and latency statistics."""
+"""Parser for the device output lines (KWS V / R / S / U / E; F and I are ignored) and latency statistics."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ _REQUIRED = {
     "U": {"st", "checked", "bad", "act"},  # upgrade self-test verdict
 }
 _STR = {"fw", "git", "img", "model", "clip", "lbl", "st", "act"}
-_IGNORED = {"F"}  # feature dump rows (shell `kws features`), read by the board tests directly
+_IGNORED = {"F", "I"}  # F: feature dump rows (shell `kws features`); I: start-up information. Read by the board tests directly
 
 
 @dataclass

@@ -3,7 +3,8 @@
     bash scripts/qemu-stream.sh [build dir]
 
 QEMU's uart1 is a host pty (mps2 board.cmake); the app reads wire frames from it. This script
-  1. starts QEMU, finds the pty in QEMU's output and waits for the KWS V banner;
+  1. starts QEMU, finds the pty in QEMU's output, waits for the KWS V banner,
+     then for `KWS I stream=ready` before writing;
   2. session 1: streams the known clip once (1200 frames, seq 0..1199) at 10 ms per frame;
   3. writes garbage bytes and a frame with a broken CRC (must be counted as rx_bad, never fed);
   4. session 2: a new sender from seq 0 again (must be a stream restart, not 600 'old' frames);
@@ -71,6 +72,7 @@ def main() -> int:
     try:
         pty = wait_for(PTY_RE, 60).group(1)
         wait_for(re.compile(r"KWS V "), 60)
+        wait_for(re.compile(r"KWS I stream=ready"), 60)
         with serial.Serial(pty, timeout=0.1, write_timeout=5) as port:
             s1 = FrameSender(port).send_pcm(pcm)
             port.write(b"\x00garbage\x17\x42\x00")

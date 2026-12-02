@@ -30,7 +30,9 @@ def _open_stream(ctx, boot):
     """Boot the stream image.
 
     Returns (console, stream tty, banner fields, time.monotonic() when the V line was read).
-    QEMU's pty is the stream port.
+    QEMU's pty is the stream port. Returns only after `KWS I stream=ready`, so the
+    caller does not write before RX is enabled. `banner_mono` stays the time the
+    V line was read.
     """
     if not (ctx.stream_build_dir / "zephyr/zephyr.elf").exists():
         pytest.skip(f"stream image not built: {ctx.stream_build_dir} (scripts/build.sh frdm-stream)")
@@ -45,6 +47,7 @@ def _open_stream(ctx, boot):
         time.sleep(0.2)
     if not port_name:
         pytest.fail("no stream tty (CDC ACM did not enumerate?): see scripts/board-detect.sh")
+    con.stream_ready(timeout=60)  # the firmware's RX is on: only now may the host write
     return con, port_name, banner, banner_mono
 
 

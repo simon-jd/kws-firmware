@@ -186,6 +186,19 @@ class Console:
         line = self.read_until(lambda l: V_RE.search(l) is not None, timeout)[-1]
         return kv(V_RE.search(line).group(1))
 
+    def stream_ready(self, timeout: float = 60.0) -> None:
+        """Block until the firmware has enabled stream RX (`KWS I stream=ready`).
+
+        The stream image prints that line once, after `uart_irq_rx_enable`. The host
+        must not write a frame before this returns. Raises TimeoutError otherwise.
+        """
+        try:
+            self.read_until(lambda line: "KWS I stream=ready" in line, timeout)
+        except TimeoutError as exc:
+            raise TimeoutError(
+                f"no 'KWS I stream=ready' within {timeout}s; stream RX was not enabled ({exc})"
+            ) from exc
+
     def selftest(self, timeout: float = 60.0, poll: float = 5.0) -> dict:
         """The decided self-test verdict (KWS U line, st=pass|fail) of the running image.
 
