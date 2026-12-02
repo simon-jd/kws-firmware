@@ -168,8 +168,16 @@ On QEMU, start the stream image in terminal 1. In terminal 2, use the pty named 
 # (QEMU) terminal 1: console, logged
 bash scripts/build.sh qemu-m33-stream
 west build -d build/app-qemu-m33-stream -t run 2>&1 | tee build/logs/stream-run.log
+```
+
+QEMU polls for an open stream pty. Hold it open in terminal 2 and wait 1.5 seconds before sending, as the QEMU
+harness does. This gives QEMU time to connect before the first paced write.
+
+```bash
 # (QEMU) terminal 2, once terminal 1 prints KWS I stream=ready
 read -rp 'Stream pty printed by QEMU: ' port
+exec {streamfd}<>"$port"
+sleep 1.5
 (cd host && python -m kwshost send --port "$port" --clip ../app/audio/clip.bin --rate 2.0)
 ```
 
@@ -180,6 +188,7 @@ above. In terminal 2, compare the checker's `last S:` counters with that final r
 # (QEMU) terminal 2
 read -rp 'Frame count printed by send: ' N
 (cd host && python -m kwshost check --log ../build/logs/stream-run.log --sent "$N")
+exec {streamfd}>&-
 ```
 
 Quit QEMU in terminal 1 with Ctrl-a x before starting the harness. The pty may stall on the first write and
