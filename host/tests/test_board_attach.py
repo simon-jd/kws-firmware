@@ -9,6 +9,7 @@ when udev saw the probe's VCOM appear, which a reset does not change.
 import ast
 import importlib.util
 import sys
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -82,12 +83,16 @@ def test_udev_time_is_converted_from_the_monotonic_clock():
 
 
 def test_enumerated_at_reads_udevadm(tmp_path):
+    # USEC_INITIALIZED counts CLOCK_MONOTONIC, which is time.monotonic() on Linux: a device udev set up 10 s ago
+    usec = int((time.monotonic() - 10.0) * 1e6)
     fake = tmp_path / "udevadm"
-    fake.write_text("#!/bin/sh\n[ \"$3\" = --name=/dev/ttyACM0 ] || exit 1\nprintf 'ID_SERIAL_SHORT=K2PZ\\nUSEC_INITIALIZED=1\\n'\n")
+    fake.write_text("#!/bin/sh\n[ \"$3\" = --name=/dev/ttyACM0 ] || exit 1\n"
+                    f"printf 'ID_SERIAL_SHORT=K2PZ\\nUSEC_INITIALIZED={usec}\\n'\n")
     fake.chmod(0o755)
     when, probe = kwsboard.enumerated_at("/dev/ttyACM0", udevadm=str(fake))
     assert probe == "K2PZ"
-    assert when is not None and when < datetime.now(timezone.utc)
+    ago = (datetime.now(timezone.utc) - when).total_seconds()
+    assert 9.9 < ago < 11.0, when
     assert kwsboard.enumerated_at("/dev/ttyACM0", udevadm=str(tmp_path / "absent")) == (None, "")
 
 
@@ -114,8 +119,32 @@ def test_cold_start_without_a_udev_time_fails():
     assert "cannot tell" in kwsboard.cold_start_error(T0, None, 10.0)
 
 
+def _power_cycle_test() -> ast.FunctionDef:
+    tree = ast.parse((ROOT / "tests" / "board" / "test_m0_boot.py").read_text())
+    return next(f for f in tree.body
+                if isinstance(f, ast.FunctionDef) and f.name == "test_running_image_after_power_cycle")
+
+
 def test_power_cycle_check_asserts_the_cold_start():
-    src = (ROOT / "tests" / "board" / "test_m0_boot.py").read_text()
-    body = src[src.index("def test_running_image_after_power_cycle"):]
-    assert "enumerated_at(ctx.target.port)" in body
-    assert "assert err is None, err" in body
+    """The check is board-only, so on the host its body is read, not run: from the frame number to the assert, each
+    value is computed once, from the right inputs, and the cold-start verdict is asserted right after it."""
+    f = _power_cycle_test()
+    stores = {}
+    for node in ast.walk(f):
+        if isinstance(node, ast.Assign):
+            for target in node.targets:
+                stores.setdefault(ast.unparse(target), []).append(ast.unparse(node.value))
+        elif isinstance(node, (ast.AugAssign, ast.AnnAssign, ast.NamedExpr)):
+            stores.setdefault(ast.unparse(node.target), []).append(ast.unparse(node))
+    assert stores["seq"] == ["int(R_SEQ.search(line).group(1))"]
+    assert stores["up"] == ["timer_uptime_s(seq)"]
+    assert stores["started"] == ["datetime.now(timezone.utc) - timedelta(seconds=up)"]
+    assert stores["(enumerated, probe)"] == ["enumerated_at(ctx.target.port)"]
+    assert stores["err"] == ["cold_start_error(started, enumerated, up)"]
+    names = [n.id for n in ast.walk(f) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
+    for name in ("seq", "up", "started", "enumerated", "probe", "err"):
+        assert names.count(name) == 1, (name, names)
+    blocks = [b for node in ast.walk(f) for b in (getattr(node, "body", None),) if isinstance(b, list)]
+    block = next(b for b in blocks if any(isinstance(s, ast.Assign) and ast.unparse(s.targets[0]) == "err" for s in b))
+    i = next(i for i, s in enumerate(block) if isinstance(s, ast.Assign) and ast.unparse(s.targets[0]) == "err")
+    assert ast.unparse(block[i + 1]) == "assert err is None, err"
