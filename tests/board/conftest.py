@@ -44,7 +44,10 @@ def pytest_addoption(parser):
     g.addoption("--stream-port", default="auto", help="host->board stream tty (auto: the CDC ACM by-id entry)")
     g.addoption("--npu-build-dir", default=None, help="NPU variant (Task 13)")
     g.addoption("--no-flash", action="store_true", help="board: reset only, the image is already flashed")
-    g.addoption("--flash-clip", action="store_true", help="board: also program the clip into the audio partition")
+    g.addoption("--flash-clip", action="store_true", default=True,
+                help="board: program the clip with the first flash (the default)")
+    g.addoption("--no-flash-clip", action="store_true",
+                help="board: do not program the clip into the audio partition")
     g.addoption("--qemu", default=None, metavar="BUILD_DIR", help="self-test against a QEMU build instead")
     g.addoption("--duration", type=float, default=None, help="seconds per long run (default 600 board, 30 QEMU)")
     g.addoption("--results-dir", default=None)
@@ -54,6 +57,11 @@ def pytest_configure(config):
     for m in ("m0", "m1", "m2", "m3", "m4"):
         config.addinivalue_line("markers", f"{m}: milestone {m[1]} test")
     config.addinivalue_line("markers", "board_only: needs the real board (skipped in the QEMU self-test)")
+
+
+def flash_clip_wanted(getoption) -> bool:
+    """Program the clip with the first flash: the default (--flash-clip); --no-flash-clip skips it."""
+    return bool(getoption("--flash-clip")) and not getoption("--no-flash-clip")
 
 
 def _abs(p: str | None) -> Path | None:
@@ -92,7 +100,7 @@ class Ctx:
             self.target = None
             return
         self.target = BoardTarget(port, o("--runner"), self.build_dir, o("--baud"), flash=not o("--no-flash"),
-                                  clip=o("--flash-clip"))
+                                  clip=flash_clip_wanted(o))
 
     def stream_port(self) -> str | None:
         if self.qemu:

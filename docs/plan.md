@@ -327,8 +327,9 @@ As built:
 As built:
 - `bash scripts/board-test.sh <name> [pytest args]` runs `tests/board` (log `build/logs/board-<name>.log`). Options:
   `--port auto` (MCU-Link VCOM by-id), `--runner pyocd|linkserver`, `--build-dir`, `--stream-build-dir`,
-  `--stream-port auto` (CDC ACM by-id `*kws-firmware_stream*`), `--npu-build-dir`, `--flash-clip`, `--no-flash`,
-  `--duration`, `--qemu <build dir>`. The board's console logs go to `docs/results/<mN>/<stamp>-<test>.log`
+  `--stream-port auto` (CDC ACM by-id `*kws-firmware_stream*`), `--npu-build-dir`, `--flash-clip` (the default:
+  program the clip with the first flash of a session; `--no-flash-clip` skips it), `--no-flash`, `--duration`,
+  `--qemu <build dir>`. The board's console logs go to `docs/results/<mN>/<stamp>-<test>.log`
   (stamp = session start, UTC, `YYYY-MM-DDTHHMMSSZ`; `-2`, `-3` when the name is taken).
 - `scripts/flash.sh [-r runner] [--clip] <dir> | --clip-only | --reset`. The clip goes to the audio partition
   (0x194000) with pyocd/LinkServer, because `west flash` does not program it. Fails fast with no probe.

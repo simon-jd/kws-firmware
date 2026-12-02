@@ -29,7 +29,7 @@ def test_banner(ctx, boot):
     # The timer path replays the audio partition (QEMU: the embedded copy); it must hold app/audio/clip.bin.
     assert str(v["clip"]) == CLIP_CRC, (
         f"clip={v['clip']}, app/audio/clip.bin is {CLIP_CRC}: program the audio partition "
-        "(scripts/flash.sh --clip-only, or board-test.sh --flash-clip)")
+        "(scripts/flash.sh --clip-only, or board-test.sh without --no-flash/--no-flash-clip)")
     assert v["slots"] >= 2, v
     if ctx.qemu:
         assert v["slot"] == -1 and v["img"] == "none"
