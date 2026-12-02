@@ -171,13 +171,22 @@ receiver errors. Only enter an exact loss in section 6 if you can account for al
 run. Without that evidence, keep the raw counts and omit `--sent` from the comparison.
 
 **Manual VCOM capture and send (`frdm-stream-vcom`).** Use Bash from the repository root in both serial
-terminals. Close any other console reader. Start this read-only logger before the target boot you want to
-trace. Use a fresh logfile for each boot.
+terminals. Close any other console reader. Start the logger before the target boot you want to
+trace. It waits for each complete console line, including across pauses at a breakpoint.
+Use a fresh logfile for each boot.
 
 ```bash
 # (board) manual VCOM log terminal
 port=$(. scripts/lib/vcom.sh && kws_vcom_port)
-(stty 921600 raw -echo -crtscts && cat) <"$port" | tee run-before.log
+set -o pipefail
+python -u - "$port" <<'PY' | tee run-before.log
+import sys
+import serial
+
+with serial.Serial(sys.argv[1], 921600) as console:
+    for line in console:
+        sys.stdout.buffer.write(line)
+PY
 ```
 
 Prepare the VCOM image in section 2 before the measured run. With the logger listening and the probe free,

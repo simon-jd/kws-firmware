@@ -23,8 +23,13 @@ The checks are functions of (guide text, repository texts), so the negative test
 copies and show that each check catches what it is for.
 """
 
+import os
 import re
 import shlex
+import signal
+import subprocess
+import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -587,10 +592,15 @@ def test_guide_preserves_flashed_elf_on_attach(guide):
     assert images == {"build/app-frdm-mcuboot", "build/app-frdm", "build/app-frdm-stream"}
 
 
-def test_guide_sends_on_the_logged_vcom_without_rebooting(guide):
+def _manual_vcom_blocks(guide):
     section = _section(guide, "3.3 Stream path: the same clip from the host")
     blocks = [b for b in _code_blocks(section) if b.startswith("# (board) manual VCOM")]
     assert len(blocks) == 2, "expected a VCOM log terminal and a sender terminal"
+    return blocks
+
+
+def test_guide_sends_on_the_logged_vcom_without_rebooting(guide):
+    blocks = _manual_vcom_blocks(guide)
     capture, send = blocks
     lookup = "port=$(. scripts/lib/vcom.sh && kws_vcom_port)"
     for block in blocks:
@@ -598,13 +608,53 @@ def test_guide_sends_on_the_logged_vcom_without_rebooting(guide):
         assert not re.search(r"board-test\.sh|flash\.sh|\b(reset|west|pyocd|LinkServer)\b", block)
     overlay = ROOT / "app/boards/frdm_mcxn947_mcxn947_cpu0_stream_vcom.overlay"
     baud = re.search(r"current-speed\s*=\s*<(\d+)>", overlay.read_text()).group(1)
-    assert f'(stty {baud} raw -echo -crtscts && cat) <"$port" | tee run-before.log' in capture.splitlines()
+    assert f'with serial.Serial(sys.argv[1], {baud}) as console:' in capture.splitlines()
+    assert '"$port"' in capture and '| tee run-before.log' in capture
     command = next(line for line in send.splitlines() if line.startswith("(cd host && "))
     argv = shlex.split(command.removeprefix("(cd host && ").removesuffix(")"))
     assert argv[:3] == ["python", "-m", "kwshost"]
     args = cli.build_parser().parse_args(argv[3:])
     assert (args.cmd, args.port, args.baud, args.clip, args.rate) == (
         "send", "$port", int(baud), "../app/audio/clip.bin", 2.0)
+
+
+def test_vcom_logger_keeps_reports_across_idle_reads(guide, tmp_path, monkeypatch):
+    capture, _ = _manual_vcom_blocks(guide)
+    lookup = "port=$(. scripts/lib/vcom.sh && kws_vcom_port)"
+    assert lookup in capture.splitlines()
+    command = capture.replace(lookup, 'port="$1"')
+    monkeypatch.setenv("PATH", str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"])
+    log = tmp_path / "run-before.log"
+    master, slave = os.openpty()
+    with os.fdopen(master, "wb", buffering=0) as board, os.fdopen(slave, "rb") as tty:
+        port = os.ttyname(tty.fileno())
+        with subprocess.Popen(["bash", "-c", command, "capture", port], cwd=tmp_path,
+                              stdout=subprocess.DEVNULL, process_group=0) as logger:
+            def wait_for(line, repeat=False):
+                deadline = time.monotonic() + 3
+                while time.monotonic() < deadline:
+                    assert logger.poll() is None, "VCOM logger exited between reports"
+                    if log.exists() and line in log.read_bytes():
+                        return
+                    if repeat:  # Opening the port can discard bytes received before the reader is ready.
+                        board.write(line)
+                    time.sleep(0.01)
+                pytest.fail(f"VCOM log is missing {line!r}")
+
+            try:
+                wait_for(b"KWS I stream=ready\r\n", repeat=True)
+                reports = [b"KWS R w=0\r\n", b"KWS S rx=10\r\n", b"KWS S rx=20\r\n"]
+                with cli._open_port(port, 921600) as sender:
+                    for report in reports[:2]:
+                        sender.write(b"\x01\x00")
+                        board.write(report)
+                        wait_for(report)
+                board.write(reports[-1])
+                wait_for(reports[-1])
+                assert log.read_bytes().endswith(b"".join(reports))
+            finally:
+                if logger.poll() is None:
+                    os.killpg(logger.pid, signal.SIGTERM)
 
 
 def test_guide_repository_paths_exist(guide):
