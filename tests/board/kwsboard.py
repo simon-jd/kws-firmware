@@ -17,7 +17,7 @@ import subprocess
 import sys
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -47,6 +47,68 @@ def record(line: str, typ: str, note=None) -> dict | None:
     if parsed is None or parsed[0] != typ:
         return None
     return parsed[1]
+
+
+FRAME_S = 0.010  # one 160-sample frame at 16 kHz
+FLASH_LOG = ROOT / "build" / "logs" / "flash.log"  # scripts/flash.sh's log, overwritten by its next call
+
+
+def flash_log_notes(text: str) -> list[str]:
+    """What a flash.sh log says about its programmer calls: how many ('+ ' lines), each 'flash init timed out'
+    (pyocd's error and flash.sh's retry marker) and each fatal error. The board log keeps these."""
+    lines = text.splitlines()
+    calls = sum(1 for line in lines if line.startswith("+ "))
+    keep = [line.strip()[:300] for line in lines if "flash init timed out" in line or "FATAL ERROR" in line]
+    return [f"{calls} programmer call{'' if calls == 1 else 's'}", *keep]
+
+
+def timer_uptime_s(seq: int) -> float:
+    """How long the timer path has run when it produced frame `seq` (one frame per 10 ms from 0, never reset)."""
+    return (seq + 1) * FRAME_S
+
+
+# A power cycle restarts the probe and the target together: the probe's VCOM enumerates on the host within a few
+# seconds of the image starting. Allow that, plus the board clock's drift against the host over the uptime.
+COLD_START_SLACK_S = 5.0
+COLD_START_DRIFT = 0.001  # 1000 ppm
+
+
+def udev_initialized(props: str, mono_now: float, wall_now: datetime) -> datetime | None:
+    """When udev first set a device up, from `udevadm info --query=property` output (USEC_INITIALIZED, microseconds
+    of CLOCK_MONOTONIC; kept across later udev events for the same device). None when the property is missing."""
+    m = re.search(r"^USEC_INITIALIZED=(\d+)$", props, re.M)
+    if m is None or int(m.group(1)) == 0:
+        return None
+    return wall_now - timedelta(seconds=mono_now - int(m.group(1)) / 1e6)
+
+
+def enumerated_at(dev: str, udevadm: str = "udevadm") -> tuple[datetime | None, str]:
+    """When the device node `dev` (the MCU-Link VCOM) appeared on the host, per udev, and its probe serial ('' when
+    unknown). Unplugging the board's USB cable re-enumerates the probe; a reset through the probe does not."""
+    try:
+        r = subprocess.run([udevadm, "info", "--query=property", f"--name={dev}"], capture_output=True, text=True,
+                           timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None, ""
+    serial_m = re.search(r"^ID_SERIAL_SHORT=(\S+)$", r.stdout, re.M)
+    return (udev_initialized(r.stdout, time.monotonic(), datetime.now(timezone.utc)),
+            serial_m.group(1) if serial_m else "")
+
+
+def cold_start_error(started: datetime, enumerated: datetime | None, uptime_s: float) -> str | None:
+    """None when the image started together with the probe's last USB enumeration (a power cycle); else why not."""
+    if enumerated is None:
+        return "cannot tell when the probe's VCOM enumerated (udevadm info has no USEC_INITIALIZED)"
+    gap = (started - enumerated).total_seconds()
+    tol = COLD_START_SLACK_S + COLD_START_DRIFT * uptime_s
+    if abs(gap) <= tol:
+        return None
+    when = f"{enumerated:%Y-%m-%dT%H:%M:%SZ}"
+    if gap > 0:
+        return (f"the image started {gap:.0f} s after the probe enumerated ({when}; tolerance {tol:.0f} s): "
+                "it was reset, not power-cycled (the probe keeps its USB link through a reset)")
+    return (f"the image has run since {-gap:.0f} s before the probe enumerated ({when}; tolerance {tol:.0f} s): "
+            "the board kept power while the probe re-enumerated")
 
 
 def lsusb_nxp() -> str:
@@ -172,7 +234,12 @@ class Console:
         self.log.close()
 
     def note(self, text: str) -> None:
-        """A harness annotation in the log (prefixed '#', ignored by the parsers)."""
+        """A harness annotation in the log (prefixed '#', ignored by the parsers).
+
+        Board logs are committed: paths inside the repository are written relative to it. The time is the host's
+        UTC clock, `HH:MM:SS.mmm`, like the device lines'.
+        """
+        text = text.replace(f"{ROOT}{os.sep}", "")
         self.log.write(f"# {format_host_time(time.time())} {text}\n")
 
     def drain_as_notes(self, label: str) -> None:
@@ -370,6 +437,8 @@ class BoardTarget:
         self.clip_pending = clip  # program the audio partition together with the first image
         self.build_dir = Path(build_dir)
         self.flashed: Path | None = None
+        self.flash_log = FLASH_LOG
+        self.flash_notes: list[str] = []  # flash_log_notes() of the last flash
         self.serial = None
         self.stream_port: str | None = None
         self._stop = threading.Event()
@@ -380,7 +449,12 @@ class BoardTarget:
         if clip:
             args.append("--clip")
         args.append(str(build_dir))
+        self.flash_notes = []
         r = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=600)
+        try:
+            self.flash_notes = flash_log_notes(Path(self.flash_log).read_text(errors="replace"))
+        except OSError as e:
+            self.flash_notes = [f"no flash log: {e}"]
         if r.returncode != 0:
             raise RuntimeError(f"flash failed ({' '.join(args)}):\n{r.stdout[-2000:]}{r.stderr[-2000:]}")
         self.flashed = Path(build_dir)
@@ -419,7 +493,11 @@ class BoardTarget:
         con = self.attach(log_path)
         if self.do_flash and self.flashed != want:
             con.note(f"flash {want} ({self.runner})")
-            self.flash(want, clip=self.clip_pending)  # the runner resets the target after programming
+            try:
+                self.flash(want, clip=self.clip_pending)  # the runner resets the target after programming
+            finally:
+                for line in self.flash_notes:
+                    con.note(f"flash.sh: {line}")
             self.clip_pending = False
             # Slot 0 boots between programming steps and prints into this console. Drop those
             # lines, then reset: the image just programmed prints its banner again afterwards.

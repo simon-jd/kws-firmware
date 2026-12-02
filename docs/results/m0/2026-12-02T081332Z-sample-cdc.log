@@ -1,0 +1,6 @@
+# 08:16:27Z open /dev/ttyACM0 115200 Bd, read 15 s after reset
+# 08:16:30Z reset: flash OK (pyocd) (exit 0)
+*** Booting Zephyr OS build 41d10b597304 ***
+[00:00:00.000,000] [0m<inf> cdc_acm_echo: USB device support enabled[0m
+[00:00:00.000,000] [0m<inf> cdc_acm_echo: Wait for DTR[0m
+# 08:16:45Z end: 3 lines in 15.0 s

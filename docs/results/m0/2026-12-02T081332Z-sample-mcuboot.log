@@ -1,0 +1,8 @@
+# 08:16:06Z open /dev/ttyACM0 115200 Bd, read 15 s after reset
+# 08:16:09Z reset: flash OK (pyocd) (exit 0)
+*** Using Zephyr OS build 41d10b597304 ***
+*** Booting MCUboot 725d63c9d5bc ***
+*** Booting Zephyr OS build 41d10b597304 ***
+Address of sample 0x10014000
+Hello sysbuild with mcuboot! frdm_mcxn947
+# 08:16:24Z end: 5 lines in 15.0 s

@@ -3,10 +3,11 @@ from __future__ import annotations
 
 import re
 import zlib
+from datetime import datetime, timedelta, timezone
 
 import pytest
 from checks import labels
-from kwsboard import ROOT
+from kwsboard import ROOT, cold_start_error, enumerated_at, timer_uptime_s
 
 pytestmark = pytest.mark.m0
 
@@ -59,3 +60,34 @@ def test_reset_without_host_load(ctx, boot):
     v1 = boot().banner()
     v2 = boot().banner()
     assert (v1["fw"], v1["git"], v1["slot"]) == (v2["fw"], v2["git"], v2["slot"])
+
+
+R_SEQ = re.compile(r"KWS R w=\d+ seq=(\d+) ")
+
+
+@pytest.mark.board_only
+@pytest.mark.attach
+def test_running_image_after_power_cycle(ctx, log_path):
+    """Cold start: after the board was unplugged and plugged back in by hand, attach with no flash and no reset
+    (`--attach`). The image that runs came from flash alone; the newest frame number says how long it has run, and
+    that start must match the time the probe's VCOM enumerated on the host (a reset leaves the probe enumerated)."""
+    con = ctx.target.attach(log_path)
+    try:
+        con.note("attach: no flash, no reset (run after unplugging and replugging the board)")
+        line = con.read_until(lambda l: R_SEQ.search(l) is not None, timeout=10)[-1]
+        seq = int(R_SEQ.search(line).group(1))
+        up = timer_uptime_s(seq)
+        started = datetime.now(timezone.utc) - timedelta(seconds=up)
+        con.note(f"frame {seq}: the timer path has run {up:.0f} s, so it started about {started:%Y-%m-%dT%H:%M:%SZ}")
+        enumerated, probe = enumerated_at(ctx.target.port)
+        con.note(f"probe {probe or '?'}: its VCOM enumerated at "
+                 f"{f'{enumerated:%Y-%m-%dT%H:%M:%SZ}' if enumerated else 'unknown'} (udev)")
+        v = con.version()
+        assert v["fw"] == VERSION, v
+        assert v["slot"] == 0 and v["img"] == "confirmed", v
+        assert str(v["clip"]) == CLIP_CRC, v
+        err = cold_start_error(started, enumerated, up)
+        assert err is None, err
+    finally:
+        con.close()
+        ctx.target.close()

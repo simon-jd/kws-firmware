@@ -39,9 +39,10 @@ mkdir -p "$(dirname "$log")"
 
 run() { echo "+ $*" >> "$log"; "$@" >> "$log" 2>&1; }
 
-# Even after the hardware reset, pyocd's flash algorithm sometimes never returns from its init (the halt lands too
-# late in MCUboot's start-up: 2 of about 25 programming calls on the board). That error, and only that one, repeats
-# the programming call, at most PROG_TRIES calls in all.
+# Even after the hardware reset, pyocd's flash algorithm sometimes never returns from its init (most likely the halt
+# lands too late in MCUboot's start-up; not confirmed). docs/results/m0.md: 4 of 20 programming calls in an 8-cycle
+# series, 1 of 5 in a sample run, two flashes that needed 3 calls (2 timeouts) and one that timed out on all 3. That
+# error, and only that one, repeats the programming call, at most PROG_TRIES calls in all.
 PROG_TRIES=3
 run_prog() {
   local i mark

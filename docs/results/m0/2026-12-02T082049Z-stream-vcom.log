@@ -1,0 +1,7 @@
+# 2026-12-02T08:21:44Z frdm-stream-vcom (scripts/build.sh frdm-stream-vcom: stream and console on the MCU-Link VCOM, 921600 Bd), flashed with scripts/flash.sh
+# 08:21:44Z open /dev/ttyACM0 921600 Bd, read 15 s after a reset (flash.sh --reset)
+# 08:21:46Z reset: flash OK (pyocd) (exit 0)
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=75d9ec0178e2 slot=-1 img=none clk=150000000 model=6d36665f clip=none slots=32
+KWS I stream=ready
+# 08:22:01Z end: 3 lines in 15.0 s

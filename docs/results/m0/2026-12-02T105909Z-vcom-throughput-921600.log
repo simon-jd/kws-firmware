@@ -1,0 +1,21 @@
+# 10:59:09Z image build/app-frdm-stream-vcom (built by the first sweep), lpuart4 current-speed = < 0xe1000 >;              
+# 10:59:09Z flash: bash scripts/flash.sh build/app-frdm-stream-vcom
+# 10:59:19Z flash exit 0 (1 programmer calls, 0 flash init timeouts)
+# 10:59:19Z VCOM throughput with device count: console ttyACM0 at 921600 Bd (checkout a6a523384860)
+# 10:59:19Z reset (scripts/flash.sh --reset)
+# 10:59:21Z reset exit 0
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=a6a523384860 slot=-1 img=none clk=150000000 model=6d36665f clip=none slots=32
+KWS I stream=ready
+# 10:59:21Z $ python -m kwshost throughput --port ttyACM0 --baud 921600 --seconds 10
+# 10:59:31Z kwshost: throughput frames=2705 bytes_per_s=91416 need=64000 need_1x=33900 headroom=1.43x
+# 10:59:31Z kwshost exit 0
+KWS R w=260 seq=2705 top=0 lbl=_silence_ score=127 t_last=15101307 t_res=15216984 inf_us=80935 gap=1 miss=1
+KWS R w=261 seq=2709 top=0 lbl=_silence_ score=127 t_last=15141401 t_res=15275894 inf_us=57776 gap=1 miss=1
+KWS R w=262 seq=2719 top=0 lbl=_silence_ score=127 t_last=16323746 t_res=16401469 inf_us=77083 gap=1 miss=0
+KWS R w=263 seq=2729 top=0 lbl=_silence_ score=127 t_last=17447950 t_res=17525675 inf_us=77085 gap=1 miss=0
+KWS R w=264 seq=2739 top=0 lbl=_silence_ score=127 t_last=18572252 t_res=18649978 inf_us=77086 gap=1 miss=0
+KWS R w=265 seq=2749 top=0 lbl=_silence_ score=127 t_last=19696578 t_res=19774303 inf_us=77085 gap=1 miss=0
+# 10:59:41Z then 50 frames at 1x from seq 2705 for the count
+# 10:59:41Z RESULT no S line
+# vcom_throughput2 exit 0

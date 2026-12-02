@@ -1,0 +1,13 @@
+# 2026-12-02T08:21:13Z frdm-stream (scripts/build.sh frdm-stream: CDC ACM on the high-speed USB1 connector), flashed with scripts/flash.sh
+# 08:21:13Z open /dev/ttyACM0 115200 Bd, read 15 s after a reset (flash.sh --reset)
+# 08:21:15Z reset: flash OK (pyocd) (exit 0)
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=75d9ec0178e2 slot=-1 img=none clk=150000000 model=6d36665f clip=none slots=32
+KWS I stream=ready
+[m
+[1;32mkws> [m
+# 08:21:30Z end: 4 lines in 15.0 s
++ lsusb (devices that were not there before the flash)
+(none)
++ ls /dev/serial/by-id/
+usb-NXP_Semiconductors_MCU-LINK_FRDM-MCXN947__r0E7__CMSIS-DAP_V3.128_K2PZMCWNYNPM2-if02

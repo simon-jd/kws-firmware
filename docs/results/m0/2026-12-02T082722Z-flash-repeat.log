@@ -1,0 +1,20 @@
+# 2026-12-02T08:27:22Z scripts/flash.sh reliability: 8 cycles of (frdm-stream-vcom: a plain Zephyr image at 0x0, then
+# frdm-mcuboot: MCUboot + signed app, no clip). Per flash.sh call: exit, programmer calls ('+ ' lines in
+# build/logs/flash.log; flash.sh repeats a call only on 'flash init timed out', at most 3), timeouts. Repo head eca9dddacad9.
+cycle 1 app-frdm-stream-vcom: exit 0, programmer calls 1, flash init timed out 0 (11 s)
+cycle 1 app-frdm-mcuboot: exit 0, programmer calls 1, flash init timed out 0 (14 s)
+cycle 2 app-frdm-stream-vcom: exit 0, programmer calls 3, flash init timed out 2 (24 s)
+cycle 2 app-frdm-mcuboot: exit 0, programmer calls 1, flash init timed out 0 (14 s)
+cycle 3 app-frdm-stream-vcom: exit 0, programmer calls 1, flash init timed out 0 (10 s)
+cycle 3 app-frdm-mcuboot: exit 0, programmer calls 2, flash init timed out 1 (20 s)
+cycle 4 app-frdm-stream-vcom: exit 0, programmer calls 1, flash init timed out 0 (9 s)
+cycle 4 app-frdm-mcuboot: exit 0, programmer calls 1, flash init timed out 0 (14 s)
+cycle 5 app-frdm-stream-vcom: exit 0, programmer calls 1, flash init timed out 0 (9 s)
+cycle 5 app-frdm-mcuboot: exit 0, programmer calls 1, flash init timed out 0 (14 s)
+cycle 6 app-frdm-stream-vcom: exit 0, programmer calls 2, flash init timed out 1 (17 s)
+cycle 6 app-frdm-mcuboot: exit 0, programmer calls 1, flash init timed out 0 (13 s)
+cycle 7 app-frdm-stream-vcom: exit 0, programmer calls 1, flash init timed out 0 (9 s)
+cycle 7 app-frdm-mcuboot: exit 0, programmer calls 1, flash init timed out 0 (14 s)
+cycle 8 app-frdm-stream-vcom: exit 0, programmer calls 1, flash init timed out 0 (9 s)
+cycle 8 app-frdm-mcuboot: exit 0, programmer calls 1, flash init timed out 0 (14 s)
+total: 16 flash.sh calls, 0 failed; 20 programmer calls, 4 with 'flash init timed out'

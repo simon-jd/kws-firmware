@@ -1,0 +1,258 @@
+# R1-02 on the board: does the timer image fault before its banner when the audio partition is erased?
+# 2026-12-02, FRDM-MCXN947, image build/app-frdm-mcuboot (MCUboot + signed app, banner git=cb48a109e66a).
+# Steps and raw outputs in order. Console lines are as received (115200 Bd); '#' lines are notes, times UTC. Host paths in the step logs are shortened to file names.
+
+######## r1-02.log: step log, part 1 (A clip-only, B erase attempt, C flash without the clip, D harness, E restore)
+# 2026-12-02T08:09:05Z head=cb48a109e66af614181ab302cd67ccb2dc3f4e29 dirty=0
+== A 08:09:06 flash.sh --clip-only, then reset and read
+flash OK (pyocd)
+flash.sh --clip-only exit 0
+== B 08:09:41 erase the audio partition 0x194000+0x6c000
+erase exit 1
++ timeout 300 pyocd erase -W -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware -s 0x194000+0x6c000 (call 1)
+0001104 E Error during board uninit: [session]
+0001105 C Memory transfer fault (Error while running debug sequence 'ResetCatchClear' (core cm33_core1): Memory transfer fault (SWD/JTAG communication failure (FAULT ACK))) [__main__]
+-- debugger read of the erased partition (halted after a hardware reset)
+readback exit 0
+Resetting target with halt
+Successfully halted device on reset
+00194000:  c746d3c2 ddbfd32c f203e806 e063e0a6    |.F.....,.....c..|
+00194010:  eab6ec59 e642dc94 08d4fdfc fc8308e2    |...Y.B..........|
+001fff00:  ffffffff ffffffff ffffffff ffffffff    |................|
+Resetting target
+== C 08:09:44 flash the timer image without the clip, then reset and read
+flash OK (pyocd)
+flash.sh exit 0
+KWS V fw=0.1.0 git=cb48a109e66a slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+KWS V fw=0.1.0 git=cb48a109e66a slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+-- second reset, read 25 s
+KWS V fw=0.1.0 git=cb48a109e66a slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+== D 08:10:07 harness: test_banner with --no-flash on the erased partition
+======================= 1 passed, 18 deselected in 2.52s =======================
+board-test exit 0
+== E 08:10:10 restore: flash.sh --clip-only, then reset and read
+flash OK (pyocd)
+flash.sh --clip-only exit 0
+KWS V fw=0.1.0 git=cb48a109e66a slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+KWS V fw=0.1.0 git=cb48a109e66a slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+# end 2026-12-02T08:10:25Z dirty=1
+
+######## A-console.txt: A: console after flash.sh --clip-only and a reset (the board still ran the cdc_acm sample from the sample run: no banner expected)
+# 08:09:19Z open /dev/ttyACM0 115200 Bd, read 20 s after reset
+# 08:09:21Z reset: flash OK (pyocd) (exit 0)
+*** Booting Zephyr OS build 41d10b597304 ***
+[00:00:00.000,000] [0m<inf> cdc_acm_echo: USB device support enabled[0m
+[00:00:00.000,000] [0m<inf> cdc_acm_echo: Wait for DTR[0m
+# 08:09:41Z end: 3 lines in 20.0 s
+
+######## B-erase.log: B: pyocd erase of 0x194000+0x6c000 (failed: debug sequence fault on core 1; nothing erased)
++ timeout 300 pyocd erase -W -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware -s 0x194000+0x6c000 (call 1)
+0001104 E Error during board uninit: [session]
+0001105 C Memory transfer fault (Error while running debug sequence 'ResetCatchClear' (core cm33_core1): Memory transfer fault (SWD/JTAG communication failure (FAULT ACK))) [__main__]
+
+######## B-readback.log: B: debugger read after the failed erase (clip data still there)
+Resetting target with halt
+Successfully halted device on reset
+00194000:  c746d3c2 ddbfd32c f203e806 e063e0a6    |.F.....,.....c..|
+00194010:  eab6ec59 e642dc94 08d4fdfc fc8308e2    |...Y.B..........|
+001fff00:  ffffffff ffffffff ffffffff ffffffff    |................|
+Resetting target
+
+######## C-console.txt: C: timer image on the not-erased partition (clip intact)
+# 08:10:01Z open /dev/ttyACM0 115200 Bd, read 25 s after reset
+# 08:10:03Z reset: flash OK (pyocd) (exit 0)
+I: Bootloader chainload address offset: 0x14000
+I: Image version: v0.1.0
+I: Jumping to the first image slot
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=cb48a109e66a slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+[m
+[1;32mkws> [mKWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1034007 t_res=1092426 inf_us=57784 gap=0 miss=0
+*** Using Zephyr OS build 41d10b597304 ***
+*** Booting MCUboot 725d63c9d5bc ***
+I: Starting bootloader
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Boot source: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Bootloader chainload address offset: 0x14000
+I: Image version: v0.1.0
+I: Jumping to the first image slot
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=cb48a109e66a slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+[m
+[1;32mkws> [mKWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1034007 t_res=1092426 inf_us=57784 gap=0 miss=0
+KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=1134007 t_res=1192443 inf_us=57801 gap=0 miss=0
+KWS R w=2 seq=119 top=5 lbl=down score=63 t_last=1234007 t_res=1292455 inf_us=57814 gap=0 miss=0
+KWS R w=3 seq=129 top=5 lbl=down score=121 t_last=1334007 t_res=1392456 inf_us=57814 gap=0 miss=0
+
+# 08:10:04Z end: 28 lines in 0.6 s (pattern seen)
+
+######## B2-erase-commander.log: B2: erase through pyocd commander (reset halt; erase 0x194000 0x6c000; read back). The 'not within a memory region' line: pyocd stops at the end of flash (0x200000), the end of the audio partition
++ pyocd cmd: reset halt, erase 0x194000 0x6c000 (sector erase through the flash algorithm), read back
+Resetting target with halt
+Successfully halted device on reset
+address 0x00200000 is not within a memory region
+00194000:  ffffffff ffffffff                      |........|
+001fff00:  ffffffff ffffffff                      |........|
+Resetting target
+exit 0
+
+######## r1-02b.log: step log, part 2 (F spot reads, G boot on the erased partition, H harness, I restore)
+# 2026-12-02T08:11:13Z head=cb48a109e66af614181ab302cd67ccb2dc3f4e29 dirty=1
+== F 08:11:13 spot-read the audio partition (debugger, halted)
+exit 0
+00194000:  ffffffff                               |....|
+001a0000:  ffffffff                               |....|
+001c0000:  ffffffff                               |....|
+001ed000:  ffffffff                               |....|
+001ffff0:  ffffffff                               |....|
+00193ff0:  ffffffff                               |....|
+== G 08:11:15 reset, read 30 s: the timer image on the erased audio partition
+grep: G-console.txt: binary file matches
+-- second reset, read 30 s
+KWS V fw=0.1.0 git=cb48a109e66a slot=0 img=confirmed clk=150000000 model=6d36665f clip=d1ee8a12 slots=32
+[1;32mkws> [mKWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1034007 t_res=1092456 inf_us=57814 gap=0 miss=0
+== H 08:11:22 harness: test_banner with --no-flash on the erased partition
+======================= 1 failed, 18 deselected in 2.68s =======================
+board-test exit 1
+== I 08:11:25 restore: flash.sh --clip-only, then reset and read
+flash OK (pyocd)
+flash.sh --clip-only exit 0
+grep: I-console.txt: binary file matches
+# end 2026-12-02T08:11:39Z dirty=1
+
+######## F-readback.log: F: debugger spot reads after B2: erased (0xffffffff) from 0x194000 to 0x1ffff0
+Resetting target with halt
+Successfully halted device on reset
+00194000:  ffffffff                               |....|
+001a0000:  ffffffff                               |....|
+001c0000:  ffffffff                               |....|
+001ed000:  ffffffff                               |....|
+001ffff0:  ffffffff                               |....|
+00193ff0:  ffffffff                               |....|
+Resetting target
+
+######## G-console.txt: G: reset, console: the timer image on the ERASED audio partition
+# 08:11:15Z open /dev/ttyACM0 115200 Bd, read 30 s after reset
+# 08:11:18Z reset: flash OK (pyocd) (exit 0)
+ *** Using Zephyr OS build 41d10b597304 ***
+*** Booting MCUboot 725d63c*** Using Zephyr OS build 41d10b597304 ***
+*** Booting MCUboot 725d63c9d5bc ***
+I: Starting bootloader
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Boot source: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Bootloader chainload address offset: 0x14000
+I: Image version: v0.1.0
+I: Jumping to the first image slot
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=cb48a109e66a slot=0 img=confirmed clk=150000000 model=6d36665f clip=d1ee8a12 slots=32
+[m
+[1;32mkws> [mKWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1034007 t_res=1092456 inf_us=57814 gap=0 miss=0
+KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=1134007 t_res=1192456 inf_us=57814 gap=0 miss=0
+KWS R w=2 seq=119 top=0 lbl=_silence_ score=127 t_last=1234007 t_res=1292455 inf_us=57814 gap=0 miss=0
+# 08:11:18Z end: 22 lines in 0.6 s (pattern seen)
+
+######## G-console-2.txt: G: second reset on the erased partition
+# 08:11:18Z open /dev/ttyACM0 115200 Bd, read 30 s after reset
+# 08:11:21Z reset: flash OK (pyocd) (exit 0)
+KWS R w=3 seq=129 top=0 lbl=_silence_ score=127 t_last=1334007 t_res=1392456 inf_us=57814 gap=0 miss=0
+KWS R w=4 seq=139 top=0 lbl=_silence_ score=127 t_last=1434007 t_res=1492456 inf_us=57814 gap=0 miss=0
+KWS U st=fail checked=5 bad=3 first_bad_w=2 got=0 want=5 act=none err=0
+KWS R w=5 seq=149 top=0 lbl=_silence_ score=127 t_last=1534007 t_res=1592456 inf_us=57814 gap=0 miss=0
+KWS R w=6 seq=159 top=0 lbl=_silence_ score=127 t_last=1634007 t_res=1692456 inf_us=57814 gap=0 miss=0
+KWS R w=7 seq=169 top=0 lbl=_silence_ score=127 t_last=1734007 t_res=1792456 inf_us=57814 gap=0 miss=0
+KWS R w=8 seq=179 top=0 lbl=_silence_ score=127 t_last=1834007 t_res=1892456 inf_us=57814 gap=0 miss=0
+KWS R w=9 seq=189 top=0 lbl=_silence_ score=127 t_last=1934007 t_res=1992456 inf_us=57814 gap=0 miss=0
+KWS S rx=195 proc=190 drop=0 lvl=5 lost=0 hwm=5 run=10 skip=0 miss=0 ram_arena=23028 stack_min=2252 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0
+KWS R w=10 seq=199 top=0 lbl=_silence_ score=127 t_last=2034007 t_res=2092456 inf_us=57814 gap=0 miss=0
+KWS R w=11 seq=209 top=0 lbl=_silence_ score=127 t_last=2134007 t_res=2192455 inf_us=57814 gap=0 miss=0
+KWS R w=12 seq=219 top=0 lbl=_silence_ score=127 t_last=2234007 t_res=2292456 inf_us=57814 gap=0 miss=0
+KWS R w=13 seq=229 top=0 lbl=_silence_ score=127 t_last=2334007 t_res=2392456 inf_us=57814 gap=0 miss=0
+KWS R w=14 seq=239 top=0 lbl=_silence_ score=127 t_last=2434007 t_res=2492456 inf_us=57814 gap=0 miss=0
+KWS R w=15 seq=249 top=0 lbl=_silence_ score=127 t_last=2534007 t_res=2592456 inf_us=57814 gap=0 miss=0
+KWS R w=16 seq=259 top=0 lbl=_silence_ score=127 t_last=2634007 t_res=2692456 inf_us=57814 gap=0 miss=0
+KWS R w=17 seq=269 top=0 lbl=_silence_ score=127 t_last=2734007 t_res=2792456 inf_us=57814 gap=0 miss=0
+KWS R w=18 seq=279 top=0 lbl=_silence_ score=127 t_last=2834007 t_res=2892456 inf_us=57814 gap=0 miss=0
+KWS R w=19 seq=289 top=0 lbl=_silence_ score=127 t_last=2934007 t_res=2992456 inf_us=57814 gap=0 miss=0
+KWS S rx=295 proc=290 drop=0 lvl=5 lost=0 hwm=5 run=20 skip=0 miss=0 ram_arena=23028 stack_min=2252 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0
+KWS R w=20 seq=299 top=0 lbl=_silence_ score=127 t_last=3034007 t_res=3092456 inf_us=57814 gap=0 miss=0
+*** Using Zephyr OS build 41d10b597304 ***
+*** Booting MCUboot 725d63c9d5bc ***
+I: Starting bootloader
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Boot source: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Bootloader chainload address offset: 0x14000
+I: Image version: v0.1.0
+I: Jumping to the first image slot
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=cb48a109e66a slot=0 img=confirmed clk=150000000 model=6d36665f clip=d1ee8a12 slots=32
+[m
+[1;32mkws> [mKWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1034007 t_res=1092456 inf_us=57814 gap=0 miss=0
+KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=1134007 t_res=1192456 inf_us=57814 gap=0 miss=0
+KWS R w=2 seq=119 top=0 lbl=_silence_ score=127 t_last=1234007 t_res=1292455 inf_us=57814 gap=0 miss=0
+# 08:11:22Z end: 42 lines in 0.6 s (pattern seen)
+
+######## I-console.txt: I: after flash.sh --clip-only (restore) and a reset
+# 08:11:37Z open /dev/ttyACM0 115200 Bd, read 30 s after reset
+# 08:11:39Z reset: flash OK (pyocd) (exit 0)
+gap=0 miss=0
+ *** Using Zephyr OS build 41d10b597304 ***
+*** Booting MCUboot 725d63c9d5bc ***
+I: Starting bootloader
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Boot source: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Bootloader chainload address offset: 0x14000
+I: Image version: v0.1.0
+I: Jumping to the first image slot
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=cb48a109e66a slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+[m
+[1;32mkws> [m*** Using Zephyr OS build 41d10b597304 ***
+*** Booting MCUboot 725d63c9d5bc ***
+I: Starting bootloader
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Boot source: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Bootloader chainload address offset: 0x14000
+I: Image version: v0.1.0
+I: Jumping to the first image slot
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=cb48a109e66a slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+[m
+[1;32mkws> [mKWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1034007 t_res=1092426 inf_us=57784 gap=0 miss=0
+KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=1134007 t_res=1192443 inf_us=57801 gap=0 miss=0
+KWS R w=2 seq=119 top=5 lbl=down score=63 t_last=1234007 t_res=1292455 inf_us=57814 gap=0 miss=0
+# 08:11:39Z end: 40 lines in 0.6 s (pattern seen)

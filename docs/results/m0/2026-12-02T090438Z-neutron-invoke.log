@@ -1,0 +1,16 @@
+# 2026-12-02T09:04:38Z upstream samples/boards/nxp/tflm_neutron (unchanged), build/ref-neutron from scripts/build-refs.sh neutron; tool at e34b299
++ bash scripts/flash.sh -r pyocd build/ref-neutron; python scripts/invoke_cycles.py build/ref-neutron --runs 10
+# flash.sh: 3 programmer calls; calls 1 and 2 hit 'flash init timed out' and were repeated (build/logs/flash.log)
+# build/ref-neutron/zephyr/zephyr.elf: _ZN6tflite16MicroInterpreter6InvokeEv at 0x10004cb4; SystemCoreClock at 0x300176a4
+run 1: 843543 cycles = 5623.6 us (SystemCoreClock 150000000)
+run 2: 843543 cycles = 5623.6 us (SystemCoreClock 150000000)
+run 3: 843543 cycles = 5623.6 us (SystemCoreClock 150000000)
+run 4: 843543 cycles = 5623.6 us (SystemCoreClock 150000000)
+run 5: 843543 cycles = 5623.6 us (SystemCoreClock 150000000)
+run 6: 843544 cycles = 5623.6 us (SystemCoreClock 150000000)
+run 7: 843543 cycles = 5623.6 us (SystemCoreClock 150000000)
+run 8: 843543 cycles = 5623.6 us (SystemCoreClock 150000000)
+run 9: 843543 cycles = 5623.6 us (SystemCoreClock 150000000)
+run 10: 843545 cycles = 5623.6 us (SystemCoreClock 150000000)
+_ZN6tflite16MicroInterpreter6InvokeEv: runs 10/10, cycles min 843543 (5623.6 us) median 843543 (5623.6 us) max 843545 (5623.6 us), SystemCoreClock 150000000
+exit 0

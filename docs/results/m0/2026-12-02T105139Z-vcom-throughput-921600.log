@@ -1,0 +1,17 @@
+# 10:51:39Z build: bash scripts/build.sh frdm-stream-vcom
+# 10:51:46Z build exit 0; zephyr.dts current-speed of lpuart4: current-speed = < 0xe1000 >;              /* in build/app-frdm-stream-vcom/zephyr/boards/frdm_mcxn947_mcxn947_cpu0_stream_vcom.overlay:3 */
+# 10:51:46Z flash: bash scripts/flash.sh build/app-frdm-stream-vcom
+# 10:51:56Z flash exit 0 (1 programmer calls, 0 flash init timeouts)
+# 10:51:56Z VCOM throughput: console ttyACM0 at 921600 Bd, image build/app-frdm-stream-vcom* (checkout a6a523384860)
+# 10:51:56Z reset (scripts/flash.sh --reset)
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=a6a523384860 slot=-1 img=none clk=150000000 model=6d36665f clip=none slots=32
+KWS I stream=ready
+# 10:51:58Z reset exit 0
+# 10:51:58Z stream ready: True
+# 10:51:58Z $ python -m kwshost throughput --port ttyACM0 --baud 921600 --seconds 10
+# 10:52:09Z kwshost: throughput frames=2706 bytes_per_s=91453 need=64000 need_1x=33900 headroom=1.43x
+# 10:52:09Z kwshost exit 0
+KWS R w=27 seq=377 top=0 lbl=_silence_ score=127 t_last=2525083 t_res=11180534 inf_us=57775 gap=1 miss=1
+# 10:52:12Z last S: none
+# vcom_throughput exit 0

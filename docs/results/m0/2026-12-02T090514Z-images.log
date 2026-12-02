@@ -1,0 +1,14 @@
+# 2026-12-02T09:06:39Z images of harness session 2026-12-02T090514Z: build/app-frdm-mcuboot (MCUboot, signed app; west flash rebuilt the app at e34b2990c20f with an unchanged size) and the clip
++ stat -c '%s B' and sha256sum
+51524 B  7e1b61d638d5ee45cf0c60394e998ae986046759b7b054cf04dcdeee3095ebbc  build/app-frdm-mcuboot/mcuboot/zephyr/zephyr.bin
+354596 B  d9a559a7a86353023606a5ae91c72e298e5fb5d8acb64c37e8c58ee6aea4020a  build/app-frdm-mcuboot/app/zephyr/zephyr.bin
+354747 B  751ccf839108f9a31c778408896e365ccc738239c231b3ede888e87640557a47  build/app-frdm-mcuboot/app/zephyr/zephyr.signed.bin
+384000 B  2661513c7388a14cb01805b2730e5266303771b24291bf3d6e1afc8013b850fa  app/audio/clip.bin
++ partitions in build/app-frdm-mcuboot/app/zephyr/zephyr.dts (label, reg = offset size)
+mcuboot: reg = < 0x0 0x14000 >
+image-0: reg = < 0x14000 0xc0000 >
+image-1: reg = < 0xd4000 0xc0000 >
+audio: reg = < 0x194000 0x6c000 >
++ grep -E 'SWAP_USING_OFFSET|SIGNATURE_TYPE_ECDSA' build/app-frdm-mcuboot/mcuboot/zephyr/.config
+CONFIG_BOOT_SIGNATURE_TYPE_ECDSA_P256=y
+CONFIG_BOOT_SWAP_USING_OFFSET=y

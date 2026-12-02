@@ -1,0 +1,59 @@
+# 11:04:13Z image build/app-frdm-stream-vcom-3000000 (built by the first sweep), lpuart4 current-speed = < 0x2dc6c0 >;             
+# 11:04:13Z flash: bash scripts/flash.sh build/app-frdm-stream-vcom-3000000
+# 11:04:23Z flash exit 0 (1 programmer calls, 0 flash init timeouts)
+# 11:04:23Z VCOM throughput with device count: console ttyACM0 at 3000000 Bd (checkout a6a523384860)
+# 11:04:23Z reset (scripts/flash.sh --reset)
+# 11:04:25Z reset exit 0
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=a6a523384860 slot=-1 img=none clk=150000000 model=6d36665f clip=none slots=32
+KWS I stream=ready
+# 11:04:25Z $ python -m kwshost throughput --port ttyACM0 --baud 3000000 --seconds 10
+# 11:04:35Z kwshost: throughput frames=8547 bytes_per_s=288884 need=64000 need_1x=33900 headroom=4.51x
+# 11:04:35Z kwshost exit 0
+KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=1267424 t_res=11192551 inf_us=57776 gap=1 miss=1
+KWS R w=844 seq=8548 top=0 lbl=_silence_ score=127 t_last=15123874 t_res=15215483 inf_us=66079 gap=1 miss=0
+KWS R w=845 seq=8549 top=0 lbl=_silence_ score=127 t_last=15133826 t_res=15273901 inf_us=57776 gap=1 miss=1
+KWS R w=846 seq=8559 top=0 lbl=_silence_ score=127 t_last=16298308 t_res=16365029 inf_us=66078 gap=1 miss=0
+KWS R w=847 seq=8569 top=0 lbl=_silence_ score=127 t_last=16398155 t_res=16464880 inf_us=66082 gap=1 miss=0
+KWS R w=848 seq=8579 top=0 lbl=_silence_ score=127 t_last=16498201 t_res=16564922 inf_us=66079 gap=1 miss=0
+KWS R w=849 seq=8589 top=0 lbl=_silence_ score=127 t_last=16598276 t_res=16664998 inf_us=66078 gap=1 miss=0
+KWS R w=850 seq=8599 top=0 lbl=_silence_ score=127 t_last=16698254 t_res=16764976 inf_us=66079 gap=1 miss=0
+KWS R w=851 seq=8609 top=0 lbl=_silence_ score=127 t_last=16798329 t_res=16865052 inf_us=66080 gap=1 miss=0
+KWS R w=852 seq=8619 top=0 lbl=_silence_ score=127 t_last=16898302 t_res=16956709 inf_us=57763 gap=1 miss=0
+KWS S rx=1872 proc=104 drop=1768 lvl=0 lost=8516 hwm=32 run=10 skip=843 miss=2 ram_arena=23028 stack_min=2252 rx_bad=325 rx_ovr=2140964 old=0 rst=0 rep_lost=0 dfirst=132 dlast=8543
+KWS R w=853 seq=8629 top=0 lbl=_silence_ score=127 t_last=18050043 t_res=18116762 inf_us=66077 gap=1 miss=0
+KWS R w=854 seq=8639 top=0 lbl=_silence_ score=127 t_last=18150039 t_res=18216762 inf_us=66080 gap=1 miss=0
+KWS R w=855 seq=8649 top=0 lbl=_silence_ score=127 t_last=18250020 t_res=18316739 inf_us=66076 gap=0 miss=0
+KWS R w=856 seq=8659 top=0 lbl=_silence_ score=127 t_last=18350037 t_res=18416758 inf_us=66078 gap=0 miss=0
+KWS R w=857 seq=8669 top=0 lbl=_silence_ score=127 t_last=18450017 t_res=18516737 inf_us=66077 gap=0 miss=0
+KWS R w=858 seq=8679 top=0 lbl=_silence_ score=127 t_last=18550016 t_res=18616738 inf_us=66079 gap=0 miss=0
+KWS R w=859 seq=8689 top=0 lbl=_silence_ score=127 t_last=18650043 t_res=18716764 inf_us=66077 gap=0 miss=0
+KWS R w=860 seq=8699 top=0 lbl=_silence_ score=127 t_last=18750030 t_res=18816750 inf_us=66076 gap=0 miss=0
+KWS R w=861 seq=8709 top=0 lbl=_silence_ score=127 t_last=18850039 t_res=18916763 inf_us=66081 gap=0 miss=0
+KWS R w=862 seq=8719 top=0 lbl=_silence_ score=127 t_last=18950028 t_res=19008434 inf_us=57763 gap=0 miss=0
+KWS S rx=1972 proc=204 drop=1768 lvl=0 lost=8516 hwm=32 run=20 skip=843 miss=2 ram_arena=23028 stack_min=2252 rx_bad=325 rx_ovr=2140964 old=0 rst=0 rep_lost=0 dfirst=132 dlast=8543
+KWS R w=863 seq=8729 top=0 lbl=_silence_ score=127 t_last=20101558 t_res=20168278 inf_us=66077 gap=0 miss=0
+KWS R w=864 seq=8739 top=0 lbl=_silence_ score=127 t_last=20201489 t_res=20268210 inf_us=66078 gap=0 miss=0
+KWS R w=865 seq=8749 top=0 lbl=_silence_ score=127 t_last=20301488 t_res=20368209 inf_us=66078 gap=0 miss=0
+KWS R w=866 seq=8759 top=0 lbl=_silence_ score=127 t_last=20401524 t_res=20468247 inf_us=66080 gap=0 miss=0
+KWS R w=867 seq=8769 top=0 lbl=_silence_ score=127 t_last=20501566 t_res=20568288 inf_us=66079 gap=0 miss=0
+KWS R w=868 seq=8779 top=0 lbl=_silence_ score=127 t_last=20601548 t_res=20668273 inf_us=66082 gap=0 miss=0
+KWS R w=869 seq=8789 top=0 lbl=_silence_ score=127 t_last=20702648 t_res=20769371 inf_us=66080 gap=0 miss=0
+KWS R w=870 seq=8799 top=0 lbl=_silence_ score=127 t_last=20801488 t_res=20868211 inf_us=66080 gap=0 miss=0
+KWS R w=871 seq=8809 top=0 lbl=_silence_ score=127 t_last=20901455 t_res=20968177 inf_us=66079 gap=0 miss=0
+KWS R w=872 seq=8819 top=0 lbl=_silence_ score=127 t_last=21001477 t_res=21059883 inf_us=57763 gap=0 miss=0
+KWS S rx=2072 proc=304 drop=1768 lvl=0 lost=8516 hwm=32 run=30 skip=843 miss=2 ram_arena=23028 stack_min=2252 rx_bad=325 rx_ovr=2140964 old=0 rst=0 rep_lost=0 dfirst=132 dlast=8543
+KWS R w=873 seq=8829 top=0 lbl=_silence_ score=127 t_last=22153027 t_res=22219747 inf_us=66077 gap=0 miss=0
+KWS R w=874 seq=8839 top=0 lbl=_silence_ score=127 t_last=22253021 t_res=22319741 inf_us=66077 gap=0 miss=0
+KWS R w=875 seq=8849 top=0 lbl=_silence_ score=127 t_last=22352987 t_res=22419708 inf_us=66078 gap=0 miss=0
+KWS R w=876 seq=8859 top=0 lbl=_silence_ score=127 t_last=22452909 t_res=22519628 inf_us=66076 gap=0 miss=0
+KWS R w=877 seq=8869 top=0 lbl=_silence_ score=127 t_last=22552907 t_res=22619626 inf_us=66076 gap=0 miss=0
+KWS R w=878 seq=8879 top=0 lbl=_silence_ score=127 t_last=22652915 t_res=22719635 inf_us=66077 gap=0 miss=0
+KWS R w=879 seq=8889 top=0 lbl=_silence_ score=127 t_last=22752909 t_res=22819629 inf_us=66077 gap=0 miss=0
+KWS R w=880 seq=8899 top=0 lbl=_silence_ score=127 t_last=22853015 t_res=22919736 inf_us=66078 gap=0 miss=0
+KWS R w=881 seq=8909 top=0 lbl=_silence_ score=127 t_last=22952903 t_res=23019625 inf_us=66079 gap=0 miss=0
+KWS R w=882 seq=8919 top=0 lbl=_silence_ score=127 t_last=23052905 t_res=23111311 inf_us=57763 gap=0 miss=0
+KWS S rx=2172 proc=404 drop=1768 lvl=0 lost=8516 hwm=32 run=40 skip=843 miss=2 ram_arena=23028 stack_min=2252 rx_bad=325 rx_ovr=2140964 old=0 rst=0 rep_lost=0 dfirst=132 dlast=8543
+# 11:04:48Z then 373 frames at 1x from seq 8547 for the count
+# 11:04:48Z RESULT baud=3000000 host_sent=8547 host_bytes_per_s=288884 device_rx_of_blast=1799 transport_loss=6748 rx_bad=325 rx_ovr=2140964 drop=1768 final_S_counts_all=False
+# vcom_throughput2 exit 0

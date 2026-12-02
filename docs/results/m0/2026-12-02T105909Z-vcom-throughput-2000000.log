@@ -1,0 +1,26 @@
+# 11:00:44Z image build/app-frdm-stream-vcom-2000000 (built by the first sweep), lpuart4 current-speed = < 0x1e8480 >;             
+# 11:00:44Z flash: bash scripts/flash.sh build/app-frdm-stream-vcom-2000000
+# 11:00:53Z flash exit 0 (1 programmer calls, 0 flash init timeouts)
+# 11:00:53Z VCOM throughput with device count: console ttyACM0 at 2000000 Bd (checkout a6a523384860)
+# 11:00:53Z reset (scripts/flash.sh --reset)
+# 11:00:55Z reset exit 0
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=a6a523384860 slot=-1 img=none clk=150000000 model=6d36665f clip=none slots=32
+KWS I stream=ready
+# 11:00:55Z $ python -m kwshost throughput --port ttyACM0 --baud 2000000 --seconds 10
+# 11:01:05Z kwshost: throughput frames=5715 bytes_per_s=193156 need=64000 need_1x=33900 headroom=3.02x
+# 11:01:05Z kwshost exit 0
+KWS R w=355 seq=3655 top=0 lbl=_silence_ score=127 t_last=7472964 t_res=11293193 inf_us=57776 gap=1 miss=1
+KWS R w=397 seq=4069 top=0 lbl=_silence_ score=127 t_last=8202077 t_res=11374115 inf_us=57776 gap=1 miss=1
+KWS R w=470 seq=4802 top=0 lbl=_silence_ score=127 t_last=9504097 t_res=11456024 inf_us=57776 gap=1 miss=1
+KWS R w=561 seq=5715 top=0 lbl=_silence_ score=127 t_last=15110987 t_res=15209100 inf_us=71143 gap=1 miss=0
+KWS R w=562 seq=5719 top=0 lbl=_silence_ score=127 t_last=15151276 t_res=15268010 inf_us=57775 gap=1 miss=1
+KWS R w=563 seq=5729 top=0 lbl=_silence_ score=127 t_last=16312989 t_res=16384774 inf_us=71143 gap=1 miss=0
+KWS R w=564 seq=5739 top=0 lbl=_silence_ score=127 t_last=16413000 t_res=16484787 inf_us=71144 gap=1 miss=0
+KWS R w=565 seq=5749 top=0 lbl=_silence_ score=127 t_last=16513003 t_res=16584789 inf_us=71143 gap=1 miss=0
+KWS R w=566 seq=5759 top=0 lbl=_silence_ score=127 t_last=16612927 t_res=16684715 inf_us=71145 gap=1 miss=0
+KWS R w=567 seq=5769 top=0 lbl=_silence_ score=127 t_last=16712952 t_res=16771358 inf_us=57763 gap=1 miss=0
+KWS S rx=5770 proc=128 drop=5642 lvl=0 lost=5642 hwm=32 run=10 skip=558 miss=4 ram_arena=23028 stack_min=2144 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=32 dlast=5714
+# 11:01:12Z then 55 frames at 1x from seq 5715 for the count
+# 11:01:12Z RESULT baud=2000000 host_sent=5715 host_bytes_per_s=193156 device_rx_of_blast=5715 transport_loss=0 rx_bad=0 rx_ovr=0 drop=5642 final_S_counts_all=True
+# vcom_throughput2 exit 0

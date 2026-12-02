@@ -1,0 +1,56 @@
+# 10:46:52Z reset (pyocd), image build/app-frdm-mcuboot
+KWS R w=20 seq=299 top=3 lbl=no score=127 t_last=3034007 t_res=3092451 inf_us=57808 gap=0 miss=0
+KWS R w=21 seq=309 top=3 lbl=no score=127 t_last=3134007 t_res=3192454 inf_us=57811 gap=0 miss=0
+KWS R w=22 seq=319 top=3 lbl=no score=127 t_last=3234007 t_res=3292451 inf_us=57808 gap=0 miss=0
+KWS R w=23 seq=329 top=3 lbl=no score=127 t_last=3334007 t_res=3392454 inf_us=57812 gap=0 miss=0
+KWS R w=24 seq=339 top=3 lbl=no score=122 t_last=3434007 t_res=3492453 inf_us=57811 gap=0 miss=0
+KWS R w=25 seq=349 top=4 lbl=up score=121 t_last=3534007 t_res=3592454 inf_us=57811 gap=0 miss=0
+KWS R w=26 seq=359 top=4 lbl=up score=127 t_last=3634007 t_res=3692451 inf_us=57808 gap=0 miss=0
+KWS R w=27 seq=369 top=4 lbl=up score=127 t_last=3734007 t_res=3792447 inf_us=57804 gap=0 miss=0
+KWS R w=28 seq=379 top=4 lbl=up score=127 t_last=3834007 t_res=3892444 inf_us=57801 gap=0 miss=0
+KWS R w=29 seq=389 top=4 lbl=up score=127 t_last=3934007 t_res=3992450 inf_us=57807 gap=0 miss=0
+KWS U st=pass checked=30 bad=0 first_bad_w=-1 got=0 want=0 act=none err=0
+KWS S rx=395 proc=390 drop=0 lvl=5 lost=0 hwm=5 run=30 skip=0 miss=0 ram_arena=23028 stack_min=2252 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0
+*** Using Zephyr OS build 41d10b597304 ***
+*** Booting MCUboot 725d63c9d5bc ***
+I: Starting bootloader
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Boot source: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Bootloader chainload address offset: 0x14000
+I: Image version: v0.1.0
+I: Jumping to the first image slot
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=a6a523384860 slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+# 10:46:55Z reset (pyocd), image build/app-frdm-mcuboot
+KWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1034007 t_res=1092426 inf_us=57784 gap=0 miss=0
+KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=1134007 t_res=1192443 inf_us=57801 gap=0 miss=0
+KWS R w=2 seq=119 top=5 lbl=down score=63 t_last=1234007 t_res=1292455 inf_us=57814 gap=0 miss=0
+KWS R w=3 seq=129 top=5 lbl=down score=121 t_last=1334007 t_res=1392456 inf_us=57814 gap=0 miss=0
+KWS R w=4 seq=139 top=2 lbl=yes score=125 t_last=1434007 t_res=1492456 inf_us=57814 gap=0 miss=0
+KWS R w=5 seq=149 top=2 lbl=yes score=127 t_last=1534007 t_res=1592454 inf_us=57812 gap=0 miss=0
+KWS R w=6 seq=159 top=2 lbl=yes score=127 t_last=1634007 t_res=1692447 inf_us=57804 gap=0 miss=0
+KWS R w=7 seq=169 top=2 lbl=yes score=127 t_last=1734007 t_res=1792447 inf_us=57804 gap=0 miss=0
+*** Using Zephyr OS build 41d10b597304 ***
+*** Booting MCUboot 725d63c9d5bc ***
+I: Starting bootloader
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Boot source: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Bootloader chainload address offset: 0x14000
+I: Image version: v0.1.0
+I: Jumping to the first image slot
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=a6a523384860 slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
