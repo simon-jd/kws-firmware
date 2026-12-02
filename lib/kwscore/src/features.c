@@ -11,7 +11,7 @@
 #endif
 
 #if KWS_FE_WIN != KWS_FE_WINDOW || KWS_FE_HOP != KWS_FE_HOPLEN || KWS_FE_NMFCC != KWS_FE_COEFFS
-#error "features_tables.h does not match features.h; regenerate with ml/kws/features.py"
+#error "features_tables.h does not match features.h; regenerate with uv run --locked --directory ml python -m kws.features"
 #endif
 
 #ifndef KWS_FE_USE_CMSIS_DSP

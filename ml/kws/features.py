@@ -1,6 +1,10 @@
 """MFCC front end. The C version (lib/kwscore/src/features.c) uses tables generated here, so both compute the same
 thing; only the FFT differs (numpy here, CMSIS-DSP rfft on target, a reference radix-2 FFT in the host build).
 
+    uv run --locked --directory ml python -m kws.features
+
+writes lib/kwscore/src/features_tables.h.
+
 Framing is aligned to the END of the audio so it streams: column k covers the 512 samples that end at a 320-sample
 hop boundary. A 1 s window (16000 samples) has 49 columns, the first starting at sample 128.
 """
@@ -10,6 +14,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import numpy as np
+
+# This file cannot import data (data imports features). Same root as data.ROOT.
+ROOT = Path(__file__).resolve().parents[2]
 
 SR = 16000
 WIN = 512
@@ -128,3 +135,13 @@ def write_c_tables(path: Path) -> None:
         out.append(f"\t{{{arr(_DCT[:, k].tolist(), per=40)}}},")
     out.append("};")
     path.write_text("\n".join(out) + "\n")
+
+
+def main(path: Path | None = None) -> None:
+    out = ROOT / "lib/kwscore/src/features_tables.h" if path is None else Path(path)
+    write_c_tables(out)
+    print(out)
+
+
+if __name__ == "__main__":
+    main()
