@@ -35,6 +35,7 @@ while read -r bus dev; do
   fi
 done < <(echo "$usb" | sed -E 's/^Bus ([0-9]+) Device ([0-9]+):.*/\1 \2/')
 
+vcom_serial=""
 vcom_path=$(kws_vcom_port)
 if [ -n "$vcom_path" ]; then
   vcom=${vcom_path##*/}
@@ -44,6 +45,7 @@ if [ -n "$vcom_path" ]; then
     hint=$connection_hint
   elif [ -r "$tty" ] && [ -w "$tty" ]; then
     echo "VCOM: $tty ($vcom)"
+    vcom_serial=$(udevadm info --query=property --name="$tty" 2>/dev/null | sed -n 's/^ID_SERIAL_SHORT=//p')
   else
     echo "VCOM: $tty NOT accessible (plugdev group, udev rule below?)"
     permission_blocked=1
@@ -56,15 +58,33 @@ stream=$(ls /dev/serial/by-id/ 2>/dev/null | grep -i 'kws-firmware_stream' | hea
 
 pyocd_bin=${KWS_PYOCD:-pyocd}   # as in flash.sh
 if probes=$(timeout 30 "$pyocd_bin" list 2>&1); then  # list does not wait for a probe (and has no --no-wait)
-  # Only a numbered row in the probe table identifies a probe. Errors can also mention CMSIS-DAP.
-  probe=$(awk '
-    $1 == "#" && $2 == "Probe/Board" { table = 1 }
-    table && $1 ~ /^[0-9]+$/ && tolower($0) ~ /mcu-link|cmsis-dap/ { sub(/^[[:space:]]*/, ""); print; exit }
+  # pyOCD numbers inaccessible probes too. Their next line contains an exception
+  # where a usable probe can have its optional board description.
+  probe=$(awk -F '[[:blank:]][[:blank:]]+' -v serial="$vcom_serial" '
+    {
+      gsub(/\033\[[0-9;]*m/, "")
+      sub(/^[[:blank:]]+/, "")
+      sub(/[[:blank:]]+$/, "")
+    }
+    $1 == "#" && $2 == "Probe/Board" { table = 1; next }
+    !table || !NF || /^-+$/ { next }
+    $1 ~ /^[0-9]+$/ {
+      if (row && frdm) exit
+      name = tolower($2)
+      row = ""
+      uid_matches = (serial == "" || $3 == sprintf("%s", serial))
+      if (NF == 4 && uid_matches && name ~ /(^| )mcu-link( |$)/) row = $0
+      frdm = (name ~ /(^| )frdm-mcxn947( |$)/)
+      next
+    }
+    tolower($0) ~ /^(nxp( semiconductors)?[[:blank:]]+)?frdm-mcxn947$/ { frdm = 1; next }
+    { row = "" }
+    END { if (row && frdm) print row }
   ' <<< "$probes")
   if [ -n "$probe" ]; then
     echo "PROBE: $probe"
   else
-    echo "PROBE: pyocd sees no probe"
+    echo "PROBE: pyocd sees no probe ready for the FRDM-MCXN947 MCU-Link${vcom_serial:+ (VCOM serial $vcom_serial)}"
     [ -z "$probes" ] || sed 's/^/  /' <<< "$probes"
     hint=$connection_hint
   fi

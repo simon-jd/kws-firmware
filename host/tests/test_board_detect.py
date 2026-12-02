@@ -16,7 +16,9 @@ RULES = [
     'SUBSYSTEM=="tty", ATTRS{idVendor}=="1fc9", MODE="0660", GROUP="plugdev", TAG+="uaccess"',
 ]
 LSUSB = "Bus 999 Device 999: ID 1fc9:0143 NXP Semiconductors MCU-LINK FRDM-MCXN947 (r0E7) CMSIS-DAP V3.128"
-PROBES = "  #   Probe/Board   Unique ID   Target\n  0   NXP Semiconductors MCU-LINK FRDM-MCXN947   FAKEUID0   mcxn947"
+HEADER = "  #   Probe/Board   Unique ID   Target"
+TARGET = "NXP Semiconductors MCU-LINK FRDM-MCXN947"
+PROBES = f"{HEADER}\n  0   {TARGET}   FAKEUID0   mcxn947"
 
 
 def _exe(path: Path, body: str) -> None:
@@ -25,7 +27,7 @@ def _exe(path: Path, body: str) -> None:
 
 
 def _detect(tmp_path, groups="kwsuser users", *, usb=LSUSB, access="rw", probes=PROBES, probe_rc=0,
-            vcom_exists=True):
+            vcom_exists=True, vcom_serial=""):
     # Run the real entry point with stand-ins for the host's commands and device nodes.
     scripts = tmp_path / "scripts"
     (scripts / "lib").mkdir(parents=True)
@@ -37,6 +39,10 @@ def _detect(tmp_path, groups="kwsuser users", *, usb=LSUSB, access="rw", probes=
         tty.touch()
     (scripts / "env.sh").write_text("""
 lsusb() { [[ "$*" == '-d 1fc9:' ]] && echo "$FAKE_USB"; }
+udevadm() {
+  [[ "$*" == "info --query=property --name=$FAKE_VCOM" && -n "$FAKE_SERIAL" ]] || return 1
+  echo "ID_SERIAL_SHORT=$FAKE_SERIAL"
+}
 id() { [[ "$*" == '-nG' ]] && echo "$FAKE_GROUPS"; }
 ls() { [[ "$1" == /dev/serial/by-id/ ]]; }  # no stream port
 # Model access(2) even when the tests run as root. All other predicates use bash's builtin.
@@ -58,7 +64,7 @@ function [ {
          'echo "$FAKE_PROBES"\nexit "$FAKE_RC"\n')
     env = dict(os.environ, USER="kwsuser", KWS_PYOCD=str(pyocd), FAKE_VCOM=str(tty), FAKE_USB=usb,
                FAKE_GROUPS=groups, FAKE_ACCESS=access, FAKE_PROBES=probes, FAKE_RC=str(probe_rc),
-               FAKE_CALL=str(tmp_path / "pyocd-called"))
+               FAKE_SERIAL=vcom_serial, FAKE_CALL=str(tmp_path / "pyocd-called"))
     return subprocess.run(["bash", str(entry)], capture_output=True, text=True, env=env, timeout=120)
 
 
@@ -176,3 +182,41 @@ def test_list_timeout_without_diagnostics(tmp_path):
     assert "exit 124" in r.stdout
     assert any("timed out" in line and "USB" in line for line in _hint(r.stdout))
     assert "udev" not in r.stdout
+
+
+@pytest.mark.parametrize(("records", "serial"), [
+    ([f"0   {TARGET}   FAKEUID0   n/a", "    ProbeError   CMSIS-DAP transport timed out"], ""),
+    (["0   ARM DAPLink CMSIS-DAP   OTHER-UID   n/a"], ""),
+    (["0   NXP MCU-LINK FRDM-MCXN236   OTHER-UID   n/a"], ""),
+    ([f"0   {TARGET}   OTHER-UID   mcxn947"], "FAKEUID0"),
+    ([f"0   {TARGET}   FAKEUID0   n/a", "    ProbeDisconnected   probe unplugged", "",
+      f"1   {TARGET}   OTHER-UID   mcxn947"], "FAKEUID0"),
+])
+def test_unusable_or_unrelated_probe_keeps_diagnostics(tmp_path, records, serial):
+    r = _detect(tmp_path, probes="\n".join([HEADER, *records]), vcom_serial=serial)
+    assert r.returncode == 3, r.stdout
+    assert all(line in r.stdout for line in records if line), r.stdout
+    assert "FRDM-MCXN947" in next(line for line in r.stdout.splitlines() if line.startswith("PROBE:"))
+    assert any("USB" in line and "kernel" in line for line in _hint(r.stdout))
+    assert "READY" not in r.stdout and "udev" not in r.stdout
+
+
+def test_colorized_list_is_ready(tmp_path):
+    row = f"  \x1b[35m0   \x1b[32m{TARGET}   \x1b[36mFAKEUID0   \x1b[2m\x1b[37mn/a\x1b[0m"
+    r = _detect(tmp_path, probes=f"{HEADER}\n{row}\n\x1b[0m")
+    assert r.returncode == 0, r.stdout
+    assert "FAKEUID0" in r.stdout and r.stdout.splitlines()[-1] == "READY"
+
+
+@pytest.mark.parametrize("row", [
+    f"1   {TARGET}   FAKEUID0   ✖︎ mcxn947vdft\n    NXP   FRDM-MCXN947",
+    "1   NXP MCU-Link   FAKEUID0   ✔︎ mcxn947vdft\n    NXP   FRDM-MCXN947",
+])
+def test_ready_probe_after_an_unrelated_inaccessible_probe(tmp_path, row):
+    records = [HEADER, "0   ARM DAPLink CMSIS-DAP   OTHER-UID   n/a",
+               "    ProbeError   transport timed out", "", row]
+    r = _detect(tmp_path, probes="\n".join(records), vcom_serial="FAKEUID0")
+    assert r.returncode == 0, r.stdout
+    chosen = next(line for line in r.stdout.splitlines() if line.startswith("PROBE:"))
+    assert "FAKEUID0" in chosen and "OTHER-UID" not in chosen
+    assert r.stdout.splitlines()[-1] == "READY"
