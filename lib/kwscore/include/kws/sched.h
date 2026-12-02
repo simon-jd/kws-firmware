@@ -71,7 +71,10 @@ struct kws_sched {
 	bool gap_seen;
 	uint32_t last_gap_seq; /* seq of the last missing frame */
 	bool inflight;
-	uint32_t inflight_seq; /* last frame seq of the window being inferred */
+	/* Last frame seq of the window being inferred, valid while `inflight`.
+	 * Read only from a debugger, and kept for the debugging episode.
+	 */
+	uint32_t inflight_seq;
 	struct kws_stats st;
 	/* Set by kws_sched_reset_stats when the ring had dropped frames. Missing seqs at or
 	 * before drop_mark_seq are not added to lost_seq. Cleared once an accepted frame is at
