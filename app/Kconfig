@@ -152,6 +152,20 @@ config KWS_STAGE_TIMING
 	  and t_inf, not in the rest. With this option off the five fields are
 	  printed as 0 and no accounting code runs.
 
+config KWS_REPORT_WAIT_MS
+	int "How long a post waits for a free report queue slot (ms)"
+	default 250
+	help
+	  The inference thread posts every result to the report thread's queue. With the CPU
+	  saturated (a stream above real time) it always has work, and the report thread, below
+	  it, runs only when it blocks. A post that finds the queue full waits for a slot: the
+	  report thread prints in that time, the inference thread falls behind by it, and the
+	  scheduler skips windows (win_skip), so overload stays within the two written levels
+	  instead of computed results being dropped. A message is lost, and counted in rep_lost,
+	  only when no slot frees within this time: a console that cannot take one line in it.
+	  The longest line, a KWS F feature dump (at most 2,469 characters with the newline),
+	  takes 0.21 s at 115200 Bd.
+
 endmenu
 
 source "Kconfig.zephyr"
