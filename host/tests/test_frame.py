@@ -21,7 +21,8 @@ def test_roundtrip():
 def test_raw_size_matches_spec():
     f = Frame(type=frame.TYPE_AUDIO, seq=0, t_host_us=0, pcm=[0] * 160)
     assert len(frame.pack_raw(f)) == 336
-    assert frame.MAX_WIRE == 339
+    assert frame.MAX_COBS == 338
+    assert frame.MAX_WIRE == frame.MAX_COBS + 1 == 339
 
 
 def test_crc_known_value():
@@ -110,3 +111,34 @@ def test_truncated():
     assert dec.feed(wire[:100]) == []
     assert dec.feed(b"\x00") == []  # truncated frame ends at a delimiter: rejected
     assert dec.feed(wire) == [frame.GOLDEN["ramp"]()]
+
+
+@pytest.mark.parametrize("name", sorted(frame.GOLDEN))
+def test_golden_stream(name):
+    # The stream buffer holds MAX_COBS bytes. dense is the largest valid block and must still decode.
+    expected = frame.GOLDEN[name]()
+    data = (VEC / f"wire_{name}.bin").read_bytes()
+    if name == "dense":
+        assert len(data) - 1 == frame.MAX_COBS
+    dec = StreamDecoder()
+    assert dec.feed(data) == [expected]
+    assert dec.stats["ok"] == 1 and dec.stats["bad"] == 0
+
+
+@pytest.mark.parametrize("name", sorted(frame.REJECTS))
+def test_reject_class(name):
+    block, code = frame.REJECTS[name]
+    data = (VEC / f"wire_reject_{name}.bin").read_bytes()
+    assert data == block + b"\x00"
+    if name == "overrun":
+        assert len(block) == frame.MAX_COBS + 1
+    elif name in ("cap_then_truncated", "cap_bad_magic", "all_11"):
+        assert len(block) == frame.MAX_COBS
+    dec = StreamDecoder()
+    assert dec.feed(data) == []
+    got = {k: v for k, v in dec.stats.items() if v}
+    assert got == {code: 1, "bad": 1}
+    ramp = (VEC / "wire_ramp.bin").read_bytes()
+    assert dec.feed(ramp) == [frame.GOLDEN["ramp"]()]
+    assert dec.stats["ok"] == 1
+    assert dec.stats[code] == 1 and dec.stats["bad"] == 1

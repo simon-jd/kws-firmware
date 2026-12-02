@@ -127,6 +127,10 @@ def cmd_gen_vectors(a) -> int:
         data = frame.encode(mk())
         (out / f"wire_{name}.bin").write_bytes(data)
         print(f"wire_{name}.bin {len(data)} B")
+    for name, (block, _cls) in sorted(frame.REJECTS.items()):
+        data = block + b"\x00"
+        (out / f"wire_reject_{name}.bin").write_bytes(data)
+        print(f"wire_reject_{name}.bin {len(data)} B")
     return 0
 
 

@@ -20,6 +20,30 @@ static const uint8_t v_zeros[] = {
 static const uint8_t v_control[] = {
 #include "wire_control.bin.inc"
 };
+static const uint8_t r_overrun[] = {
+#include "wire_reject_overrun.bin.inc"
+};
+static const uint8_t r_cap_then_truncated[] = {
+#include "wire_reject_cap_then_truncated.bin.inc"
+};
+static const uint8_t r_cap_bad_magic[] = {
+#include "wire_reject_cap_bad_magic.bin.inc"
+};
+static const uint8_t r_all_11[] = {
+#include "wire_reject_all_11.bin.inc"
+};
+static const uint8_t r_truncated[] = {
+#include "wire_reject_truncated.bin.inc"
+};
+static const uint8_t r_short[] = {
+#include "wire_reject_short.bin.inc"
+};
+static const uint8_t r_crc[] = {
+#include "wire_reject_crc.bin.inc"
+};
+static const uint8_t r_proto[] = {
+#include "wire_reject_proto.bin.inc"
+};
 
 /* The same frames as kwshost.frame.GOLDEN. */
 static void mk(const char *name, struct kws_wire_frame *f)
@@ -223,4 +247,58 @@ ZTEST(kws_wire, test_overrun)
 	zassert_equal(feed_all(&rx, big, sizeof(big), 33, out, 2), 0);
 	zassert_equal(rx.overrun, 1);
 	zassert_equal(feed_all(&rx, v_dense, sizeof(v_dense), 339, out, 2), 1, "recovers after an overrun");
+}
+
+/* Same blocks and classes as kwshost.frame.REJECTS. "overrun" is the C counter; Python calls it overflow. */
+static uint32_t reject_count(const struct kws_wire_rx *rx, const char *cause)
+{
+	if (strcmp(cause, "overrun") == 0) {
+		return rx->overrun;
+	}
+	if (strcmp(cause, "size") == 0) {
+		return rx->size;
+	}
+	if (strcmp(cause, "cobs") == 0) {
+		return rx->cobs;
+	}
+	if (strcmp(cause, "proto") == 0) {
+		return rx->proto;
+	}
+	if (strcmp(cause, "crc") == 0) {
+		return rx->crc;
+	}
+	return UINT32_MAX;
+}
+
+ZTEST(kws_wire, test_reject_classes)
+{
+	static const struct {
+		const char *name;
+		const uint8_t *data;
+		size_t len;
+		const char *cause;
+	} rejects[] = {
+		{"overrun", r_overrun, sizeof(r_overrun), "overrun"},
+		{"cap_then_truncated", r_cap_then_truncated, sizeof(r_cap_then_truncated), "size"},
+		{"cap_bad_magic", r_cap_bad_magic, sizeof(r_cap_bad_magic), "size"},
+		{"all_11", r_all_11, sizeof(r_all_11), "cobs"},
+		{"truncated", r_truncated, sizeof(r_truncated), "cobs"},
+		{"short", r_short, sizeof(r_short), "size"},
+		{"crc", r_crc, sizeof(r_crc), "crc"},
+		{"proto", r_proto, sizeof(r_proto), "proto"},
+	};
+
+	for (size_t i = 0; i < ARRAY_SIZE(rejects); i++) {
+		struct kws_wire_rx rx;
+		struct kws_wire_frame frame;
+		bool got = true;
+
+		kws_wire_rx_init(&rx);
+		size_t used = kws_wire_rx_feed(&rx, rejects[i].data, rejects[i].len, &frame, &got);
+
+		zassert_equal(used, rejects[i].len, "%s: consumed", rejects[i].name);
+		zassert_false(got, "%s: no frame", rejects[i].name);
+		zassert_equal(reject_count(&rx, rejects[i].cause), 1, "%s: %s", rejects[i].name, rejects[i].cause);
+		zassert_equal(kws_wire_rx_bad(&rx), 1, "%s: bad", rejects[i].name);
+	}
 }
