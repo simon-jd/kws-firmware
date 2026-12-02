@@ -1,7 +1,8 @@
 """kwshost command line.
 
-  python -m kwshost send --port /dev/ttyACM1 --wav clip.wav [--rate 1.0] [--loops 1]
-  python -m kwshost throughput --port /dev/ttyACM1 [--seconds 10]
+  python -m kwshost send --port /dev/ttyACM1 --wav clip.wav [--rate 1.0] [--loops 1] [--baud N]
+  python -m kwshost send --port /dev/ttyACM1 --clip clip.bin [--rate 1.0] [--loops 1] [--baud N]
+  python -m kwshost throughput --port /dev/ttyACM1 [--seconds 10] [--baud N]
   python -m kwshost check --log run.log [--stride 10] [--sent N] [--path auto|timer|stream]
   python -m kwshost report --log run.log [--title ...]   (markdown on stdout)
   python -m kwshost gen-vectors [--out tests/vectors]
@@ -33,15 +34,35 @@ def _read_wav(path: str) -> list:
     return a.tolist()
 
 
-def _open_port(port: str):
+def _read_clip(path: str) -> list:
+    """Raw int16 little-endian PCM (16 kHz mono), the layout of app/audio/clip.bin."""
+    data = Path(path).read_bytes()
+    if len(data) % 2:
+        print(f"{path}: odd byte count", file=sys.stderr)
+        raise SystemExit(2)
+    import array
+
+    a = array.array("h")
+    a.frombytes(data)
+    if sys.byteorder != "little":
+        a.byteswap()
+    return a.tolist()
+
+
+# CDC ACM ignores the line coding; the MCU-Link VCOM bridge follows it, and the VCOM stream
+# image runs at 921600 Bd.
+DEFAULT_BAUD = 1_000_000
+
+
+def _open_port(port: str, baud: int):
     import serial  # pyserial
 
-    return serial.Serial(port, baudrate=1_000_000, timeout=0.1, write_timeout=1.0)
+    return serial.Serial(port, baudrate=baud, timeout=0.1, write_timeout=1.0)
 
 
 def cmd_send(a) -> int:
-    pcm = _read_wav(a.wav) * a.loops
-    with _open_port(a.port) as p:
+    pcm = (_read_wav(a.wav) if a.wav else _read_clip(a.clip)) * a.loops
+    with _open_port(a.port, a.baud) as p:
         st = FrameSender(p, period_s=0.010 / a.rate).send_pcm(pcm)
     print(
         f"sent frames={st.frames} bytes={st.bytes} duration_s={st.duration_s:.3f} "
@@ -57,7 +78,7 @@ THROUGHPUT_MIN_B_S = 64_000
 def cmd_throughput(a) -> int:
     """Unpaced blast: what the transport sustains, host side. Device-side rx comes from its S line."""
     pcm_frame = [0] * frame.SAMPLES
-    with _open_port(a.port) as p:
+    with _open_port(a.port, a.baud) as p:
         seq, nbytes, t0 = 0, 0, time.monotonic()
         while time.monotonic() - t0 < a.seconds:
             data = frame.encode(frame.Frame(frame.TYPE_AUDIO, seq, 0, pcm_frame))
@@ -174,12 +195,26 @@ def build_parser() -> argparse.ArgumentParser:
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("send")
     p.add_argument("--port", required=True)
-    p.add_argument("--wav", required=True)
+    p.add_argument(
+        "--baud",
+        type=int,
+        default=DEFAULT_BAUD,
+        help="line coding (default %(default)s; VCOM stream image is 921600)",
+    )
+    source = p.add_mutually_exclusive_group(required=True)
+    source.add_argument("--wav", help="16 kHz mono int16 WAV")
+    source.add_argument("--clip", help="raw int16 little-endian PCM, 16 kHz mono")
     p.add_argument("--rate", type=float, default=1.0, help="1.0 = real time (one frame per 10 ms)")
     p.add_argument("--loops", type=int, default=1)
     p.set_defaults(fn=cmd_send)
     p = sub.add_parser("throughput")
     p.add_argument("--port", required=True)
+    p.add_argument(
+        "--baud",
+        type=int,
+        default=DEFAULT_BAUD,
+        help="line coding (default %(default)s; VCOM stream image is 921600)",
+    )
     p.add_argument("--seconds", type=float, default=10.0)
     p.set_defaults(fn=cmd_throughput)
     p = sub.add_parser("check")

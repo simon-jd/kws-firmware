@@ -1,8 +1,13 @@
 import argparse
+import array
+import sys
+import wave
+from pathlib import Path
 
 import pytest
+import serial
 
-from kwshost import cli
+from kwshost import cli, frame
 
 
 class RateClock:
@@ -40,7 +45,8 @@ class FakePort:
 @pytest.mark.parametrize("rate, code", [(40_000, 1), (64_000, 0), (70_000, 0)])
 def test_throughput_threshold(monkeypatch, capsys, rate, code):
     clock = RateClock(rate)
-    monkeypatch.setattr(cli, "_open_port", lambda _port: FakePort(clock))
+    # _open_port(port, baud); this stand-in only drives the clock.
+    monkeypatch.setattr(cli, "_open_port", lambda _port, _baud=None: FakePort(clock))
     monkeypatch.setattr(cli.time, "monotonic", clock.monotonic)
     rc = cli.main(["throughput", "--port", "fake", "--seconds", "0.25"])
     out = capsys.readouterr().out.strip()
@@ -109,7 +115,169 @@ def test_docstring_usage_parses():
             parser.parse_args(argv)
         except SystemExit as exc:
             raise AssertionError(f"rejected {line!r} as {argv}") from exc
-    assert cmds == ["send", "throughput", "check", "report", "gen-vectors"]
+    # wav send, clip send, then throughput, check, report, gen-vectors
+    assert cmds == ["send", "send", "throughput", "check", "report", "gen-vectors"]
+
+
+class RecordingSerial:
+    """serial.Serial stand-in. Records the baudrate and every byte written; opens nothing."""
+
+    def __init__(self, port, baudrate=None, timeout=None, write_timeout=None, **_kwargs):
+        self.port = port
+        self.baudrate = baudrate
+        self.written = bytearray()
+        self._clock = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        return False
+
+    def write(self, data) -> int:
+        self.written.extend(data)
+        if self._clock is not None:
+            self._clock.on_write(len(data))
+        return len(data)
+
+    def flush(self) -> None:
+        return None
+
+
+def _patch_serial(monkeypatch, clock=None):
+    opened = []
+
+    class _Serial(RecordingSerial):
+        def __init__(self, port, baudrate=None, timeout=None, write_timeout=None, **kwargs):
+            super().__init__(port, baudrate, timeout, write_timeout, **kwargs)
+            self._clock = clock
+            opened.append(self)
+
+    monkeypatch.setattr(serial, "Serial", _Serial)
+    return opened
+
+
+def _instant_sender(monkeypatch):
+    """Skip FrameSender's 10 ms sleep. The bytes do not depend on it; a full clip would otherwise take 12 s."""
+    import kwshost.sender as sender
+
+    orig = sender.FrameSender.__init__
+
+    def init(self, port, period_s=0.010, clock=None, sleep=None, seq0=0):
+        if clock is None:
+            clock = sender.time.monotonic
+        if sleep is None:
+            sleep = lambda _dt: None
+        orig(self, port, period_s, clock, sleep, seq0)
+
+    monkeypatch.setattr(sender.FrameSender, "__init__", init)
+
+
+def _le_samples(samples: list[int]) -> bytes:
+    raw = array.array("h", samples)
+    if sys.byteorder != "little":
+        raw.byteswap()
+    return raw.tobytes()
+
+
+def _write_wav(path, samples: list[int]) -> None:
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(16000)
+        w.writeframes(_le_samples(samples))
+
+
+def _frames_of(data: bytes):
+    dec = frame.StreamDecoder()
+    frames = dec.feed(data)
+    assert dec.stats["bad"] == 0 and not dec.buf
+    return frames
+
+
+def _expect_pcm(samples: list[int]):
+    n = (len(samples) + frame.SAMPLES - 1) // frame.SAMPLES
+    padded = list(samples) + [0] * (n * frame.SAMPLES - len(samples))
+    return n, padded
+
+
+def test_send_clip_baud_and_frames(tmp_path, monkeypatch):
+    """3.5 frames of a ramp: the port opens at --baud, the tail is zero-padded, seq runs 0..n-1."""
+    samples = [i * 17 - 400 for i in range(frame.SAMPLES * 3 + frame.SAMPLES // 2)]
+    path = tmp_path / "ramp.bin"
+    path.write_bytes(_le_samples(samples))
+    opened = _patch_serial(monkeypatch)
+    _instant_sender(monkeypatch)
+    rc = cli.main(["send", "--port", "fake", "--baud", "921600", "--clip", str(path)])
+    assert rc == 0
+    assert len(opened) == 1 and opened[0].port == "fake" and opened[0].baudrate == 921600
+    frames = _frames_of(bytes(opened[0].written))
+    n, padded = _expect_pcm(samples)
+    assert [f.seq for f in frames] == list(range(n))
+    assert [sample for f in frames for sample in f.pcm] == padded
+
+
+def test_send_accepts_shipped_clip(monkeypatch):
+    clip = Path(__file__).resolve().parents[2] / "app" / "audio" / "clip.bin"
+    raw = clip.read_bytes()
+    assert len(raw) % 2 == 0
+    n = (len(raw) // 2 + frame.SAMPLES - 1) // frame.SAMPLES
+    opened = _patch_serial(monkeypatch)
+    _instant_sender(monkeypatch)
+    rc = cli.main(["send", "--port", "fake", "--clip", str(clip)])
+    assert rc == 0
+    frames = _frames_of(bytes(opened[0].written))
+    assert len(frames) == n
+    assert [f.seq for f in frames] == list(range(n))
+
+
+def test_send_wav_defaults_to_1m_baud(tmp_path, monkeypatch):
+    samples = [1000, -1000, 50, -50] * (frame.SAMPLES // 4)
+    path = tmp_path / "clip.wav"
+    _write_wav(path, samples)
+    opened = _patch_serial(monkeypatch)
+    _instant_sender(monkeypatch)
+    rc = cli.main(["send", "--port", "fake", "--wav", str(path)])
+    assert rc == 0
+    assert opened[0].baudrate == 1_000_000
+    frames = _frames_of(bytes(opened[0].written))
+    n, padded = _expect_pcm(samples)
+    assert [f.seq for f in frames] == list(range(n))
+    assert [sample for f in frames for sample in f.pcm] == padded
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["send", "--port", "fake", "--wav", "a.wav", "--clip", "a.bin"],
+        ["send", "--port", "fake"],
+    ],
+)
+def test_send_requires_exactly_one_of_wav_or_clip(argv):
+    with pytest.raises(SystemExit) as exc:
+        cli.main(argv)
+    assert exc.value.code == 2
+
+
+def test_send_clip_odd_byte_count_exits_2(tmp_path, capsys):
+    path = tmp_path / "clip.bin"
+    path.write_bytes(b"\x00\x01\x02")
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["send", "--port", "fake", "--clip", str(path)])
+    assert exc.value.code == 2
+    err = capsys.readouterr().err
+    assert str(path) in err
+    assert "odd byte count" in err
+
+
+@pytest.mark.parametrize("extra, baud", [(["--baud", "921600"], 921600), ([], 1_000_000)])
+def test_throughput_opens_at_baud(monkeypatch, extra, baud):
+    clock = RateClock(64_000)
+    opened = _patch_serial(monkeypatch, clock)
+    monkeypatch.setattr(cli.time, "monotonic", clock.monotonic)
+    rc = cli.main(["throughput", "--port", "fake", "--seconds", "0.05", *extra])
+    assert rc == 0
+    assert len(opened) == 1 and opened[0].port == "fake" and opened[0].baudrate == baud
 
 
 # Last S line carries every field report.c prints, plus one appended after them.

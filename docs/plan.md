@@ -366,7 +366,7 @@ As built:
   equal the host's (max diff 0), and inject 50/120 ms gives skips only while 250 ms gives ring drops (as the policy
   says). QEMU streams at 0.5x: at 1x the emulated per-byte UART interrupts run out of host CPU (bytes overflow).
 - The VCOM fallback stream shares the console tty; `test_stream_path` covers CDC ACM only. For VCOM, use
-  `kwshost send` on the console port by hand.
+  `python -m kwshost send --port <console tty> --baud 921600 --clip app/audio/clip.bin`.
 - Results parser: KWS lines may follow the shell prompt on the same console line.
 
 ---

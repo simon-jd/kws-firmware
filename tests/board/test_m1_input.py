@@ -5,6 +5,7 @@ import time
 
 import pytest
 from checks import invariants, invariants_all, labels
+from kwshost.cli import DEFAULT_BAUD  # CDC ACM ignores the line coding
 
 pytestmark = pytest.mark.m1
 
@@ -69,7 +70,7 @@ def _stream_session(ctx, boot, clip_pcm, rate: float, seconds: float):
     frames = int(seconds * 100 * rate)
     loops = (frames + len(clip_pcm) // FRAME - 1) // (len(clip_pcm) // FRAME)
     pcm = (clip_pcm * loops)[: frames * FRAME]
-    with serial.Serial(port_name, 1_000_000, timeout=0.1, write_timeout=5) as port:
+    with serial.Serial(port_name, DEFAULT_BAUD, timeout=0.1, write_timeout=5) as port:
         st = FrameSender(port, period_s=0.010 / rate).send_pcm(pcm)
     con.note(f"sent {st.frames} frames at {st.bytes_per_s:.0f} B/s (rate {rate}x) on {port_name}")
     lines = con.collect(3.0)
@@ -168,7 +169,7 @@ def test_stream_alignment(ctx, boot, clip_pcm, expected):
         (0, n_restart),
         (seq_odd_restart, n_odd_restart),
     )
-    with serial.Serial(port_name, 1_000_000, timeout=0.1, write_timeout=5) as port:
+    with serial.Serial(port_name, DEFAULT_BAUD, timeout=0.1, write_timeout=5) as port:
         sent = []
         for seq0, nframes in segments:
             st = FrameSender(port, period_s=period, seq0=seq0).send_pcm(_pcm_for_seqs(clip_pcm, seq0, nframes))
@@ -242,7 +243,7 @@ def test_timestamps_after_idle(ctx, boot, clip_pcm):
 
     nframes = 300
     rate = _stream_rate(ctx, 1.0)
-    with serial.Serial(port_name, 1_000_000, timeout=0.1, write_timeout=5) as port:
+    with serial.Serial(port_name, DEFAULT_BAUD, timeout=0.1, write_timeout=5) as port:
         sender = FrameSender(port, period_s=0.010 / rate, seq0=0)
         st = sender.send_pcm(_pcm_for_seqs(clip_pcm, 0, nframes))
     con.note(f"sent {st.frames} frames from seq 0 at {rate}x on {port_name}")
