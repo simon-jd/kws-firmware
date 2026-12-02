@@ -1,7 +1,7 @@
 """kwshost command line.
 
   python -m kwshost send --port /dev/ttyACM1 --wav clip.wav [--rate 1.0] [--loops 1]
-  python -m kwshost throughput --port /dev/ttyACM1 [--seconds 10] [--console /dev/ttyACM0]
+  python -m kwshost throughput --port /dev/ttyACM1 [--seconds 10]
   python -m kwshost check --log run.log [--stride 10] [--sent N]
   python -m kwshost report --log run.log [--title ...]   (markdown on stdout)
   python -m kwshost gen-vectors [--out tests/vectors]
@@ -50,6 +50,10 @@ def cmd_send(a) -> int:
     return 0
 
 
+# Binding host-to-board rate: twice the 32,000 B/s of 16 kHz 16-bit mono PCM (design section 5).
+THROUGHPUT_MIN_B_S = 64_000
+
+
 def cmd_throughput(a) -> int:
     """Unpaced blast: what the transport sustains, host side. Device-side rx comes from its S line."""
     pcm_frame = [0] * frame.SAMPLES
@@ -63,9 +67,12 @@ def cmd_throughput(a) -> int:
         p.flush()
         dt = time.monotonic() - t0
     rate = nbytes / dt
-    need = frame.MAX_WIRE * 100
-    print(f"throughput frames={seq} bytes_per_s={rate:.0f} need_1x={need} headroom={rate / need:.2f}x")
-    return 0 if rate >= need else 1
+    need_1x = frame.MAX_WIRE * 100
+    print(
+        f"throughput frames={seq} bytes_per_s={rate:.0f} need={THROUGHPUT_MIN_B_S} "
+        f"need_1x={need_1x} headroom={rate / THROUGHPUT_MIN_B_S:.2f}x"
+    )
+    return 0 if rate >= THROUGHPUT_MIN_B_S else 1
 
 
 def _load(path: str) -> results.ResultLog:
@@ -134,7 +141,7 @@ def cmd_gen_vectors(a) -> int:
     return 0
 
 
-def main(argv=None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(prog="kwshost")
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("send")
@@ -159,7 +166,11 @@ def main(argv=None) -> int:
     p = sub.add_parser("gen-vectors")
     p.add_argument("--out", default=str(Path(__file__).resolve().parents[2] / "tests" / "vectors"))
     p.set_defaults(fn=cmd_gen_vectors)
-    a = ap.parse_args(argv)
+    return ap
+
+
+def main(argv=None) -> int:
+    a = build_parser().parse_args(argv)
     return a.fn(a)
 
 
