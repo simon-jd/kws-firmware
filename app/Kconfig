@@ -125,6 +125,27 @@ config KWS_REPORT_PRIO
 	int "Report thread priority (lower than the inference thread)"
 	default 10
 
+config KWS_STAGE_TIMING
+	bool "Stage timing and CPU busy time on the KWS S line"
+	default y
+	select THREAD_RUNTIME_STATS
+	select SCHED_THREAD_USAGE
+	select SCHED_THREAD_USAGE_ALL
+	help
+	  Append t_up, t_busy, t_fe, t_inf and t_rep to the KWS S line (microseconds
+	  since the last kws reset, or boot). Enables the kernel's thread usage
+	  accounting (SCHED_THREAD_USAGE and SCHED_THREAD_USAGE_ALL) for the CPU
+	  busy time.
+
+	  t_busy is the CPU time of every thread except idle. The kernel samples
+	  thread usage at context switches, so an interrupt is counted with the
+	  thread it interrupted: busy when that is not the idle thread, idle when
+	  it is. t_busy - t_fe - t_inf - t_rep is the rest (producer, ring,
+	  scheduler, shell, kernel). t_fe and t_inf are wall time in the
+	  consumer, like inf_us: interrupts and the higher-priority stream
+	  thread that preempt it are included. With this option off the five
+	  fields are printed as 0 and no accounting code runs.
+
 endmenu
 
 source "Kconfig.zephyr"

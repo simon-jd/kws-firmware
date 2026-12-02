@@ -48,7 +48,7 @@ void kws_ctl_set_inject(uint32_t ms);
 uint32_t kws_ctl_inject(void);
 
 /* Messages to the report thread. KWS_MSG_FEATURES carries no payload: the INT8
- * window lives in the dump buffer, so sizeof(struct kws_msg) is unchanged.
+ * window lives in the dump buffer.
  */
 enum kws_msg_type { KWS_MSG_RESULT, KWS_MSG_STATS, KWS_MSG_FEATURES };
 
@@ -67,11 +67,16 @@ struct kws_msg {
 			uint32_t rx, proc, drop, lvl, lost, hwm, run, skip, miss, arena, stack_min;
 			uint32_t rx_bad, rx_ovr, old, rst;
 			uint32_t dfirst, dlast;
+			uint64_t t_up, t_busy, t_fe, t_inf, t_rep;
 		} s;
 	};
 };
 
 void kws_report_post(const struct kws_msg *m);
+/* Cycles the report thread has spent inside print() since boot (0 when stage
+ * timing is off). Not atomic: take the same lock the report thread updates it under.
+ */
+uint64_t kws_report_print_cycles(void);
 /* Copy one INT8 window into the feature-dump buffer and queue KWS_MSG_FEATURES.
  * The report thread prints `KWS F` from that buffer. One dump at a time:
  * -EBUSY while the previous line is still being printed (the buffer is left
