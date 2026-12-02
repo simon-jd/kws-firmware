@@ -17,7 +17,7 @@ import subprocess
 import sys
 import threading
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -65,6 +65,50 @@ def flash_log_notes(text: str) -> list[str]:
 def timer_uptime_s(seq: int) -> float:
     """How long the timer path has run when it produced frame `seq` (one frame per 10 ms from 0, never reset)."""
     return (seq + 1) * FRAME_S
+
+
+# A power cycle restarts the probe and the target together: the probe's VCOM enumerates on the host within a few
+# seconds of the image starting. Allow that, plus the board clock's drift against the host over the uptime.
+COLD_START_SLACK_S = 5.0
+COLD_START_DRIFT = 0.001  # 1000 ppm
+
+
+def udev_initialized(props: str, mono_now: float, wall_now: datetime) -> datetime | None:
+    """When udev first set a device up, from `udevadm info --query=property` output (USEC_INITIALIZED, microseconds
+    of CLOCK_MONOTONIC; kept across later udev events for the same device). None when the property is missing."""
+    m = re.search(r"^USEC_INITIALIZED=(\d+)$", props, re.M)
+    if m is None or int(m.group(1)) == 0:
+        return None
+    return wall_now - timedelta(seconds=mono_now - int(m.group(1)) / 1e6)
+
+
+def enumerated_at(dev: str, udevadm: str = "udevadm") -> tuple[datetime | None, str]:
+    """When the device node `dev` (the MCU-Link VCOM) appeared on the host, per udev, and its probe serial ('' when
+    unknown). Unplugging the board's USB cable re-enumerates the probe; a reset through the probe does not."""
+    try:
+        r = subprocess.run([udevadm, "info", "--query=property", f"--name={dev}"], capture_output=True, text=True,
+                           timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None, ""
+    serial_m = re.search(r"^ID_SERIAL_SHORT=(\S+)$", r.stdout, re.M)
+    return (udev_initialized(r.stdout, time.monotonic(), datetime.now(timezone.utc)),
+            serial_m.group(1) if serial_m else "")
+
+
+def cold_start_error(started: datetime, enumerated: datetime | None, uptime_s: float) -> str | None:
+    """None when the image started together with the probe's last USB enumeration (a power cycle); else why not."""
+    if enumerated is None:
+        return "cannot tell when the probe's VCOM enumerated (udevadm info has no USEC_INITIALIZED)"
+    gap = (started - enumerated).total_seconds()
+    tol = COLD_START_SLACK_S + COLD_START_DRIFT * uptime_s
+    if abs(gap) <= tol:
+        return None
+    when = f"{enumerated:%Y-%m-%dT%H:%M:%SZ}"
+    if gap > 0:
+        return (f"the image started {gap:.0f} s after the probe enumerated ({when}; tolerance {tol:.0f} s): "
+                "it was reset, not power-cycled (the probe keeps its USB link through a reset)")
+    return (f"the image has run since {-gap:.0f} s before the probe enumerated ({when}; tolerance {tol:.0f} s): "
+            "the board kept power while the probe re-enumerated")
 
 
 def lsusb_nxp() -> str:
