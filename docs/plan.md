@@ -393,7 +393,8 @@ As built before the board (commit `h2: upgrade self-test and SMP (host side)`), 
   max 2 mismatches; prints `KWS U st=pass|fail ... act=confirmed|reboot|none`; `kws selftest` re-prints it.
   On an unconfirmed MCUboot image, pass calls `boot_write_img_confirmed()` and fail reboots (`KWS_SELFTEST_REBOOT`).
 - SMP over the shell transport on the VCOM (`app/mcuboot.conf`: IMG and OS groups); host side `scripts/smp.sh`
-  (smpmgr 0.20.2 in `.venv`). Not exercised yet: needs the board.
+  (smpmgr 0.20.2 in `.venv`). Upgrade uploads the signed image, marks it for test, checks that it is pending,
+  then resets. Not exercised yet: needs the board.
 - Images: `scripts/build.sh frdm-mcuboot` (0.1.0), `frdm-mcuboot-next` (0.1.1, `app/upgrade/VERSION.next`),
   `frdm-mcuboot-fault` (0.1.2 + `CONFIG_KWS_SELFTEST_FAULT`). The version reaches the signature and the banner
   through `KWS_VERSION_FILE` (environment, because sysbuild does not forward `app_*` CMake variables).
