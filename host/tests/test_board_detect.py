@@ -33,7 +33,7 @@ def _exe(path: Path, body: str) -> None:
 def _detect(tmp_path, groups="kwsuser users", *, usb=LSUSB, access="rw", probes=PROBES, probe_rc=0,
             vcom_exists=True, vcom_serial="", vcom_names=(TARGET_VCOM,), property_rc=0,
             query_rc=0, query_output="Unique ID:    FAKEUID0", other_access="rw",
-            usb_products=(), vcom_usb=None):
+            usb_products=(), vcom_usb=None, usb_rc=0, usb_error=""):
     # Run the real entry point with stand-ins for the host's commands and device nodes.
     scripts = tmp_path / "scripts"
     (scripts / "lib").mkdir(parents=True)
@@ -59,7 +59,12 @@ def _detect(tmp_path, groups="kwsuser users", *, usb=LSUSB, access="rw", probes=
         (device / "product").write_text(product + "\n")
         (device / "serial").write_text(serial + "\n")
     (scripts / "env.sh").write_text("""
-lsusb() { [[ "$*" == '-d 1fc9:' ]] && echo "$FAKE_USB"; }
+lsusb() {
+  [[ "$*" == '-d 1fc9:' ]] || return 99
+  [[ -z "$FAKE_USB" ]] || echo "$FAKE_USB"
+  [[ -z "$FAKE_USB_ERROR" ]] || echo "$FAKE_USB_ERROR" >&2
+  return "$FAKE_USB_RC"
+}
 udevadm() {
   [[ "$1 $2" == 'info --query=property' ]] || return 1
   case "$3" in
@@ -115,7 +120,7 @@ esac
                VCOM_HELPER=str(ROOT / "scripts/lib/vcom.sh"), FAKE_BY_ID=str(by_id),
                FAKE_ID_SERIAL=min(vcom_names, default="").removeprefix("usb-").rsplit("-if", 1)[0],
                FAKE_PROPERTY_RC=str(property_rc), FAKE_SYS=str(sysfs), FAKE_PARENT=vcom_usb or "",
-               FAKE_OTHER_ACCESS=other_access,
+               FAKE_OTHER_ACCESS=other_access, FAKE_USB_RC=str(usb_rc), FAKE_USB_ERROR=usb_error,
                FAKE_GROUPS=groups, FAKE_ACCESS=access, FAKE_PROBES=probes, FAKE_RC=str(probe_rc),
                FAKE_SERIAL=vcom_serial, FAKE_CALL=str(tmp_path / "pyocd-called"),
                FAKE_QUERY_ARGS=str(tmp_path / "query-args"), FAKE_QUERY_OUTPUT=query_output,
@@ -441,3 +446,76 @@ def test_no_vcom_does_not_use_a_peer_instead_of_the_known_usb_serial(tmp_path):
                 probes=f"{HEADER}\n{row}")
     assert r.returncode == 3 and "READY" not in r.stdout, r.stdout
     assert row in r.stdout
+
+
+GENERIC_PEER = GENERIC_LINK.replace("Device 999", "Device 998")
+GENERIC_TARGET_PORT = "usb-NXP_MCU-LINK_CMSIS-DAP_FAKEUID0-if02"
+GENERIC_OTHER_PORT = "usb-NXP_MCU-LINK_CMSIS-DAP_OTHER-UID-if02"
+GENERIC_PROBES = (f"{HEADER}\n  0   NXP MCU-Link   FAKEUID0   mcxn947vdft\n      NXP   FRDM-MCXN947"
+                  "\n  1   NXP MCU-Link   OTHER-UID   mcxn236\n      NXP   FRDM-MCXN236")
+FOREIGN_PROBE = f"{HEADER}\n  0   NXP MCU-Link   OTHER-UID   mcxn236\n      NXP   FRDM-MCXN236"
+
+
+@pytest.mark.parametrize("usb", [GENERIC_LINK + "\n" + GENERIC_PEER, GENERIC_PEER + "\n" + GENERIC_LINK])
+@pytest.mark.parametrize("port", [GENERIC_TARGET_PORT, GENERIC_OTHER_PORT])
+def test_generic_usb_pair_keeps_the_selected_ports_board_identity(tmp_path, usb, port):
+    r = _detect(tmp_path, usb=usb, probes=GENERIC_PROBES, vcom_names=(port,), property_rc=1)
+    assert "udev" not in r.stdout
+    if port == GENERIC_TARGET_PORT:
+        assert r.returncode == 0 and r.stdout.splitlines()[-1] == "READY", r.stdout
+        assert "FAKEUID0" in next(line for line in r.stdout.splitlines() if line.startswith("PROBE:"))
+    else:
+        assert r.returncode == 3, r.stdout
+        assert all(word in _hint(r.stdout)[0] for word in ("VCOM", "FAKEUID0", "OTHER-UID", "Disconnect"))
+
+
+@pytest.mark.parametrize("ports", [(GENERIC_OTHER_PORT,), ()])
+def test_generic_usb_only_foreign_board_is_absent(tmp_path, ports):
+    r = _detect(tmp_path, usb=GENERIC_PEER, probes=FOREIGN_PROBE, vcom_names=ports, property_rc=1)
+    assert r.returncode == 2 and r.stdout.startswith("BOARD: absent"), r.stdout
+
+
+def test_foreign_board_does_not_identify_a_second_unlisted_generic_link(tmp_path):
+    r = _detect(tmp_path, usb=GENERIC_LINK + "\n" + GENERIC_PEER, probes=FOREIGN_PROBE,
+                vcom_names=(GENERIC_OTHER_PORT,), property_rc=1)
+    assert r.returncode == 3 and "READY" not in r.stdout, r.stdout
+    assert "OTHER-UID" in r.stdout and "udev" not in r.stdout
+
+
+def test_generic_pair_with_mixed_permissions_and_no_parent_is_ambiguous(tmp_path):
+    r = _detect(tmp_path, usb=GENERIC_LINK + "\n" + GENERIC_PEER, probes=GENERIC_PROBES,
+                vcom_names=(GENERIC_TARGET_PORT,), property_rc=1, other_access="r")
+    assert r.returncode == 3 and "Disconnect" in _hint(r.stdout)[0], r.stdout
+    assert "udev" not in r.stdout
+
+
+@pytest.mark.parametrize(("status", "error", "usb"), [
+    (127, "lsusb: command not found", ""),
+    (1, "unable to initialize libusb: -99", ""),
+    (2, "", ""),
+    (1, "USB enumeration interrupted", LSUSB),
+])
+def test_usb_enumeration_failure_is_blocked(tmp_path, status, error, usb):
+    r = _detect(tmp_path, usb=usb, usb_rc=status, usb_error=error)
+    assert r.returncode == 3 and r.stdout.startswith("BOARD:"), r.stdout
+    assert "absent" not in r.stdout and "udev" not in r.stdout
+    assert f"exit {status}" in r.stdout and error in r.stdout
+    assert "lsusb" in _hint(r.stdout)[0] and not (tmp_path / "pyocd-called").exists()
+
+
+def test_lsusb_no_matching_vendor_is_absent(tmp_path):
+    r = _detect(tmp_path, usb="", usb_rc=1)
+    assert r.returncode == 2 and r.stdout.startswith("BOARD: absent"), r.stdout
+    assert not (tmp_path / "pyocd-called").exists()
+
+
+@pytest.mark.parametrize(("target_access", "peer_access", "permission_hint"), [("r", "rw", True), ("rw", "r", False)])
+def test_list_failure_still_checks_usb_access_for_the_serial_in_by_id(tmp_path, target_access, peer_access,
+                                                                     permission_hint):
+    peer = LSUSB.replace("Device 999", "Device 998")
+    r = _detect(tmp_path, usb=peer + "\n" + LSUSB, vcom_names=(GENERIC_TARGET_PORT,), property_rc=1,
+                usb_products=[("999", TARGET, "FAKEUID0"), ("998", TARGET, "OTHER-UID")],
+                access=target_access, other_access=peer_access, probes="backend unavailable", probe_rc=7)
+    assert r.returncode == 3 and "backend unavailable" in r.stdout, r.stdout
+    assert ("install this udev rule" in _hint(r.stdout)[0]) == permission_hint
+    assert not any(line.startswith("USB:") and "/998 " in line for line in r.stdout.splitlines())

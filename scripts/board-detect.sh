@@ -1,41 +1,22 @@
 #!/usr/bin/env bash
 # Is the FRDM-MCXN947 (MCU-Link, USB VID 1fc9) attached and usable without root?
-#   bash scripts/board-detect.sh        exit 0 ready, 2 absent, 3 present but blocked (permissions/probe)
+#   bash scripts/board-detect.sh        exit 0 ready, 2 absent, 3 blocked (enumeration/permissions/probe)
 # Prints the udev rule for inaccessible nodes and probe diagnostics for connection or command failures.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 . scripts/env.sh
 . scripts/lib/vcom.sh
 
-# Read each numbered row with its optional board description or exception.
-select_probe() {
-  awk -F '[[:blank:]][[:blank:]]+' -v serial="$1" -v by_id="$2" '
-    function matches_port(uid, suffix) {
-      if (serial != "") return ("id:" uid) == ("id:" serial)
-      if (by_id == "") return 1
-      suffix = "_" uid
-      return length(by_id) > length(suffix) && substr(by_id, length(by_id) - length(suffix) + 1) == suffix
-    }
+# Parse the complete pyOCD table once. A board name or an exception on the
+# continuation line belongs to the numbered row above it.
+probe_inventory() {
+  awk -F '[[:blank:]][[:blank:]]+' '
     function finish_row() {
-      if (row == "") return
-      if (!matches_port(uid)) {
-        if (frdm) other_uid = uid
-        return
-      }
-      if (failed && (frdm || !foreign_model)) {
-        if (frdm || serial != "" || by_id != "") fault_uid = uid
-        return
-      }
-      if (!frdm) {
-        if (foreign_model) foreign_uid = uid
-        if (serial != "" || by_id != "") vcom_elsewhere = 1
-        return
-      }
-      if (selected == "" || (kind == "check" && target != "n/a")) {
-        selected = row
-        selected_uid = uid
-        kind = (target == "n/a" ? "check" : "ready")
-      }
+      if (row == "" || uid == "") return
+      if (frdm) state = failed ? "fault" : (target == "n/a" ? "check" : "ready")
+      else if (foreign_model) state = "other"
+      else state = failed ? "unknown-fault" : "unknown"
+      print state "\t" uid "\t" row
     }
     {
       gsub(/\033\[[0-9;]*m/, "")
@@ -58,23 +39,59 @@ select_probe() {
     $1 ~ /(Error|Failure)$/ || $1 == "ProbeDisconnected" { failed = 1; next }
     tolower($0) ~ /frdm-/ { foreign_model = 1 }
     tolower($0) ~ /(^|[[:blank:]])frdm-mcxn947$/ { frdm = 1 }
-    END {
-      finish_row()
-      if (selected != "") print kind "\t" selected_uid "\t" selected
-      else if (fault_uid != "") print "fault\t" fault_uid
-      else if (vcom_elsewhere && other_uid != "") print "mismatch\t" other_uid
-      else if (serial == "" && by_id != "" && other_uid != "") print "unmatched\t" other_uid
-      else if (foreign_uid != "") print "other\t" foreign_uid
-    }
+    END { finish_row() }
   '
 }
 
 pyocd_bin=${KWS_PYOCD:-pyocd}   # as in flash.sh
-list_rc=""
+declare -A probe_types probe_rows
+probe_ids=()
+foreign_probes=0
 list_probes() {
-  if [[ -z "$list_rc" ]]; then
-    probes=$(timeout 30 "$pyocd_bin" list 2>&1)
-    list_rc=$?
+  probes=$(timeout 30 "$pyocd_bin" list 2>&1)
+  list_rc=$?
+  if (( list_rc == 0 )); then
+    local state id row
+    while IFS=$'\t' read -r state id row; do
+      [[ -z ${probe_types[$id]+seen} ]] || continue
+      probe_ids+=("$id")
+      probe_types[$id]=$state
+      probe_rows[$id]=$row
+      if [[ $state == other ]]; then ((foreign_probes++)); fi
+    done < <(probe_inventory <<< "$probes")
+  fi
+}
+
+# Select the probe for the same VCOM that the other board scripts will use.
+# With no selected port or USB serial, prefer a ready board to an n/a row.
+select_probe() {
+  local id state matched="" other_target=""
+  kind="" uid="" probe=""
+  for id in "${probe_ids[@]}"; do
+    state=${probe_types[$id]}
+    if [[ -n "$probe_serial" && "$id" != "$probe_serial" ]] ||
+       [[ -z "$probe_serial" && -n "$vcom_by_id" && "$vcom_by_id" != *_"$id" ]]; then
+      case $state in ready|check|fault) other_target=$id ;; esac
+      continue
+    fi
+    matched=$state
+    case $state in
+      ready)
+        kind=ready uid=$id probe=${probe_rows[$id]}
+        return ;;
+      check)
+        if [[ $kind != check ]]; then kind=check uid=$id probe=${probe_rows[$id]}; fi ;;
+      fault|unknown-fault)
+        if [[ -z "$kind" && ( $state == fault || -n "$probe_serial$vcom_by_id" ) ]]; then
+          kind=fault uid=$id
+        fi ;;
+    esac
+  done
+  if [[ -z "$kind" && -n "$other_target" ]]; then
+    uid=$other_target
+    if [[ "$matched" == other ]]; then kind=mismatch
+    elif [[ -n "$vcom_by_id" && -z "$probe_serial" ]]; then kind=unmatched
+    fi
   fi
 }
 
@@ -90,11 +107,23 @@ read_usb_properties() {
     esac
   done < <(udevadm info --query=property --name="$1" 2>/dev/null)
 }
-usb=$(lsusb -d 1fc9: 2>/dev/null)
-if [[ -z "$usb" ]]; then
-  echo "BOARD: absent (lsusb -d 1fc9: is empty)"
+
+absent() {
+  echo "BOARD: absent ($1)"
   exit 2
+}
+
+usb=$(lsusb -d 1fc9: 2>&1)
+usb_rc=$?
+# usbutils returns 1 without a diagnostic when the filter has no matches.
+if (( usb_rc == 1 )) && [[ -z "$usb" ]]; then absent "lsusb -d 1fc9: is empty"; fi
+if (( usb_rc != 0 )); then
+  echo "BOARD: USB enumeration failed (lsusb -d 1fc9:, exit $usb_rc)"
+  [[ -z "$usb" ]] || printf '%s\n' "$usb"
+  echo "BLOCKED: Check that lsusb is installed and libusb can enumerate USB devices, then retry."
+  exit 3
 fi
+[[ -n "$usb" ]] || absent "lsusb -d 1fc9: is empty"
 vcom_path=$(kws_vcom_port)
 vcom=${vcom_path##*/}
 vcom_by_id=${vcom%-if*}
@@ -110,17 +139,16 @@ fi
 
 # The VID is shared with downloaders. Even the MCU-Link PID is shared across
 # FRDM kits. Use the product descriptor, then the probe's board info if needed.
-nodes=()
-rows=()
-usb_uids=()
+link_count=0
+candidates=()
+declare -A usb_rows usb_uids usb_models
 tty_parent=""
-unknown_rows=()
-unbound_node=""
 target_model='(^|[^[:alnum:]])frdm-mcxn947([^[:alnum:]]|$)'
 while IFS= read -r line; do
   read -r bus_label bus dev_label dev id_label vid_pid description <<< "$line"
   [[ $bus_label == Bus && $dev_label == Device && $id_label == ID ]] || continue
   [[ $vid_pid == 1fc9:0143 || ${description,,} == *mcu-link* ]] || continue
+  ((link_count++))
   node=/dev/bus/usb/$bus/${dev%:}
   read_usb_properties "$node"
   if [[ -n "$devpath" ]]; then
@@ -128,77 +156,88 @@ while IFS= read -r line; do
     [[ ! -r "/sys$devpath/serial" ]] || IFS= read -r serial < "/sys$devpath/serial"
   fi
   model="${product,,} ${description,,}"
-  if [[ ! $model =~ $target_model ]]; then
-    [[ $model != *frdm-* ]] || continue
-    # A generic USB product name may still have a board-specific VCOM or
-    # CMSIS-DAP board description. Bind that evidence to this USB device.
-    if [[ -z "$devpath" || "$tty_devpath" != "$devpath/"* || ! ${vcom,,} =~ $target_model ]]; then
-      list_probes
-      usb_kind=""
-      if [[ $list_rc == 0 && -n "$serial" ]]; then
-        read -r usb_kind _ < <(select_probe "$serial" "" <<< "$probes")
-      fi
-      case $usb_kind in
-        ready|check) ;;
-        other) continue ;;
-        *)
-          unknown_rows+=("$line")
-          [[ -n "$serial" ]] || unbound_node=$node
-          continue ;;
-      esac
-    fi
+  if [[ -n "$devpath" && "$tty_devpath" == "$devpath/"* ]]; then
+    tty_parent=$node
+    if [[ $model != *frdm-* ]]; then model+=" ${vcom,,}"; fi
+    serial=${serial:-$vcom_serial}
   fi
-  nodes+=("$node")
-  rows+=("$line")
-  usb_uids+=("$serial")
-  if [[ -n "$devpath" && "$tty_devpath" == "$devpath/"* ]]; then tty_parent=$node; fi
+  if [[ $model =~ $target_model ]]; then
+    usb_models[$node]=target
+  elif [[ $model == *frdm-* ]]; then
+    continue
+  else
+    usb_models[$node]=unknown
+  fi
+  candidates+=("$node")
+  usb_rows[$node]=$line
+  usb_uids[$node]=$serial
 done <<< "$usb"
 
-connection_hint="Check the MCU-Link USB connection and the kernel USB log (journalctl -k), then retry."
-if (( ${#nodes[@]} == 0 && ${#unknown_rows[@]} == 0 )); then
-  echo "BOARD: absent (no FRDM-MCXN947 MCU-Link in lsusb -d 1fc9:)"
-  exit 2
-fi
+absent_reason="no FRDM-MCXN947 MCU-Link in lsusb -d 1fc9:"
+(( ${#candidates[@]} )) || absent "$absent_reason"
 list_probes
-kind=""
-uid=""
-probe_serial=$vcom_serial
-if [[ -z "$vcom_path" ]] && (( ${#nodes[@]} == 1 )); then probe_serial=${usb_uids[0]}; fi
-if (( list_rc == 0 )); then
-  IFS=$'\t' read -r kind uid probe < <(select_probe "$probe_serial" "$vcom_by_id" <<< "$probes")
-fi
-if (( ${#nodes[@]} == 0 )); then
-  # When USB exposes no model or serial, only a sole candidate can be
-  # associated with the target by enumeration alone.
-  rows=("${unknown_rows[@]}")
-  if (( ${#unknown_rows[@]} == 1 )) && [[ -n "$unbound_node" && ( $kind == ready || $kind == check ) ]]; then
-    nodes=("$unbound_node")
-  else
-    kind=unidentified
-  fi
-fi
-echo "BOARD: present"
-printf '  %s\n' "${rows[@]}"
 
-# Prefer the tty's physical USB parent. With no tty, the selected probe UID
-# identifies its node. Never prescribe permission changes for an unrelated peer.
-selected_node=$tty_parent
-if [[ -z "$selected_node" ]]; then
-  for i in "${!nodes[@]}"; do
-    serial=${usb_uids[i]:-}
-    [[ -n "$serial" ]] || continue
-    if [[ -z "$vcom_serial" && -n "$vcom_by_id" ]]; then
-      [[ "$vcom_by_id" == *_"$serial" ]] || continue
-    else
-      [[ "$serial" == "${vcom_serial:-$uid}" ]] || continue
-    fi
-    selected_node=${nodes[i]}
-    break
-  done
+# A USB serial can classify one generic node directly. Without serials,
+# exclude the generic nodes only if the complete MCU-Link inventory is foreign.
+all_foreign=0
+if (( foreign_probes == link_count && foreign_probes == ${#probe_ids[@]} )); then all_foreign=1; fi
+nodes=()
+confirmed=0
+for node in "${candidates[@]}"; do
+  serial=${usb_uids[$node]}
+  if [[ ${usb_models[$node]} == target ]]; then
+    confirmed=1
+  elif [[ -n "$serial" ]]; then
+    case ${probe_types[$serial]:-} in
+      other) continue ;;
+      ready|check|fault) confirmed=1 ;;
+    esac
+  elif (( all_foreign )); then
+    continue
+  fi
+  nodes+=("$node")
+done
+(( ${#nodes[@]} )) || absent "$absent_reason"
+
+probe_serial=$vcom_serial
+if [[ -n "$tty_parent" ]]; then
+  probe_serial=${probe_serial:-${usb_uids[$tty_parent]:-}}
+elif [[ -z "$vcom_path" ]] && (( ${#nodes[@]} == 1 )); then
+  probe_serial=${usb_uids[${nodes[0]}]}
 fi
+select_probe
+echo "BOARD: present"
+for node in "${nodes[@]}"; do printf '  %s\n' "${usb_rows[$node]}"; done
+
+# Resolve the physical node separately from the probe/port identity. If the
+# serials are unavailable, uniform access across possible nodes is sufficient.
+possible_nodes=()
+selected_node=""
+for node in "${nodes[@]}"; do
+  serial=${usb_uids[$node]}
+  if [[ "$node" == "$tty_parent" ]]; then
+    selected_node=$node
+    break
+  elif [[ -z "$serial" ]]; then
+    possible_nodes+=("$node")
+  elif [[ -n "$probe_serial" ]]; then
+    if [[ "$serial" == "$probe_serial" ]]; then selected_node=$node; fi
+  elif [[ -n "$vcom_by_id" ]]; then
+    if [[ "$vcom_by_id" == *_"$serial" ]]; then selected_node=$node; fi
+  elif [[ "$serial" == "$uid" ]]; then
+    selected_node=$node
+  fi
+done
+if [[ -n "$selected_node" ]]; then
+  nodes=("$selected_node")
+elif [[ $kind == ready || $kind == check ]]; then
+  nodes=("${possible_nodes[@]}")
+  if (( ${#nodes[@]} == 0 )); then kind=unidentified; fi
+fi
+if [[ -z "$kind" ]] && (( !confirmed && list_rc == 0 )); then kind=unidentified; fi
+connection_hint="Check the MCU-Link USB connection and the kernel USB log (journalctl -k), then retry."
 permission_blocked=0
 hint=""
-if [[ -n "$selected_node" ]]; then nodes=("$selected_node"); fi
 denied=0
 accessible=0
 for node in "${nodes[@]}"; do
@@ -215,11 +254,13 @@ for node in "${nodes[@]}"; do
     ((accessible++))
   fi
 done
-if (( denied && denied == ${#nodes[@]} )); then permission_blocked=1; fi
+if (( denied && denied == ${#nodes[@]} )) && [[ $confirmed == 1 || $kind == ready || $kind == check ]]; then
+  permission_blocked=1
+fi
 if (( accessible < ${#nodes[@]} )); then
   hint=$connection_hint
   if (( ${#nodes[@]} > 1 )); then
-    hint="Cannot determine which FRDM-MCXN947 USB node is in use. Disconnect the other kit and retry."
+    hint="Cannot determine which USB node belongs to the selected FRDM-MCXN947. Disconnect the other kit and retry."
   fi
 fi
 
@@ -231,7 +272,8 @@ if [[ -n "$vcom_path" ]]; then
     echo "VCOM: $tty ($vcom)"
   else
     echo "VCOM: $tty NOT accessible"
-    if (( ${#nodes[@]} )) && [[ -n "$tty_parent" || ${vcom,,} =~ $target_model || $kind == ready || $kind == check ]]; then
+    if (( ${#nodes[@]} )) && [[ ${vcom,,} =~ $target_model || $kind == ready || $kind == check ||
+                                ( -n "$tty_parent" && ${usb_models[$tty_parent]:-} == target ) ]]; then
       permission_blocked=1
     fi
     hint=$connection_hint
@@ -293,7 +335,7 @@ else
   fi
 fi
 
-if [ "$permission_blocked" = 1 ]; then
+if [[ $permission_blocked == 1 && $kind != mismatch && $kind != unmatched ]]; then
   # The rule installed on the build host (/etc/udev/rules.d/50-nxp-mcu-link.rules): USB, hidraw and VCOM all plugdev.
   cat <<'EOF'
 BLOCKED: install this udev rule (needs root), then unplug/replug the board:
