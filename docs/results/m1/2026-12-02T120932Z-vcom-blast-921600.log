@@ -1,0 +1,64 @@
+# 12:09:32Z image build/app-frdm-stream-vcom as flashed by the M1 session (checkout bcaaf3208b51)
+# 12:09:32Z VCOM throughput with device count: console ttyACM0 at 921600 Bd (checkout bcaaf3208b51)
+# 12:09:32Z reset (scripts/flash.sh --reset)
+# 12:09:34Z reset exit 0
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=bcaaf3208b51 slot=-1 img=none clk=150000000 model=6d36665f clip=none slots=32
+KWS I stream=ready
+# 12:09:34Z $ python -m kwshost throughput --port ttyACM0 --baud 921600 --seconds 10
+# 12:09:44Z kwshost: throughput frames=2706 bytes_per_s=91450 need=64000 need_1x=33900 headroom=1.43x
+# 12:09:44Z kwshost exit 0
+KWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1482758 t_res=1587587 inf_us=103795 gap=0 miss=1
+KWS R w=2 seq=119 top=0 lbl=_silence_ score=127 t_last=1556701 t_res=1699881 inf_us=103735 gap=0 miss=1
+KWS R w=5 seq=149 top=0 lbl=_silence_ score=127 t_last=1667661 t_res=1816686 inf_us=103724 gap=0 miss=1
+KWS R w=9 seq=190 top=0 lbl=_silence_ score=127 t_last=1819284 t_res=1937715 inf_us=104219 gap=1 miss=1
+KWS R w=12 seq=219 top=0 lbl=_silence_ score=127 t_last=1926458 t_res=2054156 inf_us=103794 gap=1 miss=1
+KWS R w=15 seq=249 top=0 lbl=_silence_ score=127 t_last=2037328 t_res=2170993 inf_us=103764 gap=1 miss=1
+KWS R w=18 seq=279 top=0 lbl=_silence_ score=127 t_last=2148287 t_res=2287410 inf_us=103755 gap=1 miss=1
+KWS R w=21 seq=309 top=0 lbl=_silence_ score=127 t_last=2259263 t_res=2404241 inf_us=103754 gap=1 miss=1
+KWS R w=24 seq=339 top=0 lbl=_silence_ score=127 t_last=2370153 t_res=2520660 inf_us=103756 gap=1 miss=1
+KWS R w=27 seq=369 top=0 lbl=_silence_ score=127 t_last=2481127 t_res=2637393 inf_us=103677 gap=1 miss=1
+KWS S rx=412 proc=351 drop=29 lvl=32 lost=19 hwm=32 run=10 skip=18 miss=10 ram_arena=23028 stack_min=2144 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=59 dfirst=152 dlast=411
+KWS R w=30 seq=399 top=0 lbl=_silence_ score=127 t_last=2592058 t_res=2754016 inf_us=103762 gap=1 miss=1
+KWS R w=34 seq=443 top=0 lbl=_silence_ score=127 t_last=2754744 t_res=2876827 inf_us=104183 gap=1 miss=1
+KWS R w=37 seq=469 top=0 lbl=_silence_ score=127 t_last=2850875 t_res=2991733 inf_us=103715 gap=1 miss=1
+KWS R w=40 seq=499 top=0 lbl=_silence_ score=127 t_last=2961830 t_res=3108200 inf_us=103783 gap=1 miss=1
+KWS R w=44 seq=539 top=0 lbl=_silence_ score=127 t_last=3109737 t_res=3229158 inf_us=103778 gap=1 miss=1
+KWS R w=47 seq=569 top=0 lbl=_silence_ score=127 t_last=3220628 t_res=3345605 inf_us=103779 gap=1 miss=1
+KWS R w=50 seq=599 top=0 lbl=_silence_ score=127 t_last=3331565 t_res=3462486 inf_us=103785 gap=1 miss=1
+KWS R w=53 seq=629 top=0 lbl=_silence_ score=127 t_last=3442436 t_res=3579373 inf_us=104211 gap=1 miss=1
+KWS R w=56 seq=659 top=0 lbl=_silence_ score=127 t_last=3553334 t_res=3695802 inf_us=103760 gap=1 miss=1
+KWS R w=59 seq=689 top=0 lbl=_silence_ score=127 t_last=3664205 t_res=3812662 inf_us=103768 gap=1 miss=1
+KWS S rx=730 proc=642 drop=56 lvl=32 lost=48 hwm=32 run=20 skip=40 miss=20 ram_arena=23028 stack_min=2144 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=59 dfirst=152 dlast=729
+KWS R w=62 seq=719 top=0 lbl=_silence_ score=127 t_last=3775003 t_res=3929308 inf_us=103765 gap=1 miss=1
+KWS R w=66 seq=761 top=0 lbl=_silence_ score=127 t_last=3930267 t_res=4051001 inf_us=103786 gap=1 miss=1
+KWS R w=69 seq=789 top=0 lbl=_silence_ score=127 t_last=4033759 t_res=4167125 inf_us=103772 gap=1 miss=1
+KWS R w=72 seq=819 top=0 lbl=_silence_ score=127 t_last=4144622 t_res=4283571 inf_us=103753 gap=1 miss=1
+KWS R w=75 seq=849 top=0 lbl=_silence_ score=127 t_last=4255552 t_res=4400374 inf_us=103732 gap=1 miss=1
+KWS R w=78 seq=879 top=0 lbl=_silence_ score=127 t_last=4366500 t_res=4516848 inf_us=103797 gap=1 miss=1
+KWS R w=82 seq=920 top=0 lbl=_silence_ score=127 t_last=4518017 t_res=4637856 inf_us=103787 gap=1 miss=1
+KWS R w=85 seq=949 top=0 lbl=_silence_ score=127 t_last=4625268 t_res=4754696 inf_us=104207 gap=1 miss=1
+KWS R w=88 seq=979 top=0 lbl=_silence_ score=127 t_last=4736130 t_res=4871132 inf_us=103773 gap=1 miss=1
+KWS R w=91 seq=1009 top=0 lbl=_silence_ score=127 t_last=4847026 t_res=4987994 inf_us=103780 gap=1 miss=1
+KWS S rx=1048 proc=934 drop=82 lvl=32 lost=76 hwm=32 run=30 skip=62 miss=30 ram_arena=23028 stack_min=2144 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=59 dfirst=152 dlast=1047
+KWS R w=261 seq=2709 top=0 lbl=_silence_ score=127 t_last=15152810 t_res=15221073 inf_us=67620 gap=1 miss=0
+KWS R w=262 seq=2719 top=0 lbl=_silence_ score=127 t_last=16259106 t_res=16329026 inf_us=69278 gap=1 miss=0
+KWS R w=263 seq=2729 top=0 lbl=_silence_ score=127 t_last=16358188 t_res=16427713 inf_us=68883 gap=1 miss=0
+KWS R w=264 seq=2739 top=0 lbl=_silence_ score=127 t_last=16458290 t_res=16527885 inf_us=68952 gap=1 miss=0
+KWS R w=265 seq=2749 top=0 lbl=_silence_ score=127 t_last=16558290 t_res=16628196 inf_us=69264 gap=1 miss=0
+KWS R w=266 seq=2759 top=0 lbl=_silence_ score=127 t_last=16658258 t_res=16727797 inf_us=68897 gap=1 miss=0
+KWS S rx=2766 proc=2540 drop=220 lvl=6 lost=220 hwm=32 run=90 skip=177 miss=84 ram_arena=23028 stack_min=2144 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=59 dfirst=152 dlast=2698
+KWS R w=267 seq=2769 top=0 lbl=_silence_ score=127 t_last=16758195 t_res=16827795 inf_us=68958 gap=1 miss=0
+KWS R w=268 seq=2779 top=0 lbl=_silence_ score=127 t_last=16858183 t_res=16927687 inf_us=68862 gap=1 miss=0
+KWS R w=269 seq=2789 top=0 lbl=_silence_ score=127 t_last=16958149 t_res=17027682 inf_us=68890 gap=1 miss=0
+KWS R w=270 seq=2799 top=0 lbl=_silence_ score=127 t_last=17058215 t_res=17116621 inf_us=57764 gap=0 miss=0
+KWS R w=271 seq=2809 top=0 lbl=_silence_ score=127 t_last=18212388 t_res=18282001 inf_us=68970 gap=0 miss=0
+KWS R w=272 seq=2819 top=0 lbl=_silence_ score=127 t_last=18312380 t_res=18381962 inf_us=68940 gap=0 miss=0
+KWS R w=273 seq=2829 top=0 lbl=_silence_ score=127 t_last=18412352 t_res=18481914 inf_us=68919 gap=0 miss=0
+KWS R w=274 seq=2839 top=0 lbl=_silence_ score=127 t_last=18512354 t_res=18581948 inf_us=68951 gap=0 miss=0
+KWS R w=275 seq=2849 top=0 lbl=_silence_ score=127 t_last=18612331 t_res=18681884 inf_us=68911 gap=0 miss=0
+KWS R w=276 seq=2859 top=0 lbl=_silence_ score=127 t_last=18712370 t_res=18770776 inf_us=57764 gap=0 miss=0
+KWS S rx=2860 proc=2640 drop=220 lvl=0 lost=220 hwm=32 run=100 skip=177 miss=84 ram_arena=23028 stack_min=2144 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=59 dfirst=152 dlast=2698
+# 12:09:52Z then 154 frames at 1x from seq 2706 for the count
+# 12:09:52Z RESULT baud=921600 host_sent=2706 host_bytes_per_s=91450 device_rx_of_blast=2706 transport_loss=0 rx_bad=0 rx_ovr=0 drop=220 final_S_counts_all=True
+# vcom_throughput2 exit 0

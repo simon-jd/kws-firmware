@@ -403,15 +403,26 @@ As run (details and logs in `docs/results/m0.md`):
 
 ### Task 10: Milestone 1 — both input paths with accounting [board]
 
-- [ ] Path 1 (timer + flash clip) for 10 min; path 2 (host stream at 100 frames/s) for 10 min; both report `S`
+- [x] Path 1 (timer + flash clip) for 10 min; path 2 (host stream at 100 frames/s) for 10 min; both report `S`
   lines every second; `kwshost check` verifies window alignment (per segment, gap windows exempt, a restart starts
   a new segment) and `rx == proc + drop + level`; ring HWM recorded. On the timer path a drained ring must have
   `lost` at least `drop`, since every offered frame has the next seq and frames keep coming. On the stream path
   `lost` may stay below `drop` at level 0: the host decides the next seq, so a drop just before the host stops, or
   just before a restart, is not a sequence hole. Every S line is checked, not only the final `kws stats`
   reply; the timer lower bound and the stream transport bound are final-line rules.
-- [ ] Stress path 2 at 2× rate briefly to show where loss happens (transport vs ring), counted on both sides.
-- [ ] `docs/results/m1.md`. Commit `h2: milestone 1 input paths`.
+- [x] Stress path 2 at 2× rate briefly to show where loss happens (transport vs ring), counted on both sides.
+- [x] `docs/results/m1.md`. Commit `h2: milestone 1 input paths`.
+
+As run (details and logs in `docs/results/m1.md`):
+- Path 2 went over the MCU-Link VCOM at 921600 Bd (`frdm-stream-vcom`, no shell), because the USB1 connector for CDC
+  ACM is not cabled: `board-test.sh m1 -m m1 --stream-transport vcom`. With no `kws stats`, the harness takes the
+  final S line from the periodic ones (it continues the stream with exactly the frames that bring the next one).
+- The first harness run failed path 2: the stream UART ISR woke the decoder thread for every byte, which on the VCOM's
+  LPUART (one interrupt per byte) took most of the CPU (1x: 1,614 deadline misses, 8 ring drops, 864 report lines
+  lost in 10 min). The ISR now wakes it on a frame delimiter or a half-full byte ring; after that 1x had no drop, no
+  skip, one miss in 6,000 windows and ring HWM 15 (timer path: HWM 5).
+- 2x: no transport loss and no ring drop; the scheduler skipped 86 windows and the report queue lost 82 lines (the
+  inference thread always has work at 2x). The 2x test counts report-queue loss rather than failing on it.
 
 ### Task 11: Milestone 2 — real-time firmware measurements [board]
 

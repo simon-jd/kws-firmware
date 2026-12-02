@@ -1,0 +1,11 @@
+# pytest output of board-test.sh m1 -m m1 --stream-transport vcom (session 2026-12-02T114552Z); the host checkout path is shortened to .
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: .
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 21 items / 15 deselected / 6 selected
+
+tests/board/test_m1_input.py ......                                      [100%]
+
+================ 6 passed, 15 deselected in 1382.42s (0:23:02) =================
