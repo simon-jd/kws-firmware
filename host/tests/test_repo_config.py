@@ -119,3 +119,6 @@ def test_board_evidence_logs_are_not_ignored():
     assert not ignored("docs/results/m2/2026-01-01T000000Z-x.log")
     assert ignored("build/logs/ci-host.log")
     assert ignored("build/board-selftest/m0/x.log")
+    # Outside build/ only the *.log rule ignores a log (the training log, for one).
+    assert ignored("ml/x.log")
+    assert ignored("docs/x.log")

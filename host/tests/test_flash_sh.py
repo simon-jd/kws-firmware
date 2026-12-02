@@ -7,6 +7,7 @@ program that address. The programmer commands are KWS_PYOCD and KWS_WEST, so thi
 file can stand in for them; nothing here opens a probe.
 """
 
+import json
 import os
 import re
 import shlex
@@ -105,18 +106,27 @@ def _programmer_ready() -> None:
         pytest.fail("flash.sh still assigns CLIP_ADDR instead of reading the devicetree")
 
 
-def _run_flash(tmp_path: Path, args: list[str], fail_first: int = 0, fail_text: str = ""):
+def _run_flash(tmp_path: Path, args: list[str], fail_first: int = 0, fail_text: str = "",
+               outcomes: list[str] | None = None):
     """Run flash.sh with a fake programmer that records each call. The first `fail_first` calls print
-    `fail_text` and exit 1."""
+    `fail_text` and exit 1. `outcomes` instead gives each call's result in order: '' succeeds, any
+    other text is printed and the call exits 1; calls after the last repeat the last."""
     _programmer_ready()
     fake = tmp_path / "fake-prog"
     log = tmp_path / "prog.log"
     fake.write_text(
         "#!/usr/bin/env python3\n"
-        "import os, shlex, sys\n"
+        "import json, os, shlex, sys\n"
         "from pathlib import Path\n"
         "Path(os.environ['FLASH_FAKE_LOG']).open('a').write(shlex.join(sys.argv[1:]) + '\\n')\n"
         "n = len(Path(os.environ['FLASH_FAKE_LOG']).read_text().splitlines())\n"
+        "outcomes = json.loads(os.environ.get('FLASH_FAKE_OUTCOMES', 'null'))\n"
+        "if outcomes is not None:\n"
+        "    text = outcomes[min(n, len(outcomes)) - 1]\n"
+        "    if text:\n"
+        "        print(text, file=sys.stderr)\n"
+        "        sys.exit(1)\n"
+        "    sys.exit(0)\n"
         "if n <= int(os.environ.get('FLASH_FAKE_FAIL_FIRST', '0')):\n"
         "    print(os.environ['FLASH_FAKE_FAIL_TEXT'], file=sys.stderr)\n"
         "    sys.exit(1)\n"
@@ -129,6 +139,8 @@ def _run_flash(tmp_path: Path, args: list[str], fail_first: int = 0, fail_text: 
     env["FLASH_FAKE_FAIL_FIRST"] = str(fail_first)
     env["FLASH_FAKE_FAIL_TEXT"] = fail_text
     env["KWS_FLASH_LOG"] = str(tmp_path / "flash.log")  # not the checkout's build/logs/flash.log
+    if outcomes is not None:
+        env["FLASH_FAKE_OUTCOMES"] = json.dumps(outcomes)
     result = subprocess.run(
         ["bash", "scripts/flash.sh", *args],
         cwd=ROOT, env=env, capture_output=True, text=True, timeout=60, check=False,
@@ -331,6 +343,20 @@ def test_flash_sh_gives_up_after_three_flash_init_timeouts(tmp_path):
     assert "flash FAILED" in result.stdout
     assert len(_programmed(calls)) == 3, calls
     assert _west(calls) == [], calls
+
+
+def test_flash_sh_retry_reads_only_the_failed_call(tmp_path):
+    """The clip call times out once and its repeat works; then west flash fails for another reason.
+    That failure is not repeated: an earlier call's timeout in the same log does not count."""
+    build = tmp_path / "img"
+    _write(build, "sysbuild", _dts("0x194000"))
+    result, calls = _run_flash(
+        tmp_path, ["-r", "pyocd", "--clip", str(build)],
+        outcomes=[_TIMEOUT, "", "No connected debug probes"],
+    )
+    assert result.returncode != 0
+    assert "flash FAILED" in result.stdout
+    assert len(_programmed(calls)) == 2 and len(_west(calls)) == 1, calls
 
 
 def test_flash_sh_does_not_repeat_other_programming_errors(tmp_path):

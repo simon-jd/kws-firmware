@@ -66,8 +66,9 @@ def test_check_windows_restart_new_stream():
 
 
 def test_check_windows_restart_other_phase():
-    # Reboot mid-log, then a stream whose first seq is 7. Its windows end at 106, 116, 126
-    # (100 frames from seq 7, then every stride), a different residue than 99, 109, ....
+    # Reboot mid-log, then a segment whose windows end at 106, 116, 126: a different residue
+    # than 99, 109, .... The firmware puts every boundary at seq % 10 == 9 (sched.c), so this
+    # is the host check's general case (alignment is per segment), not a device trace.
     rs = _grid(99, 299) + [_w(106), _w(116), _w(126)]
     r = check_windows(rs, stride=10)
     assert r.misaligned == 0
