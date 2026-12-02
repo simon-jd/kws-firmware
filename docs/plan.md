@@ -446,8 +446,8 @@ As built:
 ### Task 8: Board test harness [host]
 
 **Files:** Create `tests/board/conftest.py` (options `--port`, `--runner pyocd|linkserver`, `--build-dir`),
-`tests/board/test_m0_boot.py`, `test_m1_input.py`, `test_m2_realtime.py`, `test_m3_upgrade.py`, `test_m4_npu.py`,
-`scripts/board-detect.sh`, `scripts/flash.sh`.
+`tests/board/test_m0_boot.py`, `test_m1_input.py`, `test_m2_realtime.py`, `test_m3_upgrade.py`, `test_m4_cpu.py`,
+`test_m4_npu.py`, `scripts/board-detect.sh`, `scripts/flash.sh`.
 
 - [x] Harness flashes via `west flash -r <runner>`, opens the serial port, collects lines into
   `docs/results/<milestone>/<stamp>-<test>.log` (stamp = session start, UTC, `YYYY-MM-DDTHHMMSSZ`; `-2`, `-3` when
@@ -481,7 +481,9 @@ As built:
   `app/audio/expected_features.csv` (new: `ml/kws/ref_features.py`, all 120 windows), a `kws features` dump within
   the deadline, slow consumer at 50/120/250 ms, `kws stats`/`kws reset` and the dropped-seq range under overload,
   peak RAM (every stack's watermark from the kernel shell's `kernel thread stacks`, the arena in use);
-  m3 self-test verdict (QEMU and board) and upgrade/revert (board only, Task 12); m4 runs with `--npu-build-dir`.
+  m3 self-test verdict (QEMU and board) and upgrade/revert (board only, Task 12); m4 CPU busy time and per-stage
+  timing on the default image (`test_m4_cpu.py`), and the NPU comparison only with `--npu-build-dir`
+  (`test_m4_npu.py`).
 - Self-test: `bash scripts/ci.sh board-selftest` runs every test that QEMU can run; it skips only the tests marked
   `board_only` and, unless `KWS_SELFTEST_SLOW=1`, the idle-wrap timestamp test. On QEMU the
   device features equal the host's (max diff 0), and inject 50/120 ms gives skips only while 250 ms gives ring drops

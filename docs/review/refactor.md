@@ -44,7 +44,7 @@ fix commit, with the same outcome.
 | F03 | `docs/results/footprint.md` and the design risk 1 verdict came from that stale build | this pass | Remeasured from a pristine build of the final code in a fresh worktree ([Step 3](#step-3-regression-and-remeasured-numbers)) |
 | F04 | `smp.sh upgrade` never marked the image for test | `538731b`, `ecc37d7` | `host/tests/test_smp.py` (a fake smpmgr records the calls): 8 tests fail first. The swap on the board is milestone 3 |
 | F05 | The banner's `slot=` printed the flash-area ID (always 1) | `e5ce7fb` | No failing test is possible on QEMU (`mps2/an521/cpu0` has no MCUboot partitions in Zephyr v4.5); the proof is the disassembly of a frdm-mcuboot build before and after. On the board the MCUboot image prints `slot=0` (`docs/results/m0.md`) |
-| F06 | The board harness read V and U lines printed while flashing | `d8b0731` | `host/tests/test_board_flash.py::test_lines_printed_while_flashing_are_not_the_banner` fails first. One residual is open (below) |
+| F06 | The board harness read V and U lines printed while flashing | `d8b0731` | `host/tests/test_board_flash.py::test_lines_printed_while_flashing_are_not_the_banner` fails first. One residual (below), closed with milestone 2 |
 
 ### Important (19)
 
@@ -54,7 +54,7 @@ fix commit, with the same outcome.
 | F08 | `kws stats`/`reset` starved until the ring drained | `06dd31f`, `c5c874f` | `test_m2_realtime.py::test_stats_and_reset_under_overload` fails first (`kws stats` not answered within 2 s under overload); ztest `test_reset_drop_mark` pins the reset's drop mark, and `c5c874f` keeps it across a second reset (the ztest fails when the old marking is put back) |
 | F09 | `kwshost check` flagged gap-run windows and restarts as misaligned | `fe2b141` | 7 tests in `host/tests/test_seqcheck.py` fail first. The device keeps its semantics (below) |
 | F10 | "`lost >= drop` at level 0" is false on the stream path | `3d61daf`, `8ba09d9`, `16b5c74` | 8 tests in `test_cli.py` and `test_seqcheck.py` fail first. A log with no input path takes only the rules both paths share, and `kwshost check` then reports `CHECK INCOMPLETE` |
-| F11 | The accounting invariant was coded four times and the rules diverged | `dedf5ef`, `d95ed17`, `1c5c55d`, `c6a123e` | 11 tests fail first (e.g. `test_board_checks.py::test_invariants_matches_seqcheck`); `d95ed17` applies the timer lower bound to settled lines (5 tests fail first); `1c5c55d` rejects an S line without `lvl` or `rep_lost`. One residual is open (below) |
+| F11 | The accounting invariant was coded four times and the rules diverged | `dedf5ef`, `d95ed17`, `1c5c55d`, `c6a123e` | 11 tests fail first (e.g. `test_board_checks.py::test_invariants_matches_seqcheck`); `d95ed17` applies the timer lower bound to settled lines (5 tests fail first); `1c5c55d` rejects an S line without `lvl` or `rep_lost`. One residual (below), closed with milestone 2 |
 | F12 | Warm-up boundaries inside a gap counted as skipped windows | `4eb4c77`, `2a9e730` | Ztest `test_warmup_gap_not_skipped` fails first on its `win_skip` assertion; `2a9e730` adds the start-phase case (it fails when the phase reset is removed) |
 | F13 | Stream timestamps lost 28.6 s cycle-counter wraps while idle | `b1ccb88` | `test_m1_input.py::test_timestamps_after_idle` fails first; it passes on the board after a 33.6 s idle (`docs/results/m1.md`) |
 | F14 | Banner `git=` frozen at the first build, never `-dirty` | `44c93b0` | `tests/app/test_banner.py::test_banner_git_is_the_tree` fails on the old build |
@@ -104,6 +104,9 @@ Minor 12 fixed, 5 refactored, 4 documented, 3 open.
 
 ## Left open, and why
 
+The F06 and F11 residuals and the 8-slot ring entry were left open by this pass and closed by the milestone 2
+work merged after it (`1875b8b`); each entry says how.
+
 - **F47** (INT8 ties at windows 13, 14, 16): the expected label of those windows is only the arg-max tie-break, so a
   1 LSB change in the board's front end could flip it. So far it has not: the first 20 windows of M0 on the board,
   which include all three, match (`docs/results/m0.md`). A top-1/top-2 margin column would be added only if a
@@ -116,12 +119,15 @@ Minor 12 fixed, 5 refactored, 4 documented, 3 open.
 - **F06 residual**: in a boot that flashes, lines printed between the end of flashing and the explicit reset are
   read as output of the reset boot, and in a reset-only boot the console lines start at attach, so they can hold the
   tail of the previous boot. The V-line checks are not affected (same image) and the accounting rules hold per line,
-  but the stream image's `KWS I stream=ready` could be read from the boot the reset then ends. Taken up with the
-  milestone 2 harness work.
+  but the stream image's `KWS I stream=ready` could be read from the boot the reset then ends. Closed with the
+  milestone 2 harness work: `0ee27b3` logs every line up to the reset boot's own first line as a note, and `4785755`
+  waits after a flash for a runner boot that starts late.
 - **F11 residual**: the timer lower bound (a drained ring has `lost >= drop`) applies at `lvl == 0`, and the periodic
   S lines that `test_slow_consumer` reads as recovered are printed right after an inference, with 5 to 7 frames
   queued, so the bound never fires there. `test_stats_and_reset_under_overload` and `tests/app/test_pipeline.py`
-  assert `lost == drop` after recovery; `test_slow_consumer` does not yet. Taken up with milestone 2.
+  assert `lost == drop` after recovery; `test_slow_consumer` does not yet. Closed with milestone 2: `6286fd0` also
+  counts a line as settled once more frames have arrived since it than the ring holds, so the bound runs on the
+  recovered S line at any `lvl`.
 - **8-slot ring after an overload** (found while checking F37): on QEMU, a build with `CONFIG_KWS_RING_SLOTS=8`
   recovers after `kws inject 0`, but more slowly than `tests/app/test_pipeline.py::test_overload_then_recovery`
   allows, so that test fails. Frames keep being dropped for about 6 s of emulated time after `kws inject 0` (the last
@@ -130,9 +136,11 @@ Minor 12 fixed, 5 refactored, 4 documented, 3 open.
   first 40 of those windows (141 to 181) still carry one. Builds with 16 slots and the default 32 recover within that
   budget and pass. A likely cause of the slow catch-up: every dropped frame is still silence-filled at a real frame's
   front-end cost, and an 8-slot ring (80 ms) leaves little room for that fill plus an inference, so the ring keeps
-  overflowing for a while before the consumer gets ahead. QEMU timing is not the board's, so this is taken up with
-  milestone 2: recovery with 8 slots is measured on the board, and if needed the build states the smallest slot count
-  it accepts. The default image is not affected.
+  overflowing for a while before the consumer gets ahead. Closed with milestone 2: with 8 slots the skip rule can
+  never fire (the scheduler sees at most 7 queued frames, below `KWS_SKIP_BACKLOG` 10); on the board an 8-slot build
+  recovered in 1.1–1.3 s against 0–0.12 s with 32 slots (`docs/results/m2.md`, "Ring size and the skip rule"), and
+  `9ce0e2c` makes the build reject `KWS_SKIP_BACKLOG >= KWS_RING_SLOTS - 1`, so an 8-slot build no longer compiles.
+  The default image is not affected.
 - **F23 residual**: the real download from the dataset's host has not been run here; the data were already on the
   build host, and `kws.data fetch` was tested with a fake archive and adopts a complete extraction.
 
