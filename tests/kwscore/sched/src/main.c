@@ -493,7 +493,8 @@ static void check_hole(uint32_t seq, bool have, uint32_t marker, uint32_t lost, 
  * not added to lost_seq. A hole that straddles it counts only the newer part, and gaps counts
  * the hole only when some of it is counted. The marker clears once an accepted frame is at or
  * past it, and a stream restart clears it. With no dropped seq the argument is ignored.
- * Comparisons use the same signed 32-bit difference as sequence deltas, including across 2^32.
+ * An earlier reset's mark stays in force through a reset without drops. Comparisons use the
+ * same signed 32-bit difference as sequence deltas, including across 2^32.
  */
 ZTEST(kws_sched, test_reset_drop_mark)
 {
@@ -630,4 +631,52 @@ ZTEST(kws_sched, test_reset_drop_mark)
 	/* Marker is UINT32_MAX. The hole is 26 seqs; the 10 after the wrap are counted. */
 	load_seq(0xFFFFFFF0U);
 	check_hole(10U, true, 0xFFFFFFFFU, 10, 1, false);
+
+	/*
+	 * A second reset with no new drop keeps the first reset's marker. next_seq is 40,
+	 * marker is 100. The seq passed to the second reset must not clear or replace it.
+	 *   60:  40..59 <= 100, lost 0, marker stays
+	 *   130: 61..100 uncounted (40), 101..129 counted (29), marker clears
+	 */
+	load_seq(40);
+	plain = s;
+	kws_sched_reset_stats(&plain, false, 0);
+	kws_sched_reset_stats(&s, true, 100);
+	kws_sched_reset_stats(&s, false, 7);
+	vp = accept_frame(&plain, 60);
+	vm = accept_frame(&s, 60);
+	same_window(&plain, &vp, &s, &vm, 60);
+	zassert_equal(vp.missing, 20);
+	zassert_equal(s.st.lost_seq, 0, "40..59 are at or before the kept marker");
+	zassert_equal(s.st.gaps, 0);
+	zassert_true(s.drop_mark, "a reset without drops keeps the marker");
+	zassert_equal(s.drop_mark_seq, 100);
+	zassert_equal(plain.st.lost_seq, 20);
+
+	vp = accept_frame(&plain, 130);
+	vm = accept_frame(&s, 130);
+	same_window(&plain, &vp, &s, &vm, 130);
+	zassert_equal(vp.missing, 69);
+	zassert_equal(s.st.lost_seq, 29, "101..129 are after the kept marker");
+	zassert_equal(s.st.gaps, 1);
+	zassert_false(s.drop_mark, "seq 130 is past the kept marker");
+	zassert_equal(plain.st.lost_seq, 89);
+
+	/* A later reset with a newer drop moves the marker forward: 55 becomes 90. */
+	load_seq(50);
+	plain = s;
+	kws_sched_reset_stats(&plain, false, 0);
+	kws_sched_reset_stats(&s, true, 55);
+	kws_sched_reset_stats(&s, true, 90);
+	zassert_true(s.drop_mark);
+	zassert_equal(s.drop_mark_seq, 90, "the newer marker replaces the older one");
+	vp = accept_frame(&plain, 80);
+	vm = accept_frame(&s, 80);
+	same_window(&plain, &vp, &s, &vm, 80);
+	zassert_equal(vp.missing, 30);
+	zassert_equal(plain.st.lost_seq, 30);
+	zassert_equal(s.st.lost_seq, 0, "50..79 are at or before the newer marker");
+	zassert_equal(s.st.gaps, 0);
+	zassert_true(s.drop_mark, "seq 80 has not reached marker 90");
+	zassert_equal(s.drop_mark_seq, 90);
 }

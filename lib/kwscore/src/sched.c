@@ -142,6 +142,8 @@ bool kws_sched_inflight(const struct kws_sched *s)
 void kws_sched_reset_stats(struct kws_sched *s, bool have_drop_seq, uint32_t seq)
 {
 	memset(&s->st, 0, sizeof(s->st));
-	s->drop_mark = have_drop_seq;
-	s->drop_mark_seq = seq;
+	if (have_drop_seq) {
+		s->drop_mark = true;
+		s->drop_mark_seq = seq;
+	}
 }
