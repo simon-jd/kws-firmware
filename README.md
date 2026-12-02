@@ -14,11 +14,13 @@ the scheduler skips it to clear a backlog.
   every deadline and the VCOM run missed two. USB CDC ACM streaming still needs a board test. [Input tests and logs](docs/results/m1.md)
 - **M2 · CPU inference and overload.** Across 1,000 timer-fed windows at 150 MHz, median inference took 57.806 ms.
   All 1,000 results met the 100 ms deadline measured from the last frame. In a separate run, adding 250 ms per
-  inference filled the ring. After the delay was cleared, the sequence counter accounted for all 424 dropped frames
-  and subsequent results met their deadlines. [Timing and overload tests](docs/results/m2.md)
+  inference filled the ring. The first two windows without the added delay (325 and 326) still missed the deadline.
+  Starting with window 327, every remaining result in the log met it. The final sequence-gap count matched all 424
+  dropped frames. [Timing and overload tests](docs/results/m2.md)
 
-The MCU-Link stopped enumerating during M3 upgrade testing. The installed image is unknown. On reconnect, capture
-the running image with the attach-only check before resetting or flashing, then verify the signed baseline.
+The MCU-Link stopped enumerating during M3 upgrade testing. The installed image is unknown. On reconnect, run the
+attach-only check before any reset or flash. Save the VCOM log with any available version banner, estimated image
+start time and VCOM enumeration time. Then verify the signed baseline.
 Faulty-image rollback and recovery from an interrupted upgrade remain open. [Board status](STATUS.md) · [Results and recovery steps](docs/review/h2.md)
 
 The hands-on debugging exercise is pending. Its guide shows how to locate the first missing frame and replay the
