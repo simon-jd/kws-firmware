@@ -9,8 +9,11 @@
  * higher priority than the inference thread, so it is the ring's single producer exactly like the timer
  * ISR: a full ring drops the incoming frame (drop-newest) and counts it. Frames with bad COBS, magic,
  * version, length or CRC are counted by the decoder (rx_bad) and never reach the ring. The frame seq is
- * the host's: holes in it (transport loss) show up as lost seqs in the consumer, a new host session
- * that restarts from seq 0 is a stream restart. rx_bad / rx_ovr are cumulative ('kws reset' keeps them).
+ * the host's: holes in it (transport loss) show up as lost seqs in the consumer. A new host session from
+ * seq 0 is a stream restart only when it lands more than one window (100 frames) behind the seq the
+ * consumer expects (kws/sched.h), i.e. after a session of more than 100 frames. After a shorter one the
+ * new session's frames up to the old position are discarded as old and the old stream continues.
+ * rx_bad / rx_ovr are cumulative ('kws reset' keeps them).
  */
 #include <string.h>
 #include <zephyr/device.h>
@@ -74,7 +77,7 @@ static void uart_isr(const struct device *dev, void *user_data)
 static void deliver(const struct kws_wire_frame *wf)
 {
 	if (wf->type != KWS_WIRE_T_AUDIO) {
-		return; /* control frames: none defined for the device yet */
+		return; /* control frames: none defined for the device yet, so none marks a session start */
 	}
 	struct kws_frame *f = kws_ring_produce_begin(&kws_ring);
 

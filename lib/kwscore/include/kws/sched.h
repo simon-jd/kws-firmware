@@ -43,7 +43,9 @@ enum kws_action {
 
 struct kws_stats {
 	uint32_t proc;     /* frames accepted by the consumer */
-	uint32_t lost_seq; /* frames missing in the sequence (filled with silence) */
+	uint32_t lost_seq; /* frames missing in the sequence: every seq of each hole, although the
+			    * consumer fills at most one window of a hole with silence; after a reset with
+			    * a drop mark, seqs at or before it are not counted again */
 	uint32_t seq_old;  /* frames discarded as old/duplicate (at most one window behind) */
 	uint32_t restarts; /* sequence restarts: a frame more than one window behind starts a new stream */
 	uint32_t gaps;     /* number of distinct sequence holes */
@@ -55,7 +57,7 @@ struct kws_stats {
 struct kws_frame_verdict {
 	bool discard;        /* old/duplicate seq: do not feed it to the feature pipeline */
 	bool start;          /* first frame of a stream: after init, or the frame that restarts it */
-	uint32_t missing;    /* frames to fill with silence before this one */
+	uint32_t missing;    /* frames missing before this one (the consumer fills at most a window) */
 	uint32_t boundaries; /* window boundaries crossed by (missing + this frame) */
 	uint32_t full;       /* of those, boundaries with frames since start >= window */
 };
