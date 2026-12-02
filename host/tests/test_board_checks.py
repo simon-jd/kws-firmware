@@ -11,9 +11,9 @@ from kwshost.seqcheck import check_accounting  # noqa: E402
 
 # Drained snapshots: lost below drop, lost above drop, and holes with no ring drops.
 _SNAPSHOTS = [
-    {"rx": 6000, "proc": 5960, "drop": 40, "lvl": 0, "lost": 0},
-    {"rx": 6000, "proc": 5960, "drop": 40, "lvl": 0, "lost": 55},
-    {"rx": 6000, "proc": 6000, "drop": 0, "lvl": 0, "lost": 50},
+    {"rx": 6000, "proc": 5960, "drop": 40, "lvl": 0, "lost": 0, "rep_lost": 0},
+    {"rx": 6000, "proc": 5960, "drop": 40, "lvl": 0, "lost": 55, "rep_lost": 0},
+    {"rx": 6000, "proc": 6000, "drop": 0, "lvl": 0, "lost": 50, "rep_lost": 0},
     {"rx": 6000, "proc": 6000, "drop": 0, "lvl": 0, "lost": 0, "rep_lost": 1},
 ]
 
@@ -30,7 +30,7 @@ def test_invariants_matches_seqcheck():
 def _s_line(rx, proc, drop, lvl, lost):
     return (
         f"KWS S rx={rx} proc={proc} drop={drop} lvl={lvl} lost={lost} "
-        f"hwm=1 run=1 skip=0 miss=0"
+        f"hwm=1 run=1 skip=0 miss=0 rep_lost=0"
     )
 
 
@@ -87,3 +87,14 @@ def test_last_settled_compares_the_last_two_s_lines():
     assert checks.settled_last([line(_BEFORE), "KWS R junk", line(_SETTLED)])
     assert not checks.settled_last([line(_SETTLED)])
     assert not checks.settled_last([line(_BEFORE), line(dict(_SETTLED, drop=41, proc=5959))])
+
+
+def test_missing_frozen_s_fields_fail_the_board_checks():
+    """lvl= and rep_lost= are frozen S fields. Before P13 a missing lvl raised KeyError in invariants."""
+    no_lvl = {"rx": 3000, "proc": 3000, "drop": 0, "lost": 0, "rep_lost": 0}
+    assert checks.invariants(no_lvl) == ["S line has no lvl"]
+    no_rep = {"rx": 3000, "proc": 3000, "drop": 0, "lvl": 0, "lost": 0}
+    assert checks.invariants(no_rep) == ["S line has no rep_lost"]
+    assert checks.invariants(no_rep, recovered=False) == []
+    line = "KWS S rx=3000 proc=3000 drop=0 lost=0 hwm=3 run=291 skip=0 miss=0 rep_lost=0"
+    assert checks.invariants_all([line]) == ["S line 0 (rx=3000): S line has no lvl"]

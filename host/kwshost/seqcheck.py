@@ -125,8 +125,15 @@ def check_accounting(
     final: bool = True,
     slots: int | None = None,
     report_lost: bool = False,
+    strict: bool = True,
 ) -> list[str]:
     """Errors in one KWS S line. path is "timer" or "stream".
+
+    strict (the default): a field a rule reads must be in the line, else the only error
+    is "S line has no <field>" (rx, proc, drop, lost, lvl; hwm with `slots`; rep_lost with
+    `report_lost`). lvl= and rep_lost= are frozen S fields, so a firmware that stops
+    printing one fails the tests. strict=False is for logs of older images that had no
+    lvl (taken as 0); `kwshost check` reads those.
 
     Every S line is a consistent snapshot (taken under irq_lock), so the rules that hold
     at every instant are checked on every call:
@@ -158,6 +165,13 @@ def check_accounting(
     # range span two streams, so dlast - dfirst means nothing there.
     if path not in ("timer", "stream"):
         raise ValueError(f"unknown path {path!r}")
+    if strict:
+        need = ["rx", "proc", "drop", "lost", "lvl"]
+        need += ["hwm"] if slots is not None else []
+        need += ["rep_lost"] if report_lost else []
+        missing = [k for k in need if k not in s]
+        if missing:
+            return [f"S line has no {', '.join(missing)}"]
     errs: list[str] = []
     lvl = s.get("lvl", 0)
     drop = s["drop"]
@@ -196,6 +210,7 @@ def check_log(
     last_is_final: bool = True,
     slots: int | None = None,
     report_lost: bool = False,
+    strict: bool = True,
 ) -> list[str]:
     """Errors in every S line of one run, prefixed with the line's index and rx.
 
@@ -219,6 +234,7 @@ def check_log(
             final=last_is_final if i == last else False,
             slots=slots,
             report_lost=report_lost,
+            strict=strict,
         )
         for e in line_errs:
             errs.append(f"S line {i} (rx={s['rx']}): {e}")

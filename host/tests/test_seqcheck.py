@@ -254,3 +254,20 @@ def test_settled_needs_no_new_drop_and_a_received_frame():
     assert not settled(earlier, earlier)
     # rx went down: a `kws reset` or a reboot between them, not one run.
     assert not settled(later, earlier)
+
+
+def test_check_accounting_missing_fields_are_errors_unless_not_strict():
+    no_lvl = {"rx": 3000, "proc": 3000, "drop": 0, "lost": 0}
+    assert check_accounting(no_lvl) == ["S line has no lvl"]
+    no_lost = {"rx": 3000, "proc": 3000, "drop": 0, "lvl": 0}
+    assert check_accounting(no_lost) == ["S line has no lost"]
+    full = dict(no_lvl, lvl=0)
+    # rep_lost and hwm are needed only by the rules that read them.
+    assert check_accounting(full) == []
+    assert check_accounting(full, report_lost=True) == ["S line has no rep_lost"]
+    assert check_accounting(full, slots=32) == ["S line has no hwm"]
+    # An older log without lvl: kwshost check reads it with strict=False, lvl taken as 0.
+    assert check_accounting(no_lvl, strict=False) == []
+    assert check_accounting(dict(no_lvl, proc=2990), strict=False) == [
+        "rx 3000 != proc 2990 + drop 0 + lvl 0"
+    ]

@@ -123,7 +123,8 @@ def cmd_check(a) -> int:
                 path, path_note = "timer", "path=timer"
         else:
             path, path_note = a.path, f"path={a.path}"
-        errs = seqcheck.check_log(log.s, path, sent=a.sent)
+        # strict=False: logs of older images have no lvl= on their S lines.
+        errs = seqcheck.check_log(log.s, path, sent=a.sent, strict=False)
         tl = f" transport_loss={a.sent - s['rx']}" if a.sent is not None else ""
         print(
             f"last S: rx={s['rx']} proc={s['proc']} drop={s['drop']} lvl={s.get('lvl')} "
