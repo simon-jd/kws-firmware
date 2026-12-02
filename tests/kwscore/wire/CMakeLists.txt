@@ -10,3 +10,7 @@ foreach(v ramp dense wrap zeros control)
   generate_inc_file_for_target(app ${CMAKE_CURRENT_SOURCE_DIR}/../../vectors/wire_${v}.bin
     ${gen_dir}/wire_${v}.bin.inc)
 endforeach()
+foreach(v overrun cap_then_truncated cap_bad_magic all_11 truncated short crc proto)
+  generate_inc_file_for_target(app ${CMAKE_CURRENT_SOURCE_DIR}/../../vectors/wire_reject_${v}.bin
+    ${gen_dir}/wire_reject_${v}.bin.inc)
+endforeach()

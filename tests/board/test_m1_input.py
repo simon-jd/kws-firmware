@@ -4,11 +4,14 @@ from __future__ import annotations
 import time
 
 import pytest
-from checks import invariants, labels
+from checks import invariants, invariants_all, labels, s_lines, settled_last
+from kwsboard import record
+from kwshost.cli import DEFAULT_BAUD  # CDC ACM ignores the line coding
+from kwshost.constants import FRAME_SAMPLES, FRAMES_PER_S
 
 pytestmark = pytest.mark.m1
 
-FRAME = 160  # samples per 10 ms frame
+FRAME = FRAME_SAMPLES  # samples per 10 ms frame
 
 
 def test_timer_path(ctx, boot, expected):
@@ -18,7 +21,9 @@ def test_timer_path(ctx, boot, expected):
     lines = con.collect(ctx.duration)
     s = con.stats()
     con.note(f"S {s}")
-    assert not invariants(s), invariants(s)
+    final = settled_last(con.lines)  # no drop since the S line before: the lower bound applies too
+    assert not invariants(s, final=final), invariants(s, final=final)
+    assert not invariants_all(con.lines), invariants_all(con.lines)
     assert s["lost"] == 0 and s["drop"] == 0, s
     assert s["hwm"] < v["slots"], (s, v)  # the ring never filled up
     c, err = labels(lines, expected)
@@ -30,7 +35,9 @@ def _open_stream(ctx, boot):
     """Boot the stream image.
 
     Returns (console, stream tty, banner fields, time.monotonic() when the V line was read).
-    QEMU's pty is the stream port.
+    QEMU's pty is the stream port. Returns only after `KWS I stream=ready`, so the
+    caller does not write before RX is enabled. `banner_mono` stays the time the
+    V line was read.
     """
     if not (ctx.stream_build_dir / "zephyr/zephyr.elf").exists():
         pytest.skip(f"stream image not built: {ctx.stream_build_dir} (scripts/build.sh frdm-stream)")
@@ -45,6 +52,7 @@ def _open_stream(ctx, boot):
         time.sleep(0.2)
     if not port_name:
         pytest.fail("no stream tty (CDC ACM did not enumerate?): see scripts/board-detect.sh")
+    con.stream_ready(timeout=60)  # the firmware's RX is on: only now may the host write
     return con, port_name, banner, banner_mono
 
 
@@ -62,10 +70,10 @@ def _stream_session(ctx, boot, clip_pcm, rate: float, seconds: float):
 
     con, port_name, _, _ = _open_stream(ctx, boot)
     rate = _stream_rate(ctx, rate)
-    frames = int(seconds * 100 * rate)
+    frames = int(seconds * FRAMES_PER_S * rate)
     loops = (frames + len(clip_pcm) // FRAME - 1) // (len(clip_pcm) // FRAME)
     pcm = (clip_pcm * loops)[: frames * FRAME]
-    with serial.Serial(port_name, 1_000_000, timeout=0.1, write_timeout=5) as port:
+    with serial.Serial(port_name, DEFAULT_BAUD, timeout=0.1, write_timeout=5) as port:
         st = FrameSender(port, period_s=0.010 / rate).send_pcm(pcm)
     con.note(f"sent {st.frames} frames at {st.bytes_per_s:.0f} B/s (rate {rate}x) on {port_name}")
     lines = con.collect(3.0)
@@ -78,12 +86,62 @@ def test_stream_path(ctx, boot, clip_pcm, expected):
     """Path 2: host stream at 100 frames/s: every frame arrives, is processed, labels match."""
     con, st, lines, s = _stream_session(ctx, boot, clip_pcm, 1.0, ctx.duration)
     assert not invariants(s, transport=True), invariants(s, transport=True)
+    assert not invariants_all(con.lines, transport=True), invariants_all(con.lines, transport=True)
     assert s["rx_bad"] == 0 and s["rx_ovr"] == 0, s
     assert s["rx"] == st.frames, f"transport loss {st.frames - s['rx']} frames"
     if not ctx.qemu:
         assert s["drop"] == 0, s  # QEMU's pty delivers in bursts; the board must keep up at 1x
     c, err = labels(lines, expected)
     assert not err, err
+
+
+def test_stream_restart_and_garbage(ctx, boot, clip_pcm, expected):
+    """Session 1 is the clip, then garbage and a bad frame, then session 2 restarts at seq 0.
+
+    Session 1 sends the whole clip once (1200 frames, seq 0..1199). Garbage bytes and one
+    frame (seq 5000) with a flipped byte in its COBS body follow; that frame counts as
+    rx_bad and is not fed. Session 2 is a new sender from seq 0 for 600 frames, so it is one
+    restart and none of its frames are old. Labels of both sessions match
+    expected_results.csv. A ring drop just before the host stops or restarts never becomes
+    a hole, so lost == drop is not required.
+    """
+    import serial
+    from kwshost import frame
+    from kwshost.sender import FrameSender
+    from kwshost.seqcheck import check_log
+
+    con, port_name, _, _ = _open_stream(ctx, boot)
+    rate = _stream_rate(ctx, 1.0)
+    period = 0.010 / rate
+    with serial.Serial(port_name, DEFAULT_BAUD, timeout=0.1, write_timeout=5) as port:
+        s1 = FrameSender(port, period_s=period).send_pcm(clip_pcm)
+        port.write(b"\x00garbage\x17\x42\x00")
+        bad = bytearray(frame.encode(frame.Frame(frame.TYPE_AUDIO, 5000, 0, [1] * frame.SAMPLES)))
+        bad[5] ^= 0xFF  # inside the COBS body: CRC (or COBS) check fails
+        port.write(bytes(bad))
+        s2 = FrameSender(port, period_s=period).send_pcm(clip_pcm, max_frames=600)
+    con.note(f"sent {s1.frames}+{s2.frames} frames at {s1.bytes_per_s:.0f} B/s (rate {rate}x) on {port_name}")
+    con.collect(3.0)
+    s = con.stats()
+    con.note(f"S {s}")
+    sent = s1.frames + s2.frames
+    c, err = labels(con.lines, expected)
+    con.note(
+        f"labels windows={c.windows} matches={c.matches} gap_windows={c.gap_windows} "
+        f"max_score_diff={c.max_score_diff}"
+    )
+    assert s1.frames == 1200 and s2.frames == 600, (s1.frames, s2.frames)
+    assert not err, err
+    # session 1: windows 0..110 (seq 99..1199); session 2: windows 0..50 (seq 99..599)
+    assert c.windows + c.gap_windows >= 111 + 51 - s["skip"], (
+        f"too few windows: {c.windows + c.gap_windows} (skip {s['skip']})"
+    )
+    assert s["rx"] == sent, f"transport loss {sent - s['rx']} frames"
+    assert not invariants(s, transport=True), invariants(s, transport=True)
+    errs = check_log(s_lines(con.lines), "stream", sent=sent)
+    assert not errs, errs
+    assert s["rx_bad"] >= 1, "the broken frame was not counted as rx_bad"
+    assert s["rst"] == 1 and s["old"] == 0, f"second session: rst={s['rst']} old={s['old']} (want 1, 0)"
 
 
 def _pcm_for_seqs(clip_pcm, seq0: int, nframes: int) -> list[int]:
@@ -97,17 +155,8 @@ def _pcm_for_seqs(clip_pcm, seq0: int, nframes: int) -> list[int]:
 
 
 def _r_seq(line: str) -> int | None:
-    i = line.find("KWS R ")
-    if i < 0:
-        return None
-    s = line.find("seq=", i)
-    if s < 0:
-        return None
-    s += 4
-    e = s
-    while e < len(line) and line[e].isdigit():
-        e += 1
-    return int(line[s:e]) if e > s else None
+    rec = record(line, "R")
+    return None if rec is None else rec["seq"]
 
 
 def _partition_results(lines: list[str], hole_seq: int) -> list[list[str]]:
@@ -163,7 +212,7 @@ def test_stream_alignment(ctx, boot, clip_pcm, expected):
         (0, n_restart),
         (seq_odd_restart, n_odd_restart),
     )
-    with serial.Serial(port_name, 1_000_000, timeout=0.1, write_timeout=5) as port:
+    with serial.Serial(port_name, DEFAULT_BAUD, timeout=0.1, write_timeout=5) as port:
         sent = []
         for seq0, nframes in segments:
             st = FrameSender(port, period_s=period, seq0=seq0).send_pcm(_pcm_for_seqs(clip_pcm, seq0, nframes))
@@ -173,6 +222,7 @@ def test_stream_alignment(ctx, boot, clip_pcm, expected):
     s = con.stats()
     con.note(f"S {s}")
     assert not invariants(s, transport=True), invariants(s, transport=True)
+    assert not invariants_all(con.lines, transport=True), invariants_all(con.lines, transport=True)
 
     names = ("odd-start", "after-hole", "after-restart", "odd-restart")
     parts = _partition_results(lines, seq_after)
@@ -236,7 +286,7 @@ def test_timestamps_after_idle(ctx, boot, clip_pcm):
 
     nframes = 300
     rate = _stream_rate(ctx, 1.0)
-    with serial.Serial(port_name, 1_000_000, timeout=0.1, write_timeout=5) as port:
+    with serial.Serial(port_name, DEFAULT_BAUD, timeout=0.1, write_timeout=5) as port:
         sender = FrameSender(port, period_s=0.010 / rate, seq0=0)
         st = sender.send_pcm(_pcm_for_seqs(clip_pcm, 0, nframes))
     con.note(f"sent {st.frames} frames from seq 0 at {rate}x on {port_name}")
@@ -273,4 +323,5 @@ def test_stream_2x(ctx, boot, clip_pcm):
     con.note(f"2x: sent {st.frames} transport_loss {transport} ring_drop {s['drop']} skip {s['skip']} "
              f"rx_bad {s['rx_bad']} rx_ovr {s['rx_ovr']}")
     assert not invariants(s, transport=True), invariants(s, transport=True)
+    assert not invariants_all(con.lines, transport=True), invariants_all(con.lines, transport=True)
     assert transport >= 0

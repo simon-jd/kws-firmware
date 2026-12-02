@@ -4,24 +4,34 @@
     pytest tests/board --qemu build/app-qemu-m33        # self-test of the harness, no board
 
 On the board every test skips with the reason when `lsusb -d 1fc9:` finds nothing. Logs:
-docs/results/<milestone>/<date>-<test>.log (board) or build/board-selftest/<milestone>/... (QEMU).
+docs/results/<milestone>/<stamp>-<test>.log (board) or build/board-selftest/<milestone>/... (QEMU).
+stamp = session start, UTC, YYYY-MM-DDTHHMMSSZ; -2, -3 when the name is taken.
 """
 from __future__ import annotations
 
 import csv
 import sys
-import time
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
-from kwsboard import ROOT, BoardTarget, QemuTarget, find_port, lsusb_nxp  # noqa: E402
+from kwsboard import (  # noqa: E402
+    ROOT,
+    BoardTarget,
+    QemuTarget,
+    default_results_dir,
+    find_port,
+    find_vcom,
+    log_file,
+    lsusb_nxp,
+    milestone_name,
+    session_stamp,
+)
 
 sys.path.insert(0, str(ROOT / "host"))
 
-VCOM_GLOB = "*MCU-Link*-if0[0-9]*"   # the MCU-Link VCOM; the CDC ACM stream is '*kws-firmware_stream*'
-CDC_GLOB = "*kws-firmware_stream*"
+CDC_GLOB = "*kws-firmware_stream*"  # CDC ACM stream. The MCU-Link VCOM is find_vcom() (scripts/lib/vcom.sh).
 
 
 def pytest_addoption(parser):
@@ -34,7 +44,10 @@ def pytest_addoption(parser):
     g.addoption("--stream-port", default="auto", help="host->board stream tty (auto: the CDC ACM by-id entry)")
     g.addoption("--npu-build-dir", default=None, help="NPU variant (Task 13)")
     g.addoption("--no-flash", action="store_true", help="board: reset only, the image is already flashed")
-    g.addoption("--flash-clip", action="store_true", help="board: also program the clip into the audio partition")
+    g.addoption("--flash-clip", action="store_true", default=True,
+                help="board: program the clip with the first flash (the default)")
+    g.addoption("--no-flash-clip", action="store_true",
+                help="board: do not program the clip into the audio partition")
     g.addoption("--qemu", default=None, metavar="BUILD_DIR", help="self-test against a QEMU build instead")
     g.addoption("--duration", type=float, default=None, help="seconds per long run (default 600 board, 30 QEMU)")
     g.addoption("--results-dir", default=None)
@@ -44,6 +57,11 @@ def pytest_configure(config):
     for m in ("m0", "m1", "m2", "m3", "m4"):
         config.addinivalue_line("markers", f"{m}: milestone {m[1]} test")
     config.addinivalue_line("markers", "board_only: needs the real board (skipped in the QEMU self-test)")
+
+
+def flash_clip_wanted(getoption) -> bool:
+    """Program the clip with the first flash: the default (--flash-clip); --no-flash-clip skips it."""
+    return bool(getoption("--flash-clip")) and not getoption("--no-flash-clip")
 
 
 def _abs(p: str | None) -> Path | None:
@@ -61,9 +79,9 @@ class Ctx:
         default_stream = "build/app-qemu-m33-stream" if self.qemu else "build/app-frdm-stream"
         self.stream_build_dir = _abs(o("--stream-build-dir") or default_stream)
         self.npu_build_dir = _abs(o("--npu-build-dir"))
-        base = o("--results-dir") or ("build/board-selftest" if self.qemu else "docs/results")
+        base = o("--results-dir") or default_results_dir(self.qemu)
         self.results = _abs(base)
-        self.date = time.strftime("%Y-%m-%d")
+        self.stamp = session_stamp()
         self.skip_reason = None
         self.stream_port_opt = o("--stream-port")
         if self.qemu:
@@ -76,13 +94,13 @@ class Ctx:
             return
         port = o("--port")
         if port == "auto":
-            port = find_port(VCOM_GLOB)
+            port = find_vcom()
         if port is None:
             self.skip_reason = f"NXP device present ({usb}) but no MCU-Link VCOM tty: run scripts/board-detect.sh"
             self.target = None
             return
         self.target = BoardTarget(port, o("--runner"), self.build_dir, o("--baud"), flash=not o("--no-flash"),
-                                  clip=o("--flash-clip"))
+                                  clip=flash_clip_wanted(o))
 
     def stream_port(self) -> str | None:
         if self.qemu:
@@ -110,10 +128,9 @@ def _skip_without_board(request, ctx):
 
 @pytest.fixture
 def log_path(request, ctx) -> Path:
-    mod = request.node.module.__name__.split(".")[-1]          # test_m0_boot -> m0
-    milestone = mod.split("_")[1] if mod.startswith("test_m") else "misc"
+    milestone = milestone_name(request.node.module.__name__)
     name = request.node.name.replace("[", "-").replace("]", "")
-    return ctx.results / milestone / f"{ctx.date}-{name}.log"
+    return log_file(ctx.results, milestone, name, ctx.stamp)
 
 
 @pytest.fixture

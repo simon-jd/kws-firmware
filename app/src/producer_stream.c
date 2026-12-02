@@ -16,6 +16,7 @@
 #include <zephyr/devicetree.h>
 #include <zephyr/drivers/uart.h>
 #include <zephyr/kernel.h>
+#include <zephyr/sys/printk.h>
 #include <zephyr/sys/ring_buffer.h>
 
 #include <kws/frame_wire.h>
@@ -138,5 +139,9 @@ int kws_producer_start(void)
 		return err;
 	}
 	uart_irq_rx_enable(uart);
+	/* Once per boot, after RX is on. The host must not write before this:
+	 * bytes already waiting in the tty arrive in one burst and overflow the byte ring.
+	 */
+	printk("KWS I stream=ready\n");
 	return 0;
 }

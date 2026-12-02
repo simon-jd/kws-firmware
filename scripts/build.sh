@@ -48,4 +48,13 @@ case "$t" in
       "${extra[@]}" "$@" > "$log" 2>&1 ;;
   *) echo "unknown target $t" >&2; exit 2 ;;
 esac
+case "$t" in
+  frdm-mcuboot*)
+    # MCUboot has to run from the boot partition. app/sysbuild/mcuboot.overlay replaces MCUboot's own app.overlay,
+    # which is what normally chooses it; without that MCUboot links into slot 0 and the signed app overwrites it.
+    if ! grep -q 'zephyr,code-partition = &boot_partition;' "build/app-$t/mcuboot/zephyr/zephyr.dts"; then
+      echo "build $t: MCUboot is not linked into boot_partition (app/sysbuild/mcuboot.overlay)" | tee -a "$log" >&2
+      exit 1
+    fi ;;
+esac
 echo "build $t OK ($log)"

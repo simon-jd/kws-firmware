@@ -9,5 +9,6 @@ __pycache__/
 /zephyrproject/
 /data/
 *.log
+!docs/results/**/*.log
 external/
 .west/

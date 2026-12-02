@@ -10,12 +10,12 @@ distinct mismatches; exit status 1 when any label differs.
 from __future__ import annotations
 
 import csv
-import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-R_RE = re.compile(r"KWS R w=(\d+) seq=(\d+) top=(\d+) lbl=\S+ score=(-?\d+).*? gap=(\d)")
+from .constants import STRIDE_FRAMES, WINDOW_FRAMES
+from .results import parse_line
 
 
 @dataclass
@@ -44,16 +44,20 @@ def compare(lines, expected: list[dict]) -> Comparison:
     c = Comparison()
     n = len(expected)
     for line in lines:
-        m = R_RE.search(line)
-        if not m:
-            continue
-        w, seq, top, score, gap = map(int, m.groups())
+        try:
+            parsed = parse_line(line)
+        except ValueError:
+            continue  # a partial R line is not a result
+        if parsed is None or parsed[0] != "R":
+            continue  # '#' notes are not results, even when they quote a KWS R line
+        rec = parsed[1]
+        w, seq, top, score, gap = rec["w"], rec["seq"], rec["top"], rec["score"], rec["gap"]
         if gap:
             c.gap_windows += 1
             continue
         e = expected[w % n]
         c.windows += 1
-        if seq != 10 * w + 99:
+        if seq != STRIDE_FRAMES * w + (WINDOW_FRAMES - 1):
             c.seq_errors += 1
         if top == int(e["top_index"]):
             c.matches += 1

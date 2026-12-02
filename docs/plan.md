@@ -87,7 +87,14 @@ front end within 0.5 point of INT8 with the Python front end. Training uses the 
      windows stay time-aligned; every result whose window overlaps a gap carries `gap=1`.
 3. **Accounting.** `rx` (frames the producer offered), `proc`, `drop_ring`, `lost_seq` (gaps seen by the consumer),
    `ring_hwm`, `win_run`, `win_skip`, `win_miss`. Invariant checked in tests and on the board:
-   `rx == proc + drop_ring + ring_level`. Deadline of window *w* = receive time of its last frame + 100 ms; a result
+   `rx == proc + drop_ring + ring_level`. On the timer path, once the ring has drained, `lost_seq` is at least
+   `drop_ring`: every offered frame has the next seq and frames keep coming, so the consumer has seen the frame
+   after every hole. On the stream path `lost_seq` may stay below `drop_ring` with the ring empty, because the host
+   decides the next seq: a drop just before the host stops, or just before a restart, is not counted as a hole.
+   Every S line is checked for that identity and, on the timer path, `lost <= drop`; the timer lower
+   bound (a drained ring has `lost >= drop`) and the stream transport bound (`lost <= drop` plus frames
+   the host sent but the device did not count) are final-line rules.
+   Deadline of window *w* = receive time of its last frame + 100 ms; a result
    after that is a miss.
 4. **Upgrade self-test.** A test image is confirmed only after it has processed the known clip and produced the
    expected label sequence (Task 12).
@@ -133,7 +140,11 @@ Device output lines (UART console, or CDC when path 2 is active), one per line, 
 KWS V fw=<semver> git=<sha> slot=<0|1> img=<confirmed|test> clk=<hz> model=<sha8>
 KWS R w=<win> seq=<last frame seq> top=<idx> lbl=<name> score=<int8> t_last=<us> t_res=<us> inf_us=<us> gap=<0|1> miss=<0|1>
 KWS S rx= proc= drop= lvl= lost= hwm= run= skip= miss= ram_arena= stack_min= rx_bad= rx_ovr= old= rst= rep_lost= dfirst= dlast=
+KWS E <text>
+KWS I stream=ready
 ```
+`KWS E <text>` is free text, a device-side failure. `#` lines in harness logs are notes the parsers skip.
+`KWS I stream=ready` is printed once, by stream images only, when the stream UART's RX is enabled; the host must not send before it.
 
 Memory layout (internal 2 MB flash, 8 KB sectors; replaces the board default 80 K + 2×984 K; as built in Task 2, MCUboot mode swap-using-offset):
 
@@ -229,8 +240,19 @@ update `.gitignore` (`external/`, `.west/`), `docs/versions.md`.
   > 1 ms, throughput computed), `test_seqcheck_gaps_dups_reorder`, `test_results_parse` (V/R/S lines, malformed lines
   counted not fatal), `test_latency_stats` (P50/P99/max, miss ratio from R lines).
 - [x] Tests first (C ztest): same golden vectors decode on QEMU; `test_resync_after_garbage`; `test_truncated`.
-- [x] `kwshost` CLI: `send --port --wav --rate`, `throughput --port`, `check --log` (seq + accounting invariant),
-  `report --log` (latency table, markdown for `docs/results/`).
+- [x] `kwshost` CLI: `send --port --wav --rate`, `throughput --port`, `check --log` (window alignment, skipped
+  windows and the accounting invariant; a `KWS E` line is a device error and fails the check), `report --log`
+  (latency table, the S line's own fields, and device errors; markdown for `docs/results/`). `#` lines in harness
+  logs are notes; `check` and `report` skip them. `check` splits R lines into segments on each backward seq step
+  (a stream restart or a reboot). A segment's phase is its first non-gap window; a non-gap window off that phase
+  modulo the stride is misaligned and fails the check. `skipped` counts windows that printed nothing between
+  consecutive R lines of a segment. A gap window is exempt and does not change the phase: it is the newest window
+  that closed inside a hole, run on the next frame, so its seq is off the grid. On the timer path, with the ring
+  drained, `check` rejects `lost` below `drop`: every offered frame has the next seq and frames keep coming, so the
+  consumer has seen the frame after every hole. On the stream path that comparison is not applied, because the host
+  decides the next seq and a drop just before the host stops, or just before a restart, leaves `lost` below `drop`
+  with the ring empty. Every S line in the log is checked; the timer lower bound and the stream
+  transport bound are final-line rules.
 - [x] Verify: `.venv/bin/pytest host/tests -q`; twister wire tests pass. Commit `h2: wire format and host tools`.
 
 ### Task 5: Model, features, INT8 quantisation, host accuracy check [host]
@@ -307,9 +329,13 @@ As built:
   field `rst`); a smaller backward step is `old` and discarded. The stride phase follows the first seq.
 - S line gained `rx_bad rx_ovr old rst` and `dfirst`/`dlast` (first and newest dropped seq since boot or the last
   `kws reset`, 0 when `drop` is 0); `rx_bad`/`rx_ovr` are cumulative (`kws reset` keeps them).
-- `bash scripts/qemu-stream.sh`: streams the clip twice (seq 0..1199, then a restart at 0) with garbage and a
-  broken-CRC frame in between. Result: 147/147 labels match (max diff 2), rx=1800 = proc+drop+lvl, lost=drop=9,
-  rx_bad=2, rst=1, old=0 at about 23.6 kB/s.
+- `tests/board/test_m1_input.py::test_stream_restart_and_garbage` sends the clip once (seq 0..1199), then
+  garbage bytes and one frame (seq 5000) whose COBS body has a flipped byte, then 600 frames from a new sender
+  at seq 0. It checks labels on every console line (no mismatches, no seq errors, max score diff at most 3),
+  that windows plus gap windows cover session 1 (windows 0..110) and session 2 (windows 0..50) minus `skip`,
+  that `rx` equals the frames sent, the stream accounting rules, `rx_bad` at least 1, `rst` 1 and `old` 0.
+  `bash scripts/ci.sh board-selftest` runs it on QEMU at 0.5x; the board runs it at 1x.
+  `bash scripts/qemu-stream.sh` runs it alone.
 
 ### Task 8: Board test harness [host]
 
@@ -318,18 +344,22 @@ As built:
 `scripts/board-detect.sh`, `scripts/flash.sh`.
 
 - [x] Harness flashes via `west flash -r <runner>`, opens the serial port, collects lines into
-  `docs/results/<milestone>/<date>-<test>.log`, and runs the `kwshost` checks. Tests skip with a clear reason when
-  `lsusb -d 1fc9:` finds nothing.
+  `docs/results/<milestone>/<stamp>-<test>.log` (stamp = session start, UTC, `YYYY-MM-DDTHHMMSSZ`; `-2`, `-3` when
+  the name is taken), and runs the `kwshost` checks. Tests skip with a clear reason when `lsusb -d 1fc9:` finds
+  nothing.
 - [x] Self-test without board: the harness runs against the QEMU build (serial over a pty) for `test_m0_boot` and the
   parsing paths. Commit `h2: board test harness`.
 
 As built:
 - `bash scripts/board-test.sh <name> [pytest args]` runs `tests/board` (log `build/logs/board-<name>.log`). Options:
   `--port auto` (MCU-Link VCOM by-id), `--runner pyocd|linkserver`, `--build-dir`, `--stream-build-dir`,
-  `--stream-port auto` (CDC ACM by-id `*kws-firmware_stream*`), `--npu-build-dir`, `--flash-clip`, `--no-flash`,
-  `--duration`, `--qemu <build dir>`. The board's console logs go to `docs/results/<mN>/<date>-<test>.log`.
-- `scripts/flash.sh [-r runner] [--clip] <dir> | --clip-only | --reset`. The clip goes to the audio partition
-  (0x194000) with pyocd/LinkServer, because `west flash` does not program it. Fails fast with no probe.
+  `--stream-port auto` (CDC ACM by-id `*kws-firmware_stream*`), `--npu-build-dir`, `--flash-clip` (the default:
+  program the clip with the first flash of a session; `--no-flash-clip` skips it), `--no-flash`, `--duration`,
+  `--qemu <build dir>`. The board's console logs go to `docs/results/<mN>/<stamp>-<test>.log`
+  (stamp = session start, UTC, `YYYY-MM-DDTHHMMSSZ`; `-2`, `-3` when the name is taken).
+- `scripts/flash.sh [-r runner] [--clip] <dir> | --clip-only [dir] | --reset`. The clip goes to the audio partition
+  at the address in that build's zephyr.dts (`--clip-only` defaults to `build/app-frdm-mcuboot`), with
+  pyocd/LinkServer, because `west flash` does not program it. Fails fast with no probe.
 - `scripts/board-detect.sh`: exit 0 ready, 2 absent, 3 blocked; prints the udev rule when blocked. The pyocd
   MCXN947 pack (NXP.MCXN947_DFP 26.09.00) is installed.
 - Tests: m0 banner/first results/reset; m1 timer path, stream path, 2x stress; m2 timing + labels, features vs
@@ -339,7 +369,7 @@ As built:
   equal the host's (max diff 0), and inject 50/120 ms gives skips only while 250 ms gives ring drops (as the policy
   says). QEMU streams at 0.5x: at 1x the emulated per-byte UART interrupts run out of host CPU (bytes overflow).
 - The VCOM fallback stream shares the console tty; `test_stream_path` covers CDC ACM only. For VCOM, use
-  `kwshost send` on the console port by hand.
+  `python -m kwshost send --port <console tty> --baud 921600 --clip app/audio/clip.bin`.
 - Results parser: KWS lines may follow the shell prompt on the same console line.
 
 ---
@@ -361,7 +391,12 @@ As built:
 ### Task 10: Milestone 1 — both input paths with accounting [board]
 
 - [ ] Path 1 (timer + flash clip) for 10 min; path 2 (host stream at 100 frames/s) for 10 min; both report `S`
-  lines every second; `kwshost check` verifies seq continuity and `rx == proc + drop + level`; ring HWM recorded.
+  lines every second; `kwshost check` verifies window alignment (per segment, gap windows exempt, a restart starts
+  a new segment) and `rx == proc + drop + level`; ring HWM recorded. On the timer path a drained ring must have
+  `lost` at least `drop`, since every offered frame has the next seq and frames keep coming. On the stream path
+  `lost` may stay below `drop` at level 0: the host decides the next seq, so a drop just before the host stops, or
+  just before a restart, is not a sequence hole. Every S line is checked, not only the final `kws stats`
+  reply; the timer lower bound and the stream transport bound are final-line rules.
 - [ ] Stress path 2 at 2× rate briefly to show where loss happens (transport vs ring), counted on both sides.
 - [ ] `docs/results/m1.md`. Commit `h2: milestone 1 input paths`.
 
@@ -371,7 +406,17 @@ As built:
   1000), last-frame-to-result latency P50/P99/max, deadline miss ratio, peak RAM (static + TFLM arena + stack
   watermarks), on-board labels vs `expected_results.csv`, on-board features vs host features (`kws features`).
 - [ ] Slow consumer: `kws inject` 50/120/250 ms for 30 s each → verify drops/skips follow the written policy; measure
-  the time from `inject 0` until backlog ≤ 1 stride and no more misses.
+  the time from `inject 0` until backlog ≤ 1 stride and no more misses. `test_slow_consumer` notes it as
+  `recovery_ms=<device ms> host_recovery_s=<host s>` for `docs/results/m2.md`. The two are different intervals, not
+  one interval on two clocks:
+  - `recovery_ms` (device µs, R lines): from the `t_res` of the first R line after `inject 0` whose `inf_us` is back
+    within the pre-inject p50 + 20 % (the first window run without the injected delay) to the `t_res` of the first
+    R line from which 10 R lines in a row have `miss=0`. `miss=0` is a result within the 100 ms deadline (one
+    stride) of its window's last frame, so less than one stride of frames was queued behind that window; the ten
+    windows stand for "no more misses". Latency still above the pre-inject level does not count.
+  - `host_recovery_s` (host clock): from sending `kws inject 0` to the arrival of the first S line with `lvl` ≤ one
+    stride and no new miss or drop since the S line before it (frames received in between). It starts before the
+    injected delay has ended, and it ends only once a whole interval between two S lines has had no miss.
 - [ ] `docs/results/m2.md` + one-page design trade-offs draft. Commit `h2: milestone 2 real-time measurements`.
 - [ ] The on-board debugging episode is *not* done here (Task 14).
 
@@ -385,18 +430,28 @@ As built:
   needs a switchable hub or a manual unplug: if neither, write the steps and mark that row `pending manual`.
 - [ ] `docs/results/m3.md`. Commit `h2: milestone 3 upgrade and recovery`.
 
-As built before the board (commit `h2: upgrade self-test and SMP (host side)`), so the boxes above are only on-board runs:
+As built before the board (commit `h2: upgrade self-test and SMP (host side)`):
 - Self-test verdict in `lib/kwscore` (`kws/selftest.h`, ztest `kws.core.selftest`); app glue `app/src/selftest.c`
   in the report thread: first 30 non-gap windows vs `expected_top.inc` (generated from `app/audio/expected_results.csv`),
   max 2 mismatches; prints `KWS U st=pass|fail ... act=confirmed|reboot|none`; `kws selftest` re-prints it.
   On an unconfirmed MCUboot image, pass calls `boot_write_img_confirmed()` and fail reboots (`KWS_SELFTEST_REBOOT`).
 - SMP over the shell transport on the VCOM (`app/mcuboot.conf`: IMG and OS groups); host side `scripts/smp.sh`
-  (smpmgr 0.20.2 in `.venv`). Not exercised yet: needs the board.
+  (smpmgr 0.20.2 in `.venv`). Upgrade uploads the signed image, marks it for test, checks that it is pending,
+  then resets. Not exercised yet: needs the board.
 - Images: `scripts/build.sh frdm-mcuboot` (0.1.0), `frdm-mcuboot-next` (0.1.1, `app/upgrade/VERSION.next`),
   `frdm-mcuboot-fault` (0.1.2 + `CONFIG_KWS_SELFTEST_FAULT`). The version reaches the signature and the banner
   through `KWS_VERSION_FILE` (environment, because sysbuild does not forward `app_*` CMake variables).
 - QEMU: twister `kws.app.selftest_pass` / `kws.app.selftest_fault` pass; the board test `test_selftest_verdict` passes
   on QEMU; `test_upgrade_and_revert` (upload 0.1.1 → confirm → reset survives → upload 0.1.2 → fail → revert) is board-only.
+- Reboot times are recorded by the harness. `test_upgrade_and_revert` notes
+  `reboot <label>: banner_s=<host s> verdict_s=<host s>` for the SMP upgrade reset, the plain reset, the reboot of
+  the faulty image and the revert (host time from smpmgr returning, from the start of the probe reset call, or from
+  the failing verdict, to the V line and to the U verdict). `<=` instead of `=` marks an upper bound: a line that
+  came after a `kws version` / `kws selftest` request (the boot banner or the verdict may have printed before the
+  console was reopened), and both times of the plain reset, whose start includes starting pyocd and connecting to
+  the probe. That row also notes `reset_call_s=<host s>`, the length of the reset call: minus it, the times are
+  lower bounds.
+- Reset during an upgrade (via the debugger) and power-loss recovery remain open board checks.
 
 ### Task 13: Milestone 4 — CPU vs Neutron NPU [board]
 

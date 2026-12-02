@@ -11,14 +11,17 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 
+from . import constants
+
 MAGIC = 0x464B
 VERSION = 1
 TYPE_AUDIO = 1
 TYPE_CONTROL = 2
-SAMPLES = 160
+SAMPLES = constants.FRAME_SAMPLES
 HDR = struct.Struct("<HBBIIH")  # 14 bytes
 MAX_RAW = HDR.size + 2 * SAMPLES + 2  # 336
-MAX_WIRE = MAX_RAW + (MAX_RAW + 253) // 254 + 1  # COBS overhead + delimiter = 339
+MAX_COBS = MAX_RAW + (MAX_RAW + 253) // 254  # 338, kws_wire_rx.buf (KWS_WIRE_MAX_COBS)
+MAX_WIRE = MAX_COBS + 1  # 339, COBS block plus the 0x00 delimiter (KWS_WIRE_MAX)
 
 
 class WireError(ValueError):
@@ -69,19 +72,30 @@ def cobs_encode(data: bytes) -> bytes:
     return bytes(out)
 
 
-def cobs_decode(data: bytes) -> bytes:
+def cobs_decode(data: bytes, cap: int | None = None) -> bytes:
+    """Mirror of kws_cobs_decode. Same loop, same order of checks.
+
+    A code of 0, a block that runs past the end, or a zero byte inside a block is 'cobs'
+    (-EILSEQ). Writing a byte that would pass `cap` is 'size' (-EMSGSIZE). `cap` None is uncapped.
+    """
     out = bytearray()
     i, n = 0, len(data)
     while i < n:
         code = data[i]
-        if code == 0:
-            raise WireError("cobs", f"zero code at {i}")
-        block = data[i + 1 : i + code]
-        if len(block) != code - 1 or 0 in block:
-            raise WireError("cobs", f"truncated block at {i}")
-        out += block
-        i += code
+        i += 1
+        if code == 0 or i + code - 1 > n:
+            raise WireError("cobs", f"bad block at {i - 1}")
+        for _ in range(1, code):
+            b = data[i]
+            i += 1
+            if b == 0:
+                raise WireError("cobs", "zero in block")
+            if cap is not None and len(out) >= cap:
+                raise WireError("size", "cap")
+            out.append(b)
         if code != 0xFF and i < n:
+            if cap is not None and len(out) >= cap:
+                raise WireError("size", "cap")
             out.append(0)
     return bytes(out)
 
@@ -101,7 +115,8 @@ def encode(f: Frame) -> bytes:
 
 def decode(cobs: bytes) -> Frame:
     """Decode one COBS block (without the 0x00 delimiter)."""
-    raw = cobs_decode(cobs)
+    # Same order as kws_wire_decode: COBS capped at MAX_RAW, then short, magic/version, n/length, crc.
+    raw = cobs_decode(cobs, cap=MAX_RAW)
     if len(raw) < HDR.size + 2:
         raise WireError("size", f"{len(raw)} bytes")
     magic, ver, typ, seq, t_us, n = HDR.unpack_from(raw)
@@ -117,7 +132,12 @@ def decode(cobs: bytes) -> Frame:
 
 
 class StreamDecoder:
-    """Byte-stream decoder: splits on 0x00, drops bad blocks, resynchronises at the next delimiter."""
+    """Byte-stream decoder: splits on 0x00, drops bad blocks, resynchronises at the next delimiter.
+
+    One block is buffered up to MAX_COBS bytes, matching kws_wire_rx.buf. A further non-zero byte
+    sets overflow and the next delimiter counts it. stats keys mirror the C counters: ok, crc,
+    proto, size, cobs, and overflow (C: overrun). bad is their sum, as kws_wire_rx_bad().
+    """
 
     def __init__(self):
         self.buf = bytearray()
@@ -128,7 +148,7 @@ class StreamDecoder:
         out = []
         for b in data:
             if b != 0:
-                if len(self.buf) < MAX_WIRE:
+                if len(self.buf) < MAX_COBS:
                     self.buf.append(b)
                 else:
                     self.overflow = True
@@ -171,3 +191,42 @@ def _control() -> Frame:
 
 # Golden vectors: tests/vectors/wire_<name>.bin; the C ztest builds the same frames.
 GOLDEN = {"ramp": _ramp, "dense": _dense, "wrap": _wrap, "zeros": _zeros, "control": _control}
+
+
+def _cobs_groups(code: int, count: int) -> bytes:
+    """`count` COBS groups: the code byte, then code-1 data bytes of 0x11."""
+    return (bytes([code]) + b"\x11" * (code - 1)) * count
+
+
+def _reject_crc() -> bytes:
+    # One payload byte flipped in the ramp frame. Header, length and COBS stay valid; the CRC does not.
+    raw = bytearray(cobs_decode(encode(_ramp())[:-1]))
+    raw[20] ^= 0x01
+    return cobs_encode(bytes(raw))
+
+
+def _reject_proto() -> bytes:
+    # Magic byte flipped in the control frame, CRC resealed, so only magic/version is wrong.
+    raw = bytearray(pack_raw(_control()))
+    raw[0] ^= 0xFF
+    body = bytes(raw[:-2])
+    return cobs_encode(body + struct.pack("<H", crc16_ccitt(body)))
+
+
+# COBS blocks without the trailing 0x00, and the class kws_wire_rx_feed counts for each.
+# overflow is the C counter overrun. The classes are those of frame_wire.c.
+REJECTS = {
+    # 339 non-zero bytes: one past kws_wire_rx.buf, counted at the delimiter.
+    "overrun": (b"\x11" * (MAX_COBS + 1), "overflow"),
+    # The 20th group fills the 336-byte raw cap; the truncated 0x05 is never read (-EMSGSIZE).
+    "cap_then_truncated": (_cobs_groups(0x11, 19) + bytes([0x0E]) + b"\x11" * 13 + bytes([0x05]), "size"),
+    # Well formed, 337 raw bytes, magic 0x1111. The cap fails before the magic check.
+    "cap_bad_magic": (_cobs_groups(0x11, 19) + bytes([0x0F]) + b"\x11" * 14, "size"),
+    # Exactly MAX_COBS. The 20th group is truncated while the output is still 323 bytes: cobs, not size.
+    "all_11": (b"\x11" * MAX_COBS, "cobs"),
+    "truncated": (b"\x05\x01\x02", "cobs"),
+    # Valid COBS of 4 raw bytes, shorter than the 16-byte header plus CRC.
+    "short": (b"\x05\x01\x02\x03\x04", "size"),
+    "crc": (_reject_crc(), "crc"),
+    "proto": (_reject_proto(), "proto"),
+}

@@ -1,2 +1,13 @@
 /* MCUboot must see the same flash layout as the application. */
 #include "../boards/frdm_mcxn947_mcxn947_cpu0.overlay"
+
+/*
+ * This file replaces MCUboot's own app.overlay (sysbuild passes it as DTC_OVERLAY_FILE), so it must also do what
+ * that file does: link MCUboot into the boot partition. Without it MCUboot inherits the board's slot0 code
+ * partition and the signed application overwrites it there.
+ */
+/ {
+	chosen {
+		zephyr,code-partition = &boot_partition;
+	};
+};

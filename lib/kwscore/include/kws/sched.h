@@ -102,10 +102,10 @@ bool kws_sched_inflight(const struct kws_sched *s);
  * before it are not added to lost_seq: they belong to the drop count this reset just cleared.
  * A hole that straddles seq counts only the frames after it, and gaps counts that hole only
  * when at least one of those frames is counted. The mark clears once an accepted frame's seq
- * is at or after it, and a stream restart clears it too. have_drop_seq false (nothing had been
- * dropped) counts later holes in full. Comparisons are the signed 32-bit sequence delta, so
- * they wrap at 2^32. Window accounting is unchanged: missing, boundaries, full, the clock,
- * win_run/win_skip and gap windows still describe the real hole.
+ * is at or after it, and a stream restart clears it too. With have_drop_seq false an earlier
+ * reset's mark stays in force; with no mark, later holes count in full. Comparisons are the
+ * signed 32-bit sequence delta, so they wrap at 2^32. Window accounting is unchanged: missing,
+ * boundaries, full, the clock, win_run/win_skip and gap windows still describe the real hole.
  */
 void kws_sched_reset_stats(struct kws_sched *s, bool have_drop_seq, uint32_t seq);
 

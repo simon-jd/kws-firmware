@@ -34,7 +34,7 @@ from . import features as F
 SLOTS = ["_silence_", "yes", "no", "up", "down", "_unknown_", "left", "right", "on", "off", "stop", "go"]
 N = len(SLOTS) * F.CLIP
 FRAME = 160
-STRIDE = 1600  # 100 ms
+STRIDE_SAMPLES = 1600  # 100 ms
 AUDIO_PARTITION = 432 * 1024
 NOISE_FLOOR = 0.01
 
@@ -46,8 +46,8 @@ def expected(pcm: np.ndarray, tfl: bytes, q: dict):
     from .evaluate import int8_predict
 
     rows, feats = [], []
-    for w in range(N // STRIDE):
-        e = F.CLIP + w * STRIDE
+    for w in range(N // STRIDE_SAMPLES):
+        e = F.CLIP + w * STRIDE_SAMPLES
         idx = np.arange(e - F.CLIP, e) % N
         feats.append(cfe.window(pcm[idx]))
         rows.append({"w": w, "end_sample": e, "end_seq": e // FRAME - 1, "wraps": int(e > N)})

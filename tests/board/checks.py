@@ -1,28 +1,63 @@
-"""Checks shared by the milestone tests: accounting invariants and labels vs expected_results.csv."""
+"""Checks shared by the milestone tests: accounting invariants and labels vs expected_results.csv.
+
+Also the pure recovery measurements: overload recovery from R lines (device time) and reboot
+recovery from host-timed console lines.
+"""
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from kwsboard import ROOT  # noqa: F401  (puts host/ on sys.path via conftest)
+from kwsboard import record
 from kwshost.compare import compare
-from kwshost.results import latency_stats, parse_lines
+from kwshost.constants import SCORE_TOL, STRIDE_FRAMES
+from kwshost.results import latency_stats, parse_lines, percentile
+from kwshost.seqcheck import check_accounting, check_log, settled
 
-SCORE_TOL = 3
-STRIDE = 10
+STRIDE = STRIDE_FRAMES
 
 
-def invariants(s: dict, transport: bool = False, recovered: bool = True) -> list[str]:
-    """Consumer-side accounting (see lib/kwscore/include/kws/sched.h); empty list when consistent.
+def invariants(s: dict, transport: bool = False, recovered: bool = True, final: bool = False) -> list[str]:
+    """Accounting for one S snapshot. The rules live in kwshost.seqcheck.
 
-    On the timer path every lost seq is a ring drop (lost <= drop; lost < drop only while dropped seqs are
-    still ahead of the consumer). On the stream path seqs can also be lost in transport (transport=True).
+    Identity, lost <= drop on the timer path, and rep_lost == 0 when recovered. `final` adds
+    the final-line rules (on the timer path: lvl == 0 implies lost >= drop). Pass it only
+    for a line that is settled (kwshost.seqcheck.settled against the S line before it, as
+    `recovered` and `settled_last` check): mid-run the ring can drain before the frame after
+    the last drop has arrived.
     """
-    err = []
-    if s["rx"] != s["proc"] + s["drop"] + s["lvl"]:
-        err.append(f"rx {s['rx']} != proc {s['proc']} + drop {s['drop']} + lvl {s['lvl']}")
-    if not transport and s["lost"] > s["drop"]:
-        err.append(f"lost {s['lost']} > drop {s['drop']}")
-    if recovered and s.get("rep_lost", 0) != 0:
-        err.append(f"report queue lost {s['rep_lost']} lines")
-    return err
+    return check_accounting(
+        s,
+        path="stream" if transport else "timer",
+        final=final,
+        report_lost=recovered,
+    )
+
+
+def recovered(prev: dict, s: dict) -> bool:
+    """`s` shows a drained backlog: at most one stride queued, and no new miss or drop since `prev`.
+
+    `prev` is the S line read before `s`. Frames were received between the two
+    (kwshost.seqcheck.settled), so `s` is settled and takes the final-line rules.
+    """
+    return s["lvl"] <= STRIDE and s["miss"] == prev["miss"] and settled(prev, s)
+
+
+def s_lines(lines) -> list[dict]:
+    """Every KWS S line in a list of console lines."""
+    return parse_lines(lines).s
+
+
+def settled_last(lines) -> bool:
+    """True when the last S line in `lines` is settled against the S line before it."""
+    s = s_lines(lines)
+    return len(s) >= 2 and settled(s[-2], s[-1])
+
+
+def invariants_all(lines, transport: bool = False, recovered: bool = True) -> list[str]:
+    """The same per-line rules as invariants, on every S line. Not the final-line rules."""
+    path = "stream" if transport else "timer"
+    return check_log(s_lines(lines), path, last_is_final=False, report_lost=recovered)
 
 
 def labels(lines: list[str], expected: list[dict]) -> tuple[object, list[str]]:
@@ -41,3 +76,173 @@ def labels(lines: list[str], expected: list[dict]) -> tuple[object, list[str]]:
 
 def timing(lines: list[str]) -> dict:
     return latency_stats(parse_lines(lines).r)
+
+
+# Ten windows without a miss confirm that the backlog has drained, not one quiet sample.
+_RECOVERY_WINDOWS = 10
+# inf_us is back when it is at or below the pre-inject p50 plus 20 %.
+_INF_OVER_BASE = 1.2
+
+
+def _us_delta(later, earlier) -> int:
+    """`later - earlier` in microseconds, uint32 wrap-safe (same rule as latency_stats)."""
+    return (int(later) - int(earlier)) & 0xFFFFFFFF
+
+
+@dataclass(frozen=True)
+class RecoveryBaseline:
+    """R lines from before `kws inject`: inf_us nearest-rank p50."""
+
+    inf_p50_us: int
+
+
+@dataclass(frozen=True)
+class OverloadRecovery:
+    """Device-time recovery. `recovery_ms` is `(t_recovered - t_effect) / 1000`."""
+
+    t_effect: int
+    t_recovered: int
+    recovery_ms: float
+
+
+@dataclass(frozen=True)
+class RebootTimes:
+    """Host seconds from the reboot action to the V line and the decided U line.
+
+    `banner_requested` / `verdict_requested`: a `kws version` / `kws selftest` request went out
+    between the action and that line, so the line may be the reply (the boot banner or the
+    spontaneous verdict printed before the console was reopened). The time is then an upper bound.
+
+    `action_s`: the action was a call that took this long (a reset through the probe), and the
+    reboot started somewhere inside it. Both times count from the call's start, so they are
+    upper bounds; minus `action_s` they are lower bounds. None when the action is one instant.
+    """
+
+    banner_s: float
+    verdict_s: float
+    banner_requested: bool = False
+    verdict_requested: bool = False
+    action_s: float | None = None
+
+
+def r_baseline(records: list[dict]) -> RecoveryBaseline | None:
+    """Baseline of the R lines read before `kws inject <ms>`.
+
+    inf_us p50 is the nearest-rank percentile (an observed value). None when there
+    is no R line.
+    """
+    if not records:
+        return None
+    inf = [int(r["inf_us"]) for r in records]
+    return RecoveryBaseline(inf_p50_us=percentile(inf, 50))
+
+
+def overload_recovery(r_records, inject0_index, baseline) -> OverloadRecovery | None:
+    """Device-time overload recovery from R lines after `kws inject 0` (plan Task 11).
+
+    Task 11 measures from `inject 0` until the backlog is at most one stride and no
+    more windows miss. On the R lines:
+    - t_effect, when `inject 0` took effect: the t_res of the first R line at or after
+      `inject0_index` (the first R record at or after the command was sent) whose
+      inf_us is back at or below the `baseline` p50 plus 20 %. `baseline` is `r_baseline`
+      of the R lines from before `kws inject <ms>`.
+    - t_recovered: the t_res of the first R line at or after t_effect from which the
+      next 10 R lines (that line included) all have miss=0. miss=0 is a result within
+      KWS_DEADLINE_US (one stride) of its window's last frame, so less than one stride
+      of frames had queued behind it: the backlog condition holds with it. Ten windows
+      stand for "no more", since the run is finite. Latency still above the
+      pre-inject level does not delay t_recovered.
+    recovery_ms is (t_recovered - t_effect) / 1000, uint32 wrap-safe. None when that
+    run never appears.
+    """
+    if baseline is None:
+        return None
+    start = max(0, int(inject0_index))
+    if start >= len(r_records):
+        return None
+    inf_limit = baseline.inf_p50_us * _INF_OVER_BASE
+    effect = None
+    for i in range(start, len(r_records)):
+        if r_records[i]["inf_us"] <= inf_limit:
+            effect = i
+            break
+    if effect is None:
+        return None
+    t_effect = int(r_records[effect]["t_res"])
+    last = len(r_records) - _RECOVERY_WINDOWS
+    for i in range(effect, last + 1):
+        if all(r["miss"] == 0 for r in r_records[i:i + _RECOVERY_WINDOWS]):
+            t_recovered = int(r_records[i]["t_res"])
+            return OverloadRecovery(
+                t_effect=t_effect,
+                t_recovered=t_recovered,
+                recovery_ms=_us_delta(t_recovered, t_effect) / 1000.0,
+            )
+    return None
+
+
+def recovery_failure(r_records, n: int = 5) -> str:
+    """The board test fails with this when overload_recovery returns None.
+
+    The last R records are named so the log shows how far the drain got.
+    """
+    tail = list(r_records[-n:])
+    if not tail:
+        return "no overload recovery: no R lines"
+    parts = []
+    for r in tail:
+        lat = _us_delta(r["t_res"], r["t_last"])
+        parts.append(
+            f"w={r['w']} inf_us={r['inf_us']} miss={r['miss']} lat_us={lat} t_res={r['t_res']}"
+        )
+    return f"no overload recovery ({len(r_records)} R lines); last R: " + "; ".join(parts)
+
+
+def reboot_times(t_action: float, timed_lines, requests=(), action_done: float | None = None) -> RebootTimes | None:
+    """Host seconds from `t_action` to the next V line and the next decided U line.
+
+    `action_done`: the host time the action's call returned, when the action is a call that
+    takes time (RebootTimes.action_s).
+
+    `timed_lines` is `(host_time, line)` in arrival order. Lines at or before
+    `t_action` belong to the previous boot. A U line with st=running is not a
+    verdict. `requests` is `(host_time, command)` as Console.requests records
+    them: a `kws version` (`kws selftest`) sent after `t_action` and before the
+    V (U) line marks that time as an upper bound. None when the banner or the
+    verdict is missing.
+    """
+    banner_at = None
+    verdict_at = None
+    for t, line in timed_lines:
+        if t <= t_action:
+            continue
+        if banner_at is None and record(line, "V") is not None:
+            banner_at = t
+        if verdict_at is None:
+            u = record(line, "U")
+            if u is not None and u["st"] != "running":
+                verdict_at = t
+        if banner_at is not None and verdict_at is not None:
+            break
+    if banner_at is None or verdict_at is None:
+        return None
+
+    def requested(cmd: str, arrived: float) -> bool:
+        return any(c == cmd and t_action < t < arrived for t, c in requests)
+
+    return RebootTimes(
+        banner_s=banner_at - t_action,
+        verdict_s=verdict_at - t_action,
+        banner_requested=requested("kws version", banner_at),
+        verdict_requested=requested("kws selftest", verdict_at),
+        action_s=None if action_done is None else action_done - t_action,
+    )
+
+
+def reboot_note(label: str, got: RebootTimes) -> str:
+    """The board-log note for one reboot: `<=` marks an upper bound (see RebootTimes)."""
+    span = got.action_s is not None
+    banner = f"banner_s{'<=' if got.banner_requested or span else '='}{got.banner_s:.3f}"
+    verdict = f"verdict_s{'<=' if got.verdict_requested or span else '='}{got.verdict_s:.3f}"
+    call = f" reset_call_s={got.action_s:.3f}" if span else ""
+    return f"reboot {label}: {banner} {verdict}{call}"

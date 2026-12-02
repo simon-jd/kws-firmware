@@ -5,6 +5,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 . scripts/env.sh
+. scripts/lib/vcom.sh
 
 usb=$(lsusb -d 1fc9: 2>/dev/null)
 if [ -z "$usb" ]; then
@@ -21,9 +22,10 @@ while read -r bus dev; do
   if [ -w "$node" ]; then echo "USB: $node writable"; else echo "USB: $node NOT writable"; blocked=1; fi
 done < <(echo "$usb" | sed -E 's/^Bus ([0-9]+) Device ([0-9]+):.*/\1 \2/')
 
-vcom=$(ls /dev/serial/by-id/ 2>/dev/null | grep -i 'mcu-link' | head -1)
-if [ -n "$vcom" ]; then
-  tty=$(readlink -f "/dev/serial/by-id/$vcom")
+vcom_path=$(kws_vcom_port)
+if [ -n "$vcom_path" ]; then
+  vcom=${vcom_path##*/}
+  tty=$(readlink -f "$vcom_path")
   if [ -r "$tty" ] && [ -w "$tty" ]; then echo "VCOM: $tty ($vcom)"; else echo "VCOM: $tty NOT accessible (dialout group?)"; blocked=1; fi
 else
   echo "VCOM: none in /dev/serial/by-id (MCU-Link firmware without VCOM?)"
@@ -31,7 +33,7 @@ fi
 stream=$(ls /dev/serial/by-id/ 2>/dev/null | grep -i 'kws-firmware_stream' | head -1)
 [ -n "$stream" ] && echo "STREAM: $(readlink -f "/dev/serial/by-id/$stream") ($stream)"
 
-if probes=$(timeout 30 pyocd list --no-wait 2>&1); then
+if probes=$(timeout 30 pyocd list 2>&1); then  # list does not wait for a probe (and has no --no-wait)
   echo "PROBE: $(echo "$probes" | grep -i -E 'mcu-link|cmsis-dap' | head -1 | sed 's/^ *//')"
   echo "$probes" | grep -qi -E 'mcu-link|cmsis-dap' || { echo "PROBE: pyocd sees no probe"; blocked=1; }
 else

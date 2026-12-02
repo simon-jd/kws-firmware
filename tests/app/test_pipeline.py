@@ -7,25 +7,25 @@ gap (gap=1, silence-filled) are not scored.
 """
 from __future__ import annotations
 
-from conftest import R_RE
-
 from kwshost.compare import compare
+from kwshost.constants import SCORE_TOL, STRIDE_FRAMES, WINDOW_FRAMES
+from kwshost.results import parse_line
+from kwshost.seqcheck import check_accounting
 
-SCORE_TOL = 3
 CLEAN_WINDOWS = 300  # 30 s of clip, 2.5 passes over the 12 s clip
 
 
 def window_identity(s: dict[str, int]) -> int:
     """Windows closed so far: one per stride boundary after the first full window."""
-    return (s["proc"] + s["lost"]) // 10 - 9
+    return (s["proc"] + s["lost"]) // STRIDE_FRAMES - (WINDOW_FRAMES // STRIDE_FRAMES - 1)
 
 
-def check_invariants(s: dict[str, int], slots: int) -> None:
-    assert s["rx"] == s["proc"] + s["drop"] + s["lvl"], s
-    assert s["lost"] <= s["drop"], s  # drop-newest: a drop becomes lost when the next frame is consumed
+def check_invariants(s: dict[str, int], slots: int, final: bool = False) -> None:
+    """`final`: s is settled (no drop since the frames before it), so the timer lower bound applies."""
+    errs = check_accounting(s, "timer", final=final, slots=slots, report_lost=True)
+    assert not errs, errs
+    # Window identity holds only for one stream from seq 0 without `kws reset`.
     assert s["run"] + s["skip"] == window_identity(s), s
-    assert s["hwm"] <= slots and s["lvl"] <= s["hwm"], s
-    assert s["rep_lost"] == 0, s
 
 
 def assert_matches(lines, expected) -> None:
@@ -42,11 +42,11 @@ def test_clean_run_matches_expected(console, expected):
     assert c.gap_windows == 0
     assert c.windows == CLEAN_WINDOWS
     assert_matches(lines, expected)
-    ws = [int(R_RE.search(l).group(1)) for l in lines]
+    ws = [parse_line(l)[1]["w"] for l in lines]
     assert ws == list(range(ws[0], ws[0] + CLEAN_WINDOWS)), "every window must run"
 
     s = console.stats()
-    check_invariants(s, console.banner["slots"])
+    check_invariants(s, console.banner["slots"], final=True)  # a clean run: no drop to wait for
     assert s["drop"] == s["lost"] == s["skip"] == s["miss"] == 0, s
     assert 0 < s["ram_arena"] <= 32768, s
 
@@ -76,7 +76,7 @@ def test_overload_then_recovery(console, expected):
     assert_matches(rec, expected)
 
     s3 = console.stats()
-    check_invariants(s3, console.banner["slots"])
+    check_invariants(s3, console.banner["slots"], final=True)  # 150 windows with no gap since the drops
     assert s3["lost"] == s3["drop"], s3
     for k in ("drop", "lost", "skip", "miss"):
         assert s3[k] == s2[k], (k, s2, s3)

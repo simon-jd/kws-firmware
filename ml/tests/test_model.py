@@ -93,6 +93,6 @@ def test_known_clip_artifacts(tmp_path):
     assert len(pcm) == clip.N and pcm.nbytes <= clip.AUDIO_PARTITION
     tfl, q = export.committed()
     rows = clip.write_expected(tmp_path, pcm, tfl, q)
-    assert len(rows) == clip.N // clip.STRIDE
+    assert len(rows) == clip.N // clip.STRIDE_SAMPLES
     for name in ("expected_results.csv", "expected_features.csv"):
         assert (tmp_path / name).read_bytes() == (data.ROOT / "app/audio" / name).read_bytes(), name

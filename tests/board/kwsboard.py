@@ -1,7 +1,10 @@
 """Board test harness core: one console API over the FRDM-MCXN947 (serial) or a QEMU build (self-test).
 
-A Target boots an image and yields a Console. Every console line is kept and written to the test's log
-file (docs/results/<milestone>/<date>-<test>.log on the board, build/board-selftest/... on QEMU).
+A Target boots an image and yields a Console. Every console line is kept bare (in `lines`) and written
+to the test's log with the UTC time it arrived, `HH:MM:SS.mmm`, in front of the device text. Notes are
+`# HH:MM:SS.mmm <text>`. The log file is docs/results/<milestone>/<stamp>-<test>.log on the board and
+build/board-selftest/... on QEMU (stamp = session start, UTC, YYYY-MM-DDTHHMMSSZ, with -2, -3 when the
+name is taken).
 """
 from __future__ import annotations
 
@@ -11,29 +14,39 @@ import queue
 import re
 import signal
 import subprocess
+import sys
 import threading
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+_HOST = str(ROOT / "host")
+if _HOST not in sys.path:
+    sys.path.insert(0, _HOST)
 
-S_RE = re.compile(r"KWS S (.*)")
-V_RE = re.compile(r"KWS V (.*)")
-U_RE = re.compile(r"KWS U (.*)")
-F_RE = re.compile(r"KWS F w=(\d+)((?: -?\d+)+)")
-KV_RE = re.compile(r"(\w+)=(\S+)")
+from kwshost.results import MalformedLine, parse_line  # noqa: E402
+
 PTY_RE = re.compile(r"char device redirected to (/dev/pts/\d+) \(label hostS0\)")
 NXP_VID = "1fc9"
 
 
-def kv(text: str) -> dict:
-    out = {}
-    for k, v in KV_RE.findall(text):
-        try:
-            out[k] = int(v, 0)
-        except ValueError:
-            out[k] = v
-    return out
+def record(line: str, typ: str, note=None) -> dict | None:
+    """Field dict of a valid `typ` record, or None.
+
+    A different line, a '#' note and an ignored line are None. A malformed line
+    of `typ` is None too: with `note`, it is written to the console log instead
+    of being accepted as a half-parsed record. The post-run parse still counts it.
+    """
+    try:
+        parsed = parse_line(line)
+    except MalformedLine as err:
+        if err.typ == typ and note is not None:
+            note(f"malformed KWS {typ}: {line}")
+        return None
+    if parsed is None or parsed[0] != typ:
+        return None
+    return parsed[1]
 
 
 def lsusb_nxp() -> str:
@@ -44,20 +57,113 @@ def lsusb_nxp() -> str:
         return ""
 
 
-def find_port(pattern: str) -> str | None:
-    """First /dev/serial/by-id entry matching a glob (see scripts/board-detect.sh)."""
-    hits = sorted(glob.glob(f"/dev/serial/by-id/{pattern}"))
+def find_port(pattern: str, by_id: str | os.PathLike = "/dev/serial/by-id") -> str | None:
+    """First entry under `by_id` matching a glob (the CDC ACM stream). Resolved path, or None.
+
+    `by_id` defaults to /dev/serial/by-id. The MCU-Link console is find_vcom(), not this glob.
+    """
+    hits = sorted(glob.glob(str(Path(by_id) / pattern)))
     return os.path.realpath(hits[0]) if hits else None
 
 
-class Console:
-    """Lines from a target, with helpers. `source` is a queue of decoded lines filled by a reader thread."""
+def find_vcom(by_id: str | os.PathLike = "/dev/serial/by-id") -> str | None:
+    """Resolved MCU-Link VCOM in `by_id` (default /dev/serial/by-id), or None.
 
-    def __init__(self, source: "queue.Queue[str]", write, log_path: Path):
+    scripts/lib/vcom.sh is the only match: "mcu-link" in any letter case, then a USB
+    interface suffix (-if followed by digits). --port auto, smp.sh and board-detect.sh
+    therefore accept the same names.
+    """
+    helper = ROOT / "scripts" / "lib" / "vcom.sh"
+    r = subprocess.run(
+        ["bash", "-c", 'set -uo pipefail; . "$1"; kws_vcom_port "$2"', "kws_vcom_port", str(helper), str(by_id)],
+        capture_output=True, text=True, timeout=10, check=False)
+    if r.returncode != 0:
+        raise RuntimeError(f"kws_vcom_port: {r.stderr.strip()}")
+    line = r.stdout.strip()
+    return os.path.realpath(line) if line else None
+
+
+def session_stamp(now: datetime | None = None) -> str:
+    """UTC session start, `YYYY-MM-DDTHHMMSSZ` (no colons).
+
+    A naive `now` is read as UTC. An aware value is converted to UTC. None is the current UTC time.
+    Taken once, when the pytest session builds its context.
+    """
+    if now is None:
+        now = datetime.now(timezone.utc)
+    elif now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    else:
+        now = now.astimezone(timezone.utc)
+    return now.strftime("%Y-%m-%dT%H%M%SZ")
+
+
+def log_file(results: str | Path, milestone: str, test_name: str, stamp: str) -> Path:
+    """`<results>/<milestone>/<stamp>-<test_name>.log`.
+
+    When that file already exists, the first free `<stamp>-<test_name>-N.log` (N = 2, 3, ...).
+    The existing file is not opened. One test computes this once and every Console appends to it.
+    """
+    directory = Path(results) / milestone
+    path = directory / f"{stamp}-{test_name}.log"
+    n = 2
+    while path.exists():
+        path = directory / f"{stamp}-{test_name}-{n}.log"
+        n += 1
+    return path
+
+
+def default_results_dir(qemu: bool) -> str:
+    """`docs/results` on the board, `build/board-selftest` for the QEMU self-test."""
+    return "build/board-selftest" if qemu else "docs/results"
+
+
+def milestone_name(module_name: str) -> str:
+    """Milestone directory for a test module: `test_m2_realtime` -> `m2`, else `misc`."""
+    mod = module_name.split(".")[-1]  # test_m0_boot -> m0
+    return mod.split("_")[1] if mod.startswith("test_m") else "misc"
+
+
+def format_host_time(host_time: float) -> str:
+    """UTC `HH:MM:SS.mmm` for a host epoch time. Milliseconds are truncated, not rounded."""
+    dt = datetime.fromtimestamp(host_time, timezone.utc)
+    return f"{dt.strftime('%H:%M:%S')}.{dt.microsecond // 1000:03d}"
+
+
+def _queued_line(item) -> tuple[float, str]:
+    """`(host time, device line)` as the reader queued it.
+
+    A bare string was queued by a host test: stamp it when it is read. The device
+    text is unchanged either way.
+    """
+    if (
+        isinstance(item, tuple)
+        and len(item) == 2
+        and isinstance(item[1], str)
+        and isinstance(item[0], (int, float))
+        and not isinstance(item[0], bool)
+    ):
+        return float(item[0]), item[1]
+    return time.time(), item
+
+
+class Console:
+    """Lines from a target, with helpers.
+
+    `source` is a queue filled by a reader thread with `(host_time, line)`, the host
+    time taken when the line arrived. Host tests queue a bare string; that string is
+    stamped when it is read. `lines` is the device text. `times` is the host epoch
+    time of each line, in the same order. The log line is `HH:MM:SS.mmm <device line>`
+    (UTC). A note is `# HH:MM:SS.mmm <text>`.
+    """
+
+    def __init__(self, source: "queue.Queue[str | tuple[float, str]]", write, log_path: Path):
         self.q = source
         self._back: list[str] = []
         self._write = write
         self.lines: list[str] = []
+        self.times: list[float] = []
+        self.requests: list[tuple[float, str]] = []  # (host time, command) of every command() sent
         log_path.parent.mkdir(parents=True, exist_ok=True)
         self.log_path = log_path
         self.log = open(log_path, "a", buffering=1)
@@ -67,7 +173,17 @@ class Console:
 
     def note(self, text: str) -> None:
         """A harness annotation in the log (prefixed '#', ignored by the parsers)."""
-        self.log.write(f"# {time.strftime('%H:%M:%S')} {text}\n")
+        self.log.write(f"# {format_host_time(time.time())} {text}\n")
+
+    def drain_as_notes(self, label: str) -> None:
+        """Log lines already queued as notes. Do not wait, and do not leave them readable."""
+        while True:
+            try:
+                item = self.q.get_nowait()
+            except queue.Empty:
+                return
+            _arrived, line = _queued_line(item)
+            self.note(f"{label}: {line}")
 
     def unread(self, line: str) -> None:
         """Give a line back: the next readline returns it again (not logged twice)."""
@@ -77,11 +193,13 @@ class Console:
         if self._back:
             return self._back.pop()
         try:
-            line = self.q.get(timeout=max(0.01, timeout))
+            item = self.q.get(timeout=max(0.01, timeout))
         except queue.Empty:
             return None
+        host_time, line = _queued_line(item)
         self.lines.append(line)
-        self.log.write(line + "\n")
+        self.times.append(host_time)
+        self.log.write(f"{format_host_time(host_time)} {line}\n")
         return line
 
     def read_until(self, pred, timeout: float) -> list[str]:
@@ -107,12 +225,26 @@ class Console:
         return got
 
     def command(self, cmd: str) -> None:
+        self.requests.append((time.time(), cmd))
         self.note(f"> {cmd}")
         self._write(f"{cmd}\r".encode())
 
     def banner(self, timeout: float = 30.0) -> dict:
-        line = self.read_until(lambda l: V_RE.search(l) is not None, timeout)[-1]
-        return kv(V_RE.search(line).group(1))
+        line = self.read_until(lambda l: record(l, "V", self.note) is not None, timeout)[-1]
+        return record(line, "V")
+
+    def stream_ready(self, timeout: float = 60.0) -> None:
+        """Block until the firmware has enabled stream RX (`KWS I stream=ready`).
+
+        The stream image prints that line once, after `uart_irq_rx_enable`. The host
+        must not write a frame before this returns. Raises TimeoutError otherwise.
+        """
+        try:
+            self.read_until(lambda line: "KWS I stream=ready" in line, timeout)
+        except TimeoutError as exc:
+            raise TimeoutError(
+                f"no 'KWS I stream=ready' within {timeout}s; stream RX was not enabled ({exc})"
+            ) from exc
 
     def selftest(self, timeout: float = 60.0, poll: float = 5.0) -> dict:
         """The decided self-test verdict (KWS U line, st=pass|fail) of the running image.
@@ -125,11 +257,11 @@ class Console:
             if left <= 0:
                 raise TimeoutError(f"no decided KWS U line within {timeout:.0f}s")
             try:
-                line = self.read_until(lambda l: U_RE.search(l) is not None, min(poll, left))[-1]
+                line = self.read_until(lambda l: record(l, "U", self.note) is not None, min(poll, left))[-1]
             except TimeoutError:
                 self.command("kws selftest")
                 continue
-            u = kv(U_RE.search(line).group(1))
+            u = record(line, "U")
             if u["st"] != "running":
                 return u
 
@@ -148,17 +280,18 @@ class Console:
     def stats(self, timeout: float = 30.0) -> dict:
         """Request an S line and return the first S line that follows (requested or periodic)."""
         self.command("kws stats")
-        line = self.read_until(lambda l: S_RE.search(l) is not None, timeout)[-1]
-        return kv(S_RE.search(line).group(1))
+        line = self.read_until(lambda l: record(l, "S", self.note) is not None, timeout)[-1]
+        return record(line, "S")
 
     def features(self, timeout: float = 30.0) -> tuple[int, list[int]]:
         self.command("kws features")
-        line = self.read_until(lambda l: F_RE.search(l) is not None, timeout)[-1]
-        m = F_RE.search(line)
-        return int(m.group(1)), [int(x) for x in m.group(2).split()]
+        line = self.read_until(lambda l: record(l, "F", self.note) is not None, timeout)[-1]
+        rec = record(line, "F")
+        return rec["w"], rec["vals"]
 
 
-def _pump(read_line, q: "queue.Queue[str]", stop: threading.Event) -> None:
+def _pump(read_line, q: "queue.Queue[tuple[float, str]]", stop: threading.Event) -> None:
+    """Queue `(host time, line)` when the newline is read, not when a test consumes it."""
     buf = b""
     while not stop.is_set():
         try:
@@ -170,7 +303,7 @@ def _pump(read_line, q: "queue.Queue[str]", stop: threading.Event) -> None:
         buf += chunk
         while b"\n" in buf:
             raw, buf = buf.split(b"\n", 1)
-            q.put(raw.decode(errors="replace").rstrip("\r"))
+            q.put((time.time(), raw.decode(errors="replace").rstrip("\r")))
 
 
 class QemuTarget:
@@ -190,7 +323,7 @@ class QemuTarget:
         if not (self.build_dir / "zephyr/zephyr.elf").exists():
             raise FileNotFoundError(f"{self.build_dir}: not built")
         self._stop = threading.Event()
-        q: "queue.Queue[str]" = queue.Queue()
+        q: "queue.Queue[tuple[float, str]]" = queue.Queue()
         self.proc = subprocess.Popen(["west", "build", "-d", str(self.build_dir), "-t", "run"], cwd=ROOT,
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         threading.Thread(target=_pump, args=(self.proc.stdout.readline, q, self._stop), daemon=True).start()
@@ -232,7 +365,7 @@ class BoardTarget:
     kind = "board"
 
     def __init__(self, port: str, runner: str, build_dir: Path, baud: int = 115200, flash: bool = True,
-                 clip: bool = False):
+                 clip: bool = True):
         self.port, self.runner, self.baud, self.do_flash = port, runner, baud, flash
         self.clip_pending = clip  # program the audio partition together with the first image
         self.build_dir = Path(build_dir)
@@ -240,6 +373,7 @@ class BoardTarget:
         self.serial = None
         self.stream_port: str | None = None
         self._stop = threading.Event()
+        self._reader: threading.Thread | None = None
 
     def flash(self, build_dir: Path, clip: bool = False) -> None:
         args = ["bash", "scripts/flash.sh", "-r", self.runner]
@@ -265,8 +399,9 @@ class BoardTarget:
         self._stop = threading.Event()
         self.serial = serial.Serial(self.port, self.baud, timeout=0.1)
         self.serial.reset_input_buffer()
-        q: "queue.Queue[str]" = queue.Queue()
-        threading.Thread(target=_pump, args=(self.serial.readline, q, self._stop), daemon=True).start()
+        q: "queue.Queue[tuple[float, str]]" = queue.Queue()
+        self._reader = threading.Thread(target=_pump, args=(self.serial.readline, q, self._stop), daemon=True)
+        self._reader.start()
         return Console(q, self.serial.write, log_path)
 
     def smp(self, *args: str, timeout: float = 600) -> str:
@@ -286,13 +421,22 @@ class BoardTarget:
             con.note(f"flash {want} ({self.runner})")
             self.flash(want, clip=self.clip_pending)  # the runner resets the target after programming
             self.clip_pending = False
+            # Slot 0 boots between programming steps and prints into this console. Drop those
+            # lines, then reset: the image just programmed prints its banner again afterwards.
+            con.drain_as_notes("during flash")
+            self.reset()
         else:
             con.note(f"reset ({self.runner}), image {self.flashed or 'as flashed'}")
             self.reset()
         return con
 
     def close(self) -> None:
+        # Stop the reader and wait for it (readline returns within the 0.1 s port timeout) before closing the port:
+        # pyserial's read on a port closed under it fails with a TypeError inside os.read.
         self._stop.set()
+        if self._reader is not None:
+            self._reader.join(timeout=2.0)
+            self._reader = None
         if self.serial is not None:
             self.serial.close()
             self.serial = None
