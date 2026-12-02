@@ -6,10 +6,11 @@ import time
 import pytest
 from checks import invariants, invariants_all, labels
 from kwshost.cli import DEFAULT_BAUD  # CDC ACM ignores the line coding
+from kwshost.constants import FRAME_SAMPLES, FRAMES_PER_S
 
 pytestmark = pytest.mark.m1
 
-FRAME = 160  # samples per 10 ms frame
+FRAME = FRAME_SAMPLES  # samples per 10 ms frame
 
 
 def test_timer_path(ctx, boot, expected):
@@ -67,7 +68,7 @@ def _stream_session(ctx, boot, clip_pcm, rate: float, seconds: float):
 
     con, port_name, _, _ = _open_stream(ctx, boot)
     rate = _stream_rate(ctx, rate)
-    frames = int(seconds * 100 * rate)
+    frames = int(seconds * FRAMES_PER_S * rate)
     loops = (frames + len(clip_pcm) // FRAME - 1) // (len(clip_pcm) // FRAME)
     pcm = (clip_pcm * loops)[: frames * FRAME]
     with serial.Serial(port_name, DEFAULT_BAUD, timeout=0.1, write_timeout=5) as port:

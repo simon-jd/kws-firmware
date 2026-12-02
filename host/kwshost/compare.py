@@ -15,6 +15,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .constants import STRIDE_FRAMES, WINDOW_FRAMES
+
 R_RE = re.compile(r"KWS R w=(\d+) seq=(\d+) top=(\d+) lbl=\S+ score=(-?\d+).*? gap=(\d)")
 
 
@@ -53,7 +55,7 @@ def compare(lines, expected: list[dict]) -> Comparison:
             continue
         e = expected[w % n]
         c.windows += 1
-        if seq != 10 * w + 99:
+        if seq != STRIDE_FRAMES * w + (WINDOW_FRAMES - 1):
             c.seq_errors += 1
         if top == int(e["top_index"]):
             c.matches += 1

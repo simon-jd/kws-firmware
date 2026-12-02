@@ -10,15 +10,15 @@ from __future__ import annotations
 from conftest import R_RE
 
 from kwshost.compare import compare
+from kwshost.constants import SCORE_TOL, STRIDE_FRAMES, WINDOW_FRAMES
 from kwshost.seqcheck import check_accounting
 
-SCORE_TOL = 3
 CLEAN_WINDOWS = 300  # 30 s of clip, 2.5 passes over the 12 s clip
 
 
 def window_identity(s: dict[str, int]) -> int:
     """Windows closed so far: one per stride boundary after the first full window."""
-    return (s["proc"] + s["lost"]) // 10 - 9
+    return (s["proc"] + s["lost"]) // STRIDE_FRAMES - (WINDOW_FRAMES // STRIDE_FRAMES - 1)
 
 
 def check_invariants(s: dict[str, int], slots: int) -> None:

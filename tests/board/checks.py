@@ -3,11 +3,11 @@ from __future__ import annotations
 
 from kwsboard import ROOT  # noqa: F401  (puts host/ on sys.path via conftest)
 from kwshost.compare import compare
+from kwshost.constants import SCORE_TOL, STRIDE_FRAMES
 from kwshost.results import latency_stats, parse_lines
 from kwshost.seqcheck import check_accounting, check_log
 
-SCORE_TOL = 3
-STRIDE = 10
+STRIDE = STRIDE_FRAMES
 
 
 def invariants(s: dict, transport: bool = False, recovered: bool = True) -> list[str]:

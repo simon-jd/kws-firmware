@@ -11,11 +11,13 @@ from __future__ import annotations
 import struct
 from dataclasses import dataclass, field
 
+from . import constants
+
 MAGIC = 0x464B
 VERSION = 1
 TYPE_AUDIO = 1
 TYPE_CONTROL = 2
-SAMPLES = 160
+SAMPLES = constants.FRAME_SAMPLES
 HDR = struct.Struct("<HBBIIH")  # 14 bytes
 MAX_RAW = HDR.size + 2 * SAMPLES + 2  # 336
 MAX_COBS = MAX_RAW + (MAX_RAW + 253) // 254  # 338, kws_wire_rx.buf (KWS_WIRE_MAX_COBS)

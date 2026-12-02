@@ -7,6 +7,7 @@ import time
 import pytest
 from checks import STRIDE, invariants, invariants_all, labels, timing
 from kwsboard import F_RE, S_RE, kv
+from kwshost.constants import CLIP_WINDOWS, FE_COEFFS, FE_COLUMNS
 
 pytestmark = pytest.mark.m2
 
@@ -39,7 +40,7 @@ def test_features_match_host(ctx, boot, expected_features):
     con.banner()
     con.read_until(lambda l: "KWS R w=0 " in l, timeout=60)
     w, got = con.features()
-    w %= 120  # the clip loops every 120 windows (1200 frames)
+    w %= CLIP_WINDOWS  # the clip loops every 120 windows (1200 frames)
     if w not in expected_features:
         pytest.skip(f"window {w} not in expected_features.csv (kws.ref_features)")
     ref = expected_features[w]
@@ -50,7 +51,7 @@ def test_features_match_host(ctx, boot, expected_features):
 
 
 # 49 columns x 10 coefficients, the INT8 window `kws features` prints.
-FEATURE_VALUES = 49 * 10
+FEATURE_VALUES = FE_COLUMNS * FE_COEFFS
 # A dump printed on the inference thread adds about 1.4 ms on the QEMU timer
 # image (icount) and about 130 ms on the board at 115200 Bd. The ten windows
 # before a dump span well under 0.2 ms on QEMU. 0.8 ms sits between that span

@@ -17,12 +17,13 @@ import wave
 from pathlib import Path
 
 from . import frame, results, seqcheck
+from .constants import FRAMES_PER_S, SAMPLE_RATE, STRIDE_FRAMES
 from .sender import FrameSender
 
 
 def _read_wav(path: str) -> list:
     with wave.open(path, "rb") as w:
-        if w.getnchannels() != 1 or w.getsampwidth() != 2 or w.getframerate() != 16000:
+        if w.getnchannels() != 1 or w.getsampwidth() != 2 or w.getframerate() != SAMPLE_RATE:
             raise SystemExit(f"{path}: need 16 kHz mono int16")
         data = w.readframes(w.getnframes())
     import array
@@ -88,7 +89,7 @@ def cmd_throughput(a) -> int:
         p.flush()
         dt = time.monotonic() - t0
     rate = nbytes / dt
-    need_1x = frame.MAX_WIRE * 100
+    need_1x = frame.MAX_WIRE * FRAMES_PER_S
     print(
         f"throughput frames={seq} bytes_per_s={rate:.0f} need={THROUGHPUT_MIN_B_S} "
         f"need_1x={need_1x} headroom={rate / THROUGHPUT_MIN_B_S:.2f}x"
@@ -219,7 +220,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(fn=cmd_throughput)
     p = sub.add_parser("check")
     p.add_argument("--log", required=True)
-    p.add_argument("--stride", type=int, default=10)
+    p.add_argument("--stride", type=int, default=STRIDE_FRAMES)
     p.add_argument("--sent", type=int)
     p.add_argument(
         "--path",
