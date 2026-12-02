@@ -32,7 +32,8 @@ def _exe(path: Path, body: str) -> None:
 
 def _detect(tmp_path, groups="kwsuser users", *, usb=LSUSB, access="rw", probes=PROBES, probe_rc=0,
             vcom_exists=True, vcom_serial="", vcom_names=(TARGET_VCOM,), property_rc=0,
-            query_rc=0, query_output="Unique ID:    FAKEUID0"):
+            query_rc=0, query_output="Unique ID:    FAKEUID0", other_access="rw",
+            usb_products=(), vcom_usb=None):
     # Run the real entry point with stand-ins for the host's commands and device nodes.
     scripts = tmp_path / "scripts"
     (scripts / "lib").mkdir(parents=True)
@@ -49,10 +50,30 @@ def _detect(tmp_path, groups="kwsuser users", *, usb=LSUSB, access="rw", probes=
         if vcom_exists:
             node.touch()
         (by_id / name).symlink_to(node)
+    # Cached kernel descriptors and the tty's USB parent, independent of node access.
+    sysfs = tmp_path / "sys"
+    sysfs.mkdir()
+    for number, product, serial in usb_products:
+        device = sysfs / number
+        device.mkdir()
+        (device / "product").write_text(product + "\n")
+        (device / "serial").write_text(serial + "\n")
     (scripts / "env.sh").write_text("""
 lsusb() { [[ "$*" == '-d 1fc9:' ]] && echo "$FAKE_USB"; }
 udevadm() {
-  [[ "$*" == "info --query=property --name=$FAKE_VCOM" ]] || return 1
+  [[ "$1 $2" == 'info --query=property' ]] || return 1
+  case "$3" in
+    --name=/dev/bus/usb/999/*)
+      local dev=${3##*/}
+      [[ -d "$FAKE_SYS/$dev" ]] || return 1
+      echo "DEVPATH=/devices/offline/usb/$dev"
+      echo "ID_MODEL=$(cat "$FAKE_SYS/$dev/product")"
+      echo "ID_SERIAL_SHORT=$(cat "$FAKE_SYS/$dev/serial")"
+      return ;;
+    "--name=$FAKE_VCOM")
+      if [[ -n "$FAKE_PARENT" ]]; then echo "DEVPATH=/devices/offline/usb/$FAKE_PARENT/tty/ttyACM0"; fi ;;
+    *) return 1 ;;
+  esac
   (( FAKE_PROPERTY_RC == 0 )) || return "$FAKE_PROPERTY_RC"
   echo "ID_SERIAL=$FAKE_ID_SERIAL"
   if [[ -n "$FAKE_SERIAL" ]]; then echo "ID_SERIAL_SHORT=$FAKE_SERIAL"; fi
@@ -62,10 +83,12 @@ ls() { [[ "$1" == /dev/serial/by-id/ ]]; }  # no stream port
 # Model access(2) even when the tests run as root. All other predicates use bash's builtin.
 function [ {
   if [[ "${2-}" == /dev/bus/usb/999/999 || "${2-}" == /dev/bus/usb/999/998 ]]; then
+    local mode=$FAKE_ACCESS
+    if [[ "$2" == */998 ]]; then mode=$FAKE_OTHER_ACCESS; fi
     case "$1" in
-      -e) [[ -n "$FAKE_ACCESS" ]]; return ;;
-      -r) [[ "$FAKE_ACCESS" == *r* ]]; return ;;
-      -w) [[ "$FAKE_ACCESS" == *w* ]]; return ;;
+      -e) [[ -n "$mode" ]]; return ;;
+      -r) [[ "$mode" == *r* ]]; return ;;
+      -w) [[ "$mode" == *w* ]]; return ;;
     esac
   fi
   builtin [ "$@"
@@ -90,8 +113,9 @@ esac
 """)
     env = dict(os.environ, USER="kwsuser", KWS_PYOCD=str(pyocd), FAKE_VCOM=str(tty), FAKE_USB=usb,
                VCOM_HELPER=str(ROOT / "scripts/lib/vcom.sh"), FAKE_BY_ID=str(by_id),
-               FAKE_ID_SERIAL=min(vcom_names).removeprefix("usb-").rsplit("-if", 1)[0],
-               FAKE_PROPERTY_RC=str(property_rc),
+               FAKE_ID_SERIAL=min(vcom_names, default="").removeprefix("usb-").rsplit("-if", 1)[0],
+               FAKE_PROPERTY_RC=str(property_rc), FAKE_SYS=str(sysfs), FAKE_PARENT=vcom_usb or "",
+               FAKE_OTHER_ACCESS=other_access,
                FAKE_GROUPS=groups, FAKE_ACCESS=access, FAKE_PROBES=probes, FAKE_RC=str(probe_rc),
                FAKE_SERIAL=vcom_serial, FAKE_CALL=str(tmp_path / "pyocd-called"),
                FAKE_QUERY_ARGS=str(tmp_path / "query-args"), FAKE_QUERY_OUTPUT=query_output,
@@ -334,3 +358,86 @@ def test_by_id_selects_matching_uid_from_two_boards_of_the_same_model(tmp_path):
     assert r.returncode == 0 and r.stdout.splitlines()[-1] == "READY", r.stdout
     chosen = next(line for line in r.stdout.splitlines() if line.startswith("PROBE:"))
     assert "FAKEUID0" in chosen and "OTHER-UID" not in chosen
+
+
+OTHER_USB = "Bus 999 Device 998: ID 1fc9:0143 NXP MCU-LINK FRDM-MCXN236"
+DOWNLOADER = "Bus 999 Device 998: ID 1fc9:012b NXP i.MX Serial Downloader"
+GENERIC_LINK = "Bus 999 Device 999: ID 1fc9:0143 NXP Semiconductors MCU-Link"
+
+
+@pytest.mark.parametrize("property_rc", [0, 1])
+@pytest.mark.parametrize("fault_first", [True, False])
+def test_selected_probe_error_survives_a_healthy_peer(tmp_path, property_rc, fault_first):
+    fault = f"{TARGET}   FAKEUID0   n/a\n      ProbeError   CMSIS-DAP transport timed out"
+    peer = f"{TARGET}   OTHER-UID   mcxn947"
+    rows = [fault, peer] if fault_first else [peer, fault]
+    probes = HEADER + "".join(f"\n  {i}   {row}" for i, row in enumerate(rows))
+    r = _detect(tmp_path, probes=probes, property_rc=property_rc)
+    assert r.returncode == 3, r.stdout
+    assert "CMSIS-DAP transport timed out" in r.stdout
+    assert "FAKEUID0" in next(line for line in r.stdout.splitlines() if line.startswith("PROBE:"))
+    assert "kernel" in _hint(r.stdout)[0] and "udev" not in r.stdout
+
+
+@pytest.mark.parametrize("usb", [DOWNLOADER, OTHER_USB, DOWNLOADER + "\n" + OTHER_USB])
+def test_only_unrelated_usb_devices_are_absent(tmp_path, usb):
+    r = _detect(tmp_path, usb=usb, vcom_names=(), probes="", other_access="r")
+    assert r.returncode == 2 and r.stdout.startswith("BOARD: absent"), r.stdout
+    assert not (tmp_path / "pyocd-called").exists()
+    assert "udev" not in r.stdout
+
+
+@pytest.mark.parametrize("other", [OTHER_USB, DOWNLOADER])
+@pytest.mark.parametrize("access", ["r", "w", ""])
+def test_other_usb_nodes_do_not_block_a_healthy_board(tmp_path, other, access):
+    r = _detect(tmp_path, usb=other + "\n" + LSUSB, other_access=access)
+    assert r.returncode == 0 and r.stdout.splitlines()[-1] == "READY", r.stdout
+    assert "/dev/bus/usb/999/998" not in r.stdout
+    assert "udev" not in r.stdout
+
+
+@pytest.mark.parametrize("selected_access,peer_access,expected", [("rw", "r", 0), ("r", "rw", 3)])
+def test_same_model_checks_the_selected_usb_parent(tmp_path, selected_access, peer_access, expected):
+    peer = LSUSB.replace("Device 999", "Device 998")
+    devices = [("999", TARGET, ""), ("998", TARGET, "")]
+    r = _detect(tmp_path, usb=peer + "\n" + LSUSB, usb_products=devices, vcom_usb="999",
+                access=selected_access, other_access=peer_access)
+    assert r.returncode == expected, r.stdout
+    assert ("install this udev rule" in r.stdout) == (expected == 3)
+
+
+@pytest.mark.parametrize("model,expected", [("FRDM-MCXN947", 3), ("FRDM-MCXN236", 2)])
+def test_generic_lsusb_name_uses_cached_product_even_when_node_is_denied(tmp_path, model, expected):
+    r = _detect(tmp_path, usb=GENERIC_LINK, usb_products=[("999", f"MCU-LINK {model}", "FAKEUID0")],
+                access="r", vcom_names=(), probes="")
+    assert r.returncode == expected, r.stdout
+    assert ("install this udev rule" in r.stdout) == (expected == 3)
+
+
+def test_generic_usb_product_with_board_name_only_in_probe_table(tmp_path):
+    row = "0   NXP MCU-Link   FAKEUID0   mcxn947vdft\n      NXP   FRDM-MCXN947"
+    r = _detect(tmp_path, usb=GENERIC_LINK, usb_products=[("999", "MCU-Link", "FAKEUID0")],
+                vcom_names=(), probes=f"{HEADER}\n{row}")
+    assert r.returncode == 0 and r.stdout.splitlines()[-1] == "READY", r.stdout
+
+
+@pytest.mark.parametrize("usb_uid,probe_model,expected", [
+    ("", "FRDM-MCXN947", 0),
+    ("OTHER-UID", "FRDM-MCXN947", 3),
+    ("FAKEUID0", "FRDM-MCXN236", 2),
+])
+def test_sole_generic_usb_probe_identity(tmp_path, usb_uid, probe_model, expected):
+    row = f"0   NXP MCU-Link   FAKEUID0   n/a\n      NXP   {probe_model}"
+    r = _detect(tmp_path, usb=GENERIC_LINK, usb_products=[("999", "MCU-Link", usb_uid)],
+                vcom_names=(), probes=f"{HEADER}\n{row}")
+    assert r.returncode == expected, r.stdout
+    assert ("READY" in r.stdout) == (expected == 0)
+    assert "udev" not in r.stdout
+
+
+def test_no_vcom_does_not_use_a_peer_instead_of_the_known_usb_serial(tmp_path):
+    row = f"0   {TARGET}   OTHER-UID   mcxn947"
+    r = _detect(tmp_path, usb_products=[("999", TARGET, "FAKEUID0")], vcom_names=(),
+                probes=f"{HEADER}\n{row}")
+    assert r.returncode == 3 and "READY" not in r.stdout, r.stdout
+    assert row in r.stdout

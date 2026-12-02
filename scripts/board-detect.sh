@@ -7,63 +7,9 @@ cd "$(dirname "$0")/.."
 . scripts/env.sh
 . scripts/lib/vcom.sh
 
-usb=$(lsusb -d 1fc9: 2>/dev/null)
-if [ -z "$usb" ]; then
-  echo "BOARD: absent (lsusb -d 1fc9: is empty)"
-  exit 2
-fi
-echo "BOARD: present"
-echo "$usb" | sed 's/^/  /'
-
-permission_blocked=0
-hint=""
-connection_hint="Check the MCU-Link USB connection and the kernel USB log (journalctl -k), then retry."
-# pyocd/LinkServer need read and write access to the USB nodes.
-while read -r bus dev; do
-  node="/dev/bus/usb/$bus/$dev"
-  if ! [ -e "$node" ]; then
-    echo "USB: $node missing after lsusb"
-    hint=$connection_hint
-  elif ! [ -w "$node" ]; then
-    echo "USB: $node NOT writable"
-    permission_blocked=1
-  elif ! [ -r "$node" ]; then
-    echo "USB: $node NOT readable"
-    permission_blocked=1
-  else
-    echo "USB: $node writable"
-  fi
-done < <(echo "$usb" | sed -E 's/^Bus ([0-9]+) Device ([0-9]+):.*/\1 \2/')
-
-vcom_serial=""
-vcom_by_id=""
-vcom_path=$(kws_vcom_port)
-if [ -n "$vcom_path" ]; then
-  vcom=${vcom_path##*/}
-  tty=$(readlink -f "$vcom_path")
-  if ! [ -e "$tty" ]; then
-    echo "VCOM: ${tty:-$vcom_path} missing"
-    hint=$connection_hint
-  elif [ -r "$tty" ] && [ -w "$tty" ]; then
-    echo "VCOM: $tty ($vcom)"
-    vcom_serial=$(udevadm info --query=property --name="$tty" 2>/dev/null | sed -n 's/^ID_SERIAL_SHORT=//p') || vcom_serial=""
-    if [ -z "$vcom_serial" ]; then
-      # udev names the link usb-<ID_SERIAL>-ifNN, optionally followed by -portN.
-      vcom_by_id=${vcom%-if*}
-    fi
-  else
-    echo "VCOM: $tty NOT accessible (plugdev group, udev rule below?)"
-    permission_blocked=1
-  fi
-else
-  echo "VCOM: none in /dev/serial/by-id (MCU-Link firmware without VCOM?)"
-fi
-stream=$(ls /dev/serial/by-id/ 2>/dev/null | grep -i 'kws-firmware_stream' | head -1)
-[ -n "$stream" ] && echo "STREAM: $(readlink -f "/dev/serial/by-id/$stream") ($stream)"
-
 # Read each numbered row with its optional board description or exception.
 select_probe() {
-  awk -F '[[:blank:]][[:blank:]]+' -v serial="$vcom_serial" -v by_id="$vcom_by_id" '
+  awk -F '[[:blank:]][[:blank:]]+' -v serial="$1" -v by_id="$2" '
     function matches_port(uid, suffix) {
       if (serial != "") return ("id:" uid) == ("id:" serial)
       if (by_id == "") return 1
@@ -76,7 +22,12 @@ select_probe() {
         if (frdm) other_uid = uid
         return
       }
+      if (failed && (frdm || !foreign_model)) {
+        if (frdm || serial != "" || by_id != "") fault_uid = uid
+        return
+      }
       if (!frdm) {
+        if (foreign_model) foreign_uid = uid
         if (serial != "" || by_id != "") vcom_elsewhere = 1
         return
       }
@@ -97,25 +48,201 @@ select_probe() {
       finish_row()
       name = tolower($2)
       row = (NF == 4 && name ~ /(^| )mcu-link( |$)/ ? $0 : "")
+      failed = 0
+      foreign_model = (name ~ /frdm-/)
       uid = $3
       target = $4
       frdm = (name ~ /(^| )frdm-mcxn947( |$)/)
       next
     }
-    $1 ~ /(Error|Failure)$/ || $1 == "ProbeDisconnected" { row = ""; next }
+    $1 ~ /(Error|Failure)$/ || $1 == "ProbeDisconnected" { failed = 1; next }
+    tolower($0) ~ /frdm-/ { foreign_model = 1 }
     tolower($0) ~ /(^|[[:blank:]])frdm-mcxn947$/ { frdm = 1 }
     END {
       finish_row()
       if (selected != "") print kind "\t" selected_uid "\t" selected
+      else if (fault_uid != "") print "fault\t" fault_uid
       else if (vcom_elsewhere && other_uid != "") print "mismatch\t" other_uid
-      else if (by_id != "" && other_uid != "") print "unmatched\t" other_uid
+      else if (serial == "" && by_id != "" && other_uid != "") print "unmatched\t" other_uid
+      else if (foreign_uid != "") print "other\t" foreign_uid
     }
   '
 }
 
 pyocd_bin=${KWS_PYOCD:-pyocd}   # as in flash.sh
-if probes=$(timeout 30 "$pyocd_bin" list 2>&1); then  # list does not wait for a probe (and has no --no-wait)
-  IFS=$'\t' read -r kind uid probe < <(select_probe <<< "$probes")
+list_rc=""
+list_probes() {
+  if [[ -z "$list_rc" ]]; then
+    probes=$(timeout 30 "$pyocd_bin" list 2>&1)
+    list_rc=$?
+  fi
+}
+
+# Fetch each node's cached identity without opening the device.
+read_usb_properties() {
+  local key value
+  devpath="" product="" serial=""
+  while IFS='=' read -r key value; do
+    case $key in
+      DEVPATH) devpath=$value ;;
+      ID_MODEL) product=$value ;;
+      ID_SERIAL_SHORT) serial=$value ;;
+    esac
+  done < <(udevadm info --query=property --name="$1" 2>/dev/null)
+}
+usb=$(lsusb -d 1fc9: 2>/dev/null)
+if [[ -z "$usb" ]]; then
+  echo "BOARD: absent (lsusb -d 1fc9: is empty)"
+  exit 2
+fi
+vcom_path=$(kws_vcom_port)
+vcom=${vcom_path##*/}
+vcom_by_id=${vcom%-if*}
+tty=""
+tty_devpath=""
+vcom_serial=""
+if [[ -n "$vcom_path" ]]; then
+  tty=$(readlink -f "$vcom_path")
+  read_usb_properties "$tty"
+  tty_devpath=$devpath
+  vcom_serial=$serial
+fi
+
+# The VID is shared with downloaders. Even the MCU-Link PID is shared across
+# FRDM kits. Use the product descriptor, then the probe's board info if needed.
+nodes=()
+rows=()
+usb_uids=()
+tty_parent=""
+unknown_rows=()
+unbound_node=""
+target_model='(^|[^[:alnum:]])frdm-mcxn947([^[:alnum:]]|$)'
+while IFS= read -r line; do
+  read -r bus_label bus dev_label dev id_label vid_pid description <<< "$line"
+  [[ $bus_label == Bus && $dev_label == Device && $id_label == ID ]] || continue
+  [[ $vid_pid == 1fc9:0143 || ${description,,} == *mcu-link* ]] || continue
+  node=/dev/bus/usb/$bus/${dev%:}
+  read_usb_properties "$node"
+  if [[ -n "$devpath" ]]; then
+    [[ ! -r "/sys$devpath/product" ]] || IFS= read -r product < "/sys$devpath/product"
+    [[ ! -r "/sys$devpath/serial" ]] || IFS= read -r serial < "/sys$devpath/serial"
+  fi
+  model="${product,,} ${description,,}"
+  if [[ ! $model =~ $target_model ]]; then
+    [[ $model != *frdm-* ]] || continue
+    # A generic USB product name may still have a board-specific VCOM or
+    # CMSIS-DAP board description. Bind that evidence to this USB device.
+    if [[ -z "$devpath" || "$tty_devpath" != "$devpath/"* || ! ${vcom,,} =~ $target_model ]]; then
+      list_probes
+      usb_kind=""
+      if [[ $list_rc == 0 && -n "$serial" ]]; then
+        read -r usb_kind _ < <(select_probe "$serial" "" <<< "$probes")
+      fi
+      case $usb_kind in
+        ready|check) ;;
+        other) continue ;;
+        *)
+          unknown_rows+=("$line")
+          [[ -n "$serial" ]] || unbound_node=$node
+          continue ;;
+      esac
+    fi
+  fi
+  nodes+=("$node")
+  rows+=("$line")
+  usb_uids+=("$serial")
+  if [[ -n "$devpath" && "$tty_devpath" == "$devpath/"* ]]; then tty_parent=$node; fi
+done <<< "$usb"
+
+connection_hint="Check the MCU-Link USB connection and the kernel USB log (journalctl -k), then retry."
+if (( ${#nodes[@]} == 0 && ${#unknown_rows[@]} == 0 )); then
+  echo "BOARD: absent (no FRDM-MCXN947 MCU-Link in lsusb -d 1fc9:)"
+  exit 2
+fi
+list_probes
+kind=""
+uid=""
+probe_serial=$vcom_serial
+if [[ -z "$vcom_path" ]] && (( ${#nodes[@]} == 1 )); then probe_serial=${usb_uids[0]}; fi
+if (( list_rc == 0 )); then
+  IFS=$'\t' read -r kind uid probe < <(select_probe "$probe_serial" "$vcom_by_id" <<< "$probes")
+fi
+if (( ${#nodes[@]} == 0 )); then
+  # When USB exposes no model or serial, only a sole candidate can be
+  # associated with the target by enumeration alone.
+  rows=("${unknown_rows[@]}")
+  if (( ${#unknown_rows[@]} == 1 )) && [[ -n "$unbound_node" && ( $kind == ready || $kind == check ) ]]; then
+    nodes=("$unbound_node")
+  else
+    kind=unidentified
+  fi
+fi
+echo "BOARD: present"
+printf '  %s\n' "${rows[@]}"
+
+# Prefer the tty's physical USB parent. With no tty, the selected probe UID
+# identifies its node. Never prescribe permission changes for an unrelated peer.
+selected_node=$tty_parent
+if [[ -z "$selected_node" ]]; then
+  for i in "${!nodes[@]}"; do
+    serial=${usb_uids[i]:-}
+    [[ -n "$serial" ]] || continue
+    if [[ -z "$vcom_serial" && -n "$vcom_by_id" ]]; then
+      [[ "$vcom_by_id" == *_"$serial" ]] || continue
+    else
+      [[ "$serial" == "${vcom_serial:-$uid}" ]] || continue
+    fi
+    selected_node=${nodes[i]}
+    break
+  done
+fi
+permission_blocked=0
+hint=""
+if [[ -n "$selected_node" ]]; then nodes=("$selected_node"); fi
+denied=0
+accessible=0
+for node in "${nodes[@]}"; do
+  if ! [ -e "$node" ]; then
+    echo "USB: $node missing after lsusb"
+  elif ! [ -w "$node" ]; then
+    echo "USB: $node NOT writable"
+    ((denied++))
+  elif ! [ -r "$node" ]; then
+    echo "USB: $node NOT readable"
+    ((denied++))
+  else
+    echo "USB: $node writable"
+    ((accessible++))
+  fi
+done
+if (( denied && denied == ${#nodes[@]} )); then permission_blocked=1; fi
+if (( accessible < ${#nodes[@]} )); then
+  hint=$connection_hint
+  if (( ${#nodes[@]} > 1 )); then
+    hint="Cannot determine which FRDM-MCXN947 USB node is in use. Disconnect the other kit and retry."
+  fi
+fi
+
+if [[ -n "$vcom_path" ]]; then
+  if ! [ -e "$tty" ]; then
+    echo "VCOM: ${tty:-$vcom_path} missing"
+    hint=$connection_hint
+  elif [ -r "$tty" ] && [ -w "$tty" ]; then
+    echo "VCOM: $tty ($vcom)"
+  else
+    echo "VCOM: $tty NOT accessible"
+    if (( ${#nodes[@]} )) && [[ -n "$tty_parent" || ${vcom,,} =~ $target_model || $kind == ready || $kind == check ]]; then
+      permission_blocked=1
+    fi
+    hint=$connection_hint
+  fi
+else
+  echo "VCOM: none in /dev/serial/by-id (MCU-Link firmware without VCOM?)"
+fi
+stream=$(ls /dev/serial/by-id/ 2>/dev/null | grep -i 'kws-firmware_stream' | head -1)
+[ -n "$stream" ] && echo "STREAM: $(readlink -f "/dev/serial/by-id/$stream") ($stream)"
+
+if (( list_rc == 0 )); then
   case "$kind" in
     ready) echo "PROBE: $probe" ;;
     check)
@@ -134,19 +261,29 @@ if probes=$(timeout 30 "$pyocd_bin" list 2>&1); then  # list does not wait for a
           hint="The MCU-Link UID check timed out after 30 seconds. $connection_hint"
         fi
       fi ;;
+    unidentified)
+      echo "PROBE: could not associate the USB device with a FRDM-MCXN947 probe"
+      [[ -z "$probes" ]] || sed 's/^/  /' <<< "$probes"
+      hint="Check the MCU-Link board identity. $connection_hint" ;;
+    fault)
+      echo "PROBE: MCU-Link UID $uid reported an error during FRDM-MCXN947 detection"
+      sed 's/^/  /' <<< "$probes"
+      hint=$connection_hint ;;
     mismatch)
       echo "PROBE: FRDM-MCXN947 MCU-Link UID $uid"
+      sed 's/^/  /' <<< "$probes"
       hint="Selected VCOM $tty (${vcom_serial:-$vcom}) belongs to another MCU-Link. Disconnect that board so the FRDM-MCXN947 VCOM ($uid) is selected, then retry." ;;
     unmatched)
       echo "PROBE: FRDM-MCXN947 MCU-Link UID $uid"
+      sed 's/^/  /' <<< "$probes"
       hint="Cannot match selected VCOM $tty ($vcom) to the FRDM-MCXN947 probe ($uid). Check the USB serial link and disconnect other MCU-Link boards, then retry." ;;
     *)
-      echo "PROBE: pyocd sees no probe ready for the FRDM-MCXN947 MCU-Link${vcom_serial:+ (VCOM serial $vcom_serial)}"
+      echo "PROBE: pyocd sees no probe ready for the FRDM-MCXN947 MCU-Link${probe_serial:+ (serial $probe_serial)}"
       [ -z "$probes" ] || sed 's/^/  /' <<< "$probes"
       hint=$connection_hint ;;
   esac
 else
-  rc=$?
+  rc=$list_rc
   echo "PROBE: pyocd list failed (exit $rc)"
   [ -z "$probes" ] || sed 's/^/  /' <<< "$probes"
   if [ "$rc" = 124 ]; then
