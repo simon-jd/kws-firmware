@@ -42,8 +42,8 @@ def test_reproduce_block_matches_model_md():
 
 def test_uv_run_commands_are_locked():
     """A `uv run` without --locked may rewrite the tracked ml/uv.lock. scripts/ci.sh already passes --locked;
-    the commands written for people must too."""
-    paths = sorted((ROOT / "ml/kws").glob("*.py")) + [ROOT / "docs/results/model.md"]
+    the commands written for people must too: the ml modules, the model report and the plan."""
+    paths = sorted((ROOT / "ml/kws").glob("*.py")) + [ROOT / "docs/results/model.md", ROOT / "docs/plan.md"]
     unlocked = []
     for path in paths:
         for n, line in enumerate(path.read_text().splitlines(), 1):
