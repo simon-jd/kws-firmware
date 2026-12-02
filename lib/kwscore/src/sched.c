@@ -31,6 +31,8 @@ struct kws_frame_verdict kws_sched_on_frame(struct kws_sched *s, uint32_t seq)
 		return v;
 	}
 	if (!s->have_seq) {
+		/* First frame after init, or the frame that just started a new stream. */
+		v.start = true;
 		/* Align boundaries to seq % stride == stride - 1 so window numbering follows seq. */
 		s->phase = seq % s->stride;
 	} else if (d > 0) {

@@ -89,6 +89,12 @@ void kws_fe_init(struct kws_fe *fe)
 #endif
 }
 
+void kws_fe_align(struct kws_fe *fe, uint32_t seq)
+{
+	/* Odd seq ends a column. A frame is half a hop, so it has to find that half already pending. */
+	fe->since_col = (seq & 1U) ? (KWS_FE_HOPLEN / 2U) : 0U;
+}
+
 void kws_fe_column(struct kws_fe *fe, const int16_t win[KWS_FE_WINDOW], float col[KWS_FE_COEFFS])
 {
 	float *x = fe->work, *s = fe->spec;

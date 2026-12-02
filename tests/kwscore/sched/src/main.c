@@ -26,10 +26,12 @@ static uint32_t feed(uint32_t a, uint32_t b)
 	uint32_t n = 0;
 
 	for (uint32_t q = a; q != b; q++) {
+		bool first = !s.have_seq;
 		struct kws_frame_verdict v = kws_sched_on_frame(&s, q);
 
 		zassert_false(v.discard);
 		zassert_equal(v.missing, 0);
+		zassert_equal(v.start, first, "start only on the first frame of a stream (seq %u)", q);
 		n += v.boundaries;
 	}
 	return n;
@@ -41,6 +43,7 @@ ZTEST(kws_sched, test_gap_counts)
 	struct kws_frame_verdict v = kws_sched_on_frame(&s, 9); /* 5..8 missing */
 
 	zassert_false(v.discard);
+	zassert_false(v.start, "a forward hole is not a new stream");
 	zassert_equal(v.missing, 4);
 	zassert_equal(s.st.lost_seq, 4);
 	zassert_equal(s.st.gaps, 1);
@@ -48,8 +51,10 @@ ZTEST(kws_sched, test_gap_counts)
 
 	v = kws_sched_on_frame(&s, 9); /* duplicate */
 	zassert_true(v.discard);
+	zassert_false(v.start, "a discarded frame is not a start");
 	v = kws_sched_on_frame(&s, 3); /* old */
 	zassert_true(v.discard);
+	zassert_false(v.start);
 	zassert_equal(s.st.seq_old, 2);
 	zassert_equal(s.st.proc, 6, "discarded frames are not processed");
 
@@ -75,6 +80,7 @@ ZTEST(kws_sched, test_restart_on_backward_jump)
 	struct kws_frame_verdict v = kws_sched_on_frame(&s, 0);
 
 	zassert_false(v.discard);
+	zassert_true(v.start, "the frame that restarts a stream is a start");
 	zassert_equal(v.missing, 0);
 	zassert_equal(s.st.restarts, 1);
 	zassert_equal(s.st.seq_old, 0);
@@ -84,15 +90,18 @@ ZTEST(kws_sched, test_restart_on_backward_jump)
 	/* The window has to refill with frames of the new session before anything runs. */
 	for (uint32_t q = 1; q < 99; q++) {
 		v = kws_sched_on_frame(&s, q);
+		zassert_false(v.start, "seq %u is inside the new stream", q);
 		zassert_equal(kws_sched_decide(&s, v.full, 0, q), KWS_INGEST, "seq %u", q);
 	}
 	v = kws_sched_on_frame(&s, 99);
+	zassert_false(v.start);
 	zassert_equal(v.boundaries, 1);
 	zassert_equal(kws_sched_decide(&s, v.full, 0, 99), KWS_RUN);
 
 	/* Within one window behind is still a late/duplicate frame. */
 	v = kws_sched_on_frame(&s, 99 - WINDOW + 1);
 	zassert_true(v.discard);
+	zassert_false(v.start, "a discarded frame is not a start");
 	zassert_equal(s.st.restarts, 1);
 }
 
@@ -117,6 +126,7 @@ ZTEST(kws_sched, test_run_every_stride)
 	for (uint32_t q = 0; q < 300; q++) {
 		struct kws_frame_verdict v = kws_sched_on_frame(&s, q);
 
+		zassert_equal(v.start, q == 0, "a contiguous stream starts only on its first frame");
 		if (v.boundaries == 0) {
 			continue;
 		}
@@ -198,6 +208,7 @@ ZTEST(kws_sched, test_hole_longer_than_window)
 	struct kws_frame_verdict v = kws_sched_on_frame(&s, WINDOW + 150);
 
 	zassert_false(v.discard, "a forward jump is a hole, not a restart");
+	zassert_false(v.start, "a forward hole is not a new stream");
 	zassert_equal(v.missing, 150);
 	zassert_equal(s.st.lost_seq, 150);
 	zassert_equal(s.st.gaps, 1);

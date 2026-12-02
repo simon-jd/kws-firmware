@@ -1,8 +1,10 @@
 /*
  * Inference thread: the only consumer of the frame ring.
  *
- * For each frame: sequence check (kws_sched_on_frame) -> silence for missing frames -> MFCC column every 2 frames
- * into a 49-column feature ring -> release the slot. At each 100 ms boundary kws_sched_decide() picks
+ * For each frame: sequence check (kws_sched_on_frame) -> on a new stream, reset the front end and align its
+ * column phase to seq -> silence for missing frames (re-align when the fill is capped) -> an MFCC
+ * column on every odd seq into a 49-column feature ring -> release the slot. At each 100 ms boundary
+ * kws_sched_decide() picks
  * RUN (INT8 DS-CNN on the newest 1 s window, inline: at most one inference in flight by construction) or SKIP
  * (backlog above KWS_SKIP_BACKLOG). Results and counter snapshots go to the report thread through a message queue.
  *
@@ -144,6 +146,15 @@ static void push_samples(const int16_t *pcm)
 	}
 }
 
+/* New stream: drop the previous session's columns and put the hop phase on this seq. */
+static void reset_front_end(uint32_t seq)
+{
+	kws_fe_init(&fe);
+	memset(fring, 0, sizeof(fring));
+	fhead = 0U;
+	kws_fe_align(&fe, seq);
+}
+
 static void build_input(void)
 {
 	for (uint32_t i = 0; i < KWS_FE_COLUMNS; i++) {
@@ -225,9 +236,21 @@ static void handle_frame(const struct kws_frame *f)
 		kws_ring_consume_release(&kws_ring);
 		return;
 	}
-	/* Silence keeps windows time-aligned; beyond one window the old content is gone anyway. */
+	if (v.start) {
+		reset_front_end(seq);
+	}
+	/* Silence keeps windows time-aligned; beyond one window the old content is gone anyway.
+	 * The fill stops at one window, so a longer hole can leave an odd number of frames unpushed
+	 * and the column phase (one column every two frames) no longer ends on an odd seq.
+	 * kws_fe_align puts it back on this frame without inserting a sample: a capped fill is already
+	 * longer than the FFT window, so this column matches one extra silence frame, and the windows
+	 * after the gap contain only real frames on the seq grid.
+	 */
 	for (uint32_t i = 0; i < MIN(v.missing, (uint32_t)KWS_WINDOW_FRAMES); i++) {
 		push_samples(silence);
+	}
+	if (v.missing > 0U) {
+		kws_fe_align(&fe, seq);
 	}
 	push_samples(f->pcm);
 	kws_ring_consume_release(&kws_ring); /* slot back to the producer: the samples now live in fe */

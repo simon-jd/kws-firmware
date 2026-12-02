@@ -6,7 +6,10 @@
  *    (ring drops or input-path loss); the hole is counted (lost_seq) and the caller fills it with
  *    silence so windows stay time-aligned. A frame with an old/duplicate seq at most one window behind
  *    is discarded (seq_old); further behind it starts a new stream (restarts++, warm-up again), e.g. a
- *    new host session from seq 0. Stride boundaries follow seq: they fall on seq % stride == stride - 1.
+ *    new host session from seq 0. The verdict's `start` is true on that restart frame and on the first
+ *    frame after init, so the caller can reset feature state; it is false for a discarded frame and it
+ *    adds no counter (`restarts` still counts only the restarts). Stride boundaries follow seq: they
+ *    fall on seq % stride == stride - 1.
  *  - advances the window clock (real + silence-filled frames, saturating at `window`) and reports how
  *    many stride boundaries this step crossed (`boundaries`), and how many of those had a full window
  *    (`full`). A boundary has a full window when, at the frame it falls on, frames since start (real +
@@ -49,6 +52,7 @@ struct kws_stats {
 
 struct kws_frame_verdict {
 	bool discard;        /* old/duplicate seq: do not feed it to the feature pipeline */
+	bool start;          /* first frame of a stream: after init, or the frame that restarts it */
 	uint32_t missing;    /* frames to fill with silence before this one */
 	uint32_t boundaries; /* window boundaries crossed by (missing + this frame) */
 	uint32_t full;       /* of those, boundaries with frames since start >= window */

@@ -4,6 +4,9 @@
  * natural log(mel + 1e-6), orthonormal DCT-II -> 10 coefficients. A column is produced each time the total number
  * of samples pushed reaches a multiple of 320 (once at least 512 are available), from the newest 512 samples, so a
  * window of the last 49 columns covers the last 16000 samples exactly like the Python end-aligned framing.
+ * kws_fe_align() sets that phase from the frame sequence: a column ends on every frame with an odd seq
+ * (a frame is KWS_FE_HOPLEN/2 samples; window boundaries fall on seq % 10 == 9). From seq 0, kws_fe_init
+ * already has this phase, and kws_fe_push's output for that stream is unchanged.
  *
  * FFT: CMSIS-DSP arm_rfft_fast_f32 when KWS_FE_USE_CMSIS_DSP is defined, otherwise a reference radix-2 FFT
  * (host build for the C-vs-Python check, QEMU).
@@ -40,6 +43,9 @@ struct kws_fe {
 };
 
 void kws_fe_init(struct kws_fe *fe);
+/* Set the column phase from seq. Call before pushing that frame: the push ends a column iff seq is odd
+ * (one frame is half a hop). Does not change the sample history or the sample count. */
+void kws_fe_align(struct kws_fe *fe, uint32_t seq);
 /* Push n samples (n <= 320, a 10 ms frame is 160). Returns true when a new column was written to col. */
 bool kws_fe_push(struct kws_fe *fe, const int16_t *pcm, size_t n, float col[KWS_FE_COEFFS]);
 /* One column from a linear 512-sample window (used by kws_fe_push and by the host check). */
