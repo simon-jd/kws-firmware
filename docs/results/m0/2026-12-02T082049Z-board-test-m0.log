@@ -1,0 +1,63 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: .
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 20 items / 16 deselected / 4 selected
+
+tests/board/test_m0_boot.py F..s                                         [100%]
+
+=================================== FAILURES ===================================
+_________________________________ test_banner __________________________________
+
+ctx = <conftest.Ctx object at 0x7b3a39eda8d0>
+boot = <function boot.<locals>._boot at 0x7b3a39d1d120>
+
+    def test_banner(ctx, boot):
+>       v = boot().banner()
+            ^^^^^^
+
+tests/board/test_m0_boot.py:26: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/board/conftest.py:159: in _boot
+    con = ctx.target.boot(log_path, build_dir, **kw)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/board/kwsboard.py:387: in boot
+    self.flash(want, clip=self.clip_pending)  # the runner resets the target after programming
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <kwsboard.BoardTarget object at 0x7b3a39d039b0>
+build_dir = PosixPath('build/app-frdm-mcuboot')
+clip = True
+
+    def flash(self, build_dir: Path, clip: bool = False) -> None:
+        args = ["bash", "scripts/flash.sh", "-r", self.runner]
+        if clip:
+            args.append("--clip")
+        args.append(str(build_dir))
+        r = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=600)
+        if r.returncode != 0:
+>           raise RuntimeError(f"flash failed ({' '.join(args)}):\n{r.stdout[-2000:]}{r.stderr[-2000:]}")
+E           RuntimeError: flash failed (bash scripts/flash.sh -r pyocd --clip build/app-frdm-mcuboot):
+E           flash FAILED (pyocd): tail of build/logs/flash.log:
+E           [1/9] Recording the source commit for the banner
+E           [1/6] Performing build step for 'mcuboot'
+E           ninja: no work to do.
+E           [3/6] Completed 'app'
+E           [5/6] No install step for 'mcuboot'
+E           [6/6] Completed 'mcuboot'
+E           WARNING: Specifying runner options for multiple domains is experimental.
+E           If problems are experienced, please specify a single domain using '--domain <domain>'
+E           -- west flash: using runner pyocd
+E           Flashing file: build/app-frdm-mcuboot/mcuboot/zephyr/zephyr.bin
+E           0001453 I Loading build/app-frdm-mcuboot/mcuboot/zephyr/zephyr.bin at 0x10000000 [load_cmd]
+E           0001454 I Erasing... [loader]
+E           [---|---|---|---|---|---|---|---|---|----]
+E           [0006486 C flash init timed out [__main__]
+E           FATAL ERROR: command exited with status 1: pyocd flash -e sector -a 0x10000000 -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware build/app-frdm-mcuboot/mcuboot/zephyr/zephyr.bin
+
+tests/board/kwsboard.py:350: RuntimeError
+=========================== short test summary info ============================
+SKIPPED [1] tests/board/test_m0_boot.py:68: power-cycle check: unplug and replug the board by hand, then run with --attach
+====== 1 failed, 2 passed, 1 skipped, 16 deselected in 102.34s (0:01:42) =======

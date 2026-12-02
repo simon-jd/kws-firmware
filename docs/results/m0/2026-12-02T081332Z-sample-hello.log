@@ -1,0 +1,5 @@
+# 08:15:11Z open /dev/ttyACM0 115200 Bd, read 15 s after reset
+# 08:15:14Z reset: flash OK (pyocd) (exit 0)
+*** Booting Zephyr OS build 41d10b597304 ***
+Hello World! frdm_mcxn947/mcxn947/cpu0
+# 08:15:29Z end: 2 lines in 15.0 s

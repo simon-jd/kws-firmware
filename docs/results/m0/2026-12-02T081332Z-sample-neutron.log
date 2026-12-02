@@ -1,0 +1,23 @@
+# 08:15:43Z open /dev/ttyACM0 115200 Bd, read 15 s after reset
+# 08:15:46Z reset: flash OK (pyocd) (exit 0)
+Inference complete!
+*** Booting Zephyr OS build 41d10b597304 ***
+
+
+=== TFLM NXP Neutron Starting ===
+Inference #1
+----------------------------------------
+Running inference...
+Inference complete
+
+Top 5 Results:
+----------------------------------------
+1. ship                           99.61%
+2. automobile                     0.00%
+3. bird                           0.00%
+4. cat                            0.00%
+5. deer                           0.00%
+----------------------------------------
+
+Inference complete!
+# 08:16:01Z end: 20 lines in 15.0 s

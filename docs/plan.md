@@ -378,15 +378,24 @@ As built:
 
 ### Task 9: Milestone 0 on the board [board]
 
-- [ ] Detect (`lsusb -d 1fc9:`), find the MCU-Link VCOM tty, check pyocd sees the probe (`pyocd list`; install the
+- [x] Detect (`lsusb -d 1fc9:`), find the MCU-Link VCOM tty, check pyocd sees the probe (`pyocd list`; install the
   MCXN947 pack with `pyocd pack install mcxn947`); if permissions fail → `STATE: BLOCKED` with the udev rule.
-- [ ] Flash hello_world; then tflm_neutron sample (record its output and inference time); MCUboot sample.
-- [ ] Flash MCUboot + app (signed) + `audio` partition once; then **cold boot without the host loading anything**
+- [x] Flash hello_world; then tflm_neutron sample (record its output and inference time); MCUboot sample.
+- [x] Flash MCUboot + app (signed) + `audio` partition once; then **cold boot without the host loading anything**
   (power-cycle via `pyocd reset` is not enough: also ask the probe to reset with no flash and read the banner; record
   that the banner reports the expected version). Note whether a true unplug was done (done by hand).
 - [ ] USB CDC ACM: does the board enumerate as CDC ACM with `usbd`? Measure host→board throughput with
   `kwshost throughput`; if < 64,000 B/s or not working, test MCU-Link VCOM at increasing baud and record the result.
-- [ ] Write `docs/results/m0.md` (conclusions, layout as flashed). Commit `h2: milestone 0 on board`.
+- [x] Write `docs/results/m0.md` (conclusions, layout as flashed). Commit `h2: milestone 0 on board`.
+
+As run (details and logs in `docs/results/m0.md`):
+- The tflm_neutron sample prints no time: `scripts/invoke_cycles.py` reads the DWT cycle counter at the entry and
+  return of `MicroInterpreter::Invoke()` through the debugger (5.62 ms on the NPU at 150 MHz).
+- Started from flash with resets only (pyocd's default reset and nRESET); no true unplug yet. After one by hand,
+  `board-test.sh ... --attach` checks the running image without flashing or resetting.
+- CDC ACM box open: the high-speed USB1 connector is not cabled, so the board cannot enumerate; the VCOM fallback
+  image runs at 921600 Bd, but `kwshost throughput` has no `--baud` yet (refactor step P25), so no throughput number.
+- An erased audio partition does not fault the timer image: its banner says `clip=d1ee8a12` (CRC-32 of 0xFF bytes).
 
 ### Task 10: Milestone 1 — both input paths with accounting [board]
 

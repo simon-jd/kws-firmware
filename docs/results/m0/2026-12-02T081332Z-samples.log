@@ -1,0 +1,35 @@
+# 2026-12-02T08:13:32Z plan Task 9 samples on frdm_mcxn947/mcxn947/cpu0; repo head cb48a109e66a, Zephyr 41d10b597
+# build: west build -p auto -b frdm_mcxn947/mcxn947/cpu0 -d build/ref-hello $ZEPHYR_BASE/samples/hello_world; bash scripts/build-refs.sh all
+# each: bash scripts/flash.sh -r pyocd build/ref-<name>, then a reset (scripts/flash.sh --reset) and 15 s of console at 115200 Bd
+ref hello OK
+  FLASH:       30196 B         2 MB      1.44%
+  RAM:        4560 B       320 KB      1.39%
+ref neutron OK (build/logs/ref-neutron.log)
+  FLASH:      216988 B         2 MB     10.35%
+  RAM:      165264 B       320 KB     50.43%
+ref mcuboot OK (build/logs/ref-mcuboot.log)
+  FLASH:       60356 B        80 KB     73.68%
+  RAM:       33536 B       320 KB     10.23%
+  FLASH:       31388 B    1007200 B      3.12%
+  RAM:        4560 B       320 KB      1.39%
+  mcuboot.bin 60356 B, app signed 31724 B
+ref cdc OK (build/logs/ref-cdc.log)
+  FLASH:       71712 B         2 MB      3.42%
+  RAM:       19232 B       320 KB      5.87%
+== hello 08:15:09Z
+flash OK (pyocd)
+  console: docs/results/m0/2026-12-02T081332Z-sample-hello.log (5 lines)
+== neutron 08:15:29Z
+flash OK (pyocd)
+  [0006559 C flash init timed out [__main__]
+  # flash init timed out: call 2 of 3
+  console: docs/results/m0/2026-12-02T081332Z-sample-neutron.log (19 lines)
+== mcuboot 08:16:01Z
+flash OK (pyocd)
+  console: docs/results/m0/2026-12-02T081332Z-sample-mcuboot.log (8 lines)
+== cdc 08:16:24Z
+flash OK (pyocd)
+  console: docs/results/m0/2026-12-02T081332Z-sample-cdc.log (6 lines)
+  USB devices added while the cdc_acm sample runs: 0
+  /dev/serial/by-id: usb-NXP_Semiconductors_MCU-LINK_FRDM-MCXN947__r0E7__CMSIS-DAP_V3.128_K2PZMCWNYNPM2-if02 
+# end 2026-12-02T08:16:48Z

@@ -1,0 +1,27 @@
+# 2026-12-02T08:23:44Z image as flashed by the M0 run above; no programming
+# 08:23:44Z open /dev/ttyACM0 115200 Bd, read 15 s after a hardware reset (pyocd reset -m hw)
+# 08:23:45Z pyocd reset -W -t mcxn947 -m hw: exit 0
+KWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1034007 t_res=1092426 inf_us=57784 gap=0 miss=0
+KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=1134007 t_res=1192443 inf_us=57801 gap=0 miss=0
+*** Using Zephyr OS build 41d10b597304 ***
+*** Booting MCUboot 725d63c9d5bc ***
+I: Starting bootloader
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Boot source: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Bootloader chainload address offset: 0x14000
+I: Image version: v0.1.0
+I: Jumping to the first image slot
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=75d9ec0178e2 slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+[m
+[1;32mkws> [mKWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1034007 t_res=1092426 inf_us=57784 gap=0 miss=0
+KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=1134007 t_res=1192443 inf_us=57801 gap=0 miss=0
+KWS R w=2 seq=119 top=5 lbl=down score=63 t_last=1234007 t_res=1292455 inf_us=57814 gap=0 miss=0
+# 08:23:46Z end: 23 lines in 1.6 s (pattern seen)

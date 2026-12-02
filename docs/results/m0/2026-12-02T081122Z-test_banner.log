@@ -1,0 +1,33 @@
+# 08:11:22Z reset (pyocd), image as flashed
+KWS R w=5 seq=149 top=0 lbl=_silence_ score=127 t_last=1534007 t_res=1592456 inf_us=57814 gap=0 miss=0
+KWS R w=6 seq=159 top=0 lbl=_silence_ score=127 t_last=1634007 t_res=1692456 inf_us=57814 gap=0 miss=0
+KWS R w=7 seq=169 top=0 lbl=_silence_ score=127 t_last=1734007 t_res=1792456 inf_us=57814 gap=0 miss=0
+KWS R w=8 seq=179 top=0 lbl=_silence_ score=127 t_last=1834007 t_res=1892456 inf_us=57814 gap=0 miss=0
+KWS R w=9 seq=189 top=0 lbl=_silence_ score=127 t_last=1934007 t_res=1992456 inf_us=57814 gap=0 miss=0
+KWS S rx=195 proc=190 drop=0 lvl=5 lost=0 hwm=5 run=10 skip=0 miss=0 ram_arena=23028 stack_min=2252 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0
+KWS R w=10 seq=199 top=0 lbl=_silence_ score=127 t_last=2034007 t_res=2092456 inf_us=57814 gap=0 miss=0
+KWS R w=11 seq=209 top=0 lbl=_silence_ score=127 t_last=2134007 t_res=2192455 inf_us=57814 gap=0 miss=0
+KWS R w=12 seq=219 top=0 lbl=_silence_ score=127 t_last=2234007 t_res=2292456 inf_us=57814 gap=0 miss=0
+KWS R w=13 seq=229 top=0 lbl=_silence_ score=127 t_last=2334007 t_res=2392456 inf_us=57814 gap=0 miss=0
+KWS R w=14 seq=239 top=0 lbl=_silence_ score=127 t_last=2434007 t_res=2492456 inf_us=57814 gap=0 miss=0
+KWS R w=15 seq=249 top=0 lbl=_silence_ score=127 t_last=2534007 t_res=2592456 inf_us=57814 gap=0 miss=0
+KWS R w=16 seq=259 top=0 lbl=_silence_ score=127 t_last=2634007 t_res=2692456 inf_us=57814 gap=0 miss=0
+KWS R w=17 seq=269 top=0 lbl=_silence_ score=127 t_last=2734007 t_res=2792456 inf_us=57814 gap=0 miss=0
+KWS R w=18 seq=279 top=0 lbl=_silence_ score=127 t_last=2834007 t_res=2892456 inf_us=57814 gap=0 miss=0
+*** Using Zephyr OS build 41d10b597304 ***
+*** Booting MCUboot 725d63c9d5bc ***
+I: Starting bootloader
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+I: Boot source: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Image index: 0, Swap type: none
+I: Bootloader chainload address offset: 0x14000
+I: Image version: v0.1.0
+I: Jumping to the first image slot
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=cb48a109e66a slot=0 img=confirmed clk=150000000 model=6d36665f clip=d1ee8a12 slots=32

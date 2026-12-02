@@ -1,0 +1,26 @@
+# 2026-12-02T08:20:49Z plan Task 9 detect; repo head 75d9ec0178e2
++ lsusb -d 1fc9:
+Bus 001 Device 009: ID 1fc9:0143 NXP Semiconductors MCU-LINK FRDM-MCXN947 (r0E7) CMSIS-DAP V3.128
++ ls -l /dev/serial/by-id/
+total 0
+lrwxrwxrwx+ 1 root root 13 Dec  1 22:44 usb-NXP_Semiconductors_MCU-LINK_FRDM-MCXN947__r0E7__CMSIS-DAP_V3.128_K2PZMCWNYNPM2-if02 -> ../../ttyACM0
++ bash scripts/board-detect.sh
+BOARD: present
+  Bus 001 Device 009: ID 1fc9:0143 NXP Semiconductors MCU-LINK FRDM-MCXN947 (r0E7) CMSIS-DAP V3.128
+USB: /dev/bus/usb/001/009 writable
+VCOM: /dev/ttyACM0 (usb-NXP_Semiconductors_MCU-LINK_FRDM-MCXN947__r0E7__CMSIS-DAP_V3.128_K2PZMCWNYNPM2-if02)
+PROBE: 0   NXP Semiconductors MCU-LINK FRDM-MCXN947 (r0E7) CMSIS-DAP V3.128   K2PZMCWNYNPM2   ✖︎ mcxn947vdft  
+READY
+exit 0
++ pyocd list
+  #   Probe/Board                                                        Unique ID       Target         
+--------------------------------------------------------------------------------------------------------
+  0   NXP Semiconductors MCU-LINK FRDM-MCXN947 (r0E7) CMSIS-DAP V3.128   K2PZMCWNYNPM2   ✖︎ mcxn947vdft  
+      NXP                                                                FRDM-MCXN947                   
++ pyocd pack show (MCXN947)
+  Pack               Version   
+-------------------------------
+  NXP.MCXN947T_DFP   26.09.00  
+  NXP.MCXN947_DFP    26.09.00  
++ pyocd --version
+0.46.1
