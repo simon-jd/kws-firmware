@@ -29,13 +29,6 @@ from kwshost.constants import STRIDE_FRAMES  # noqa: E402
 from kwshost.results import MalformedLine, parse_line  # noqa: E402
 
 PTY_RE = re.compile(r"char device redirected to (/dev/pts/\d+) \(label hostS0\)")
-# The first line of a boot: MCUboot prints `*** Using Zephyr OS build` and `*** Booting MCUboot`, an image without
-# MCUboot (the VCOM stream image) `*** Booting Zephyr OS build`. A reset can cut a line, so the text may follow
-# other output on the same line.
-BOOT_START = ("*** Using Zephyr OS build", "*** Booting MCUboot", "*** Booting Zephyr OS build")
-# After flash.sh, how long boot() waits for a boot still printing its banner (a boot-start line, no KWS V line yet)
-# before it resets the target.
-SETTLE_S = 5.0
 NXP_VID = "1fc9"
 
 
@@ -199,6 +192,15 @@ def format_host_time(host_time: float) -> str:
     """UTC `HH:MM:SS.mmm` for a host epoch time. Milliseconds are truncated, not rounded."""
     dt = datetime.fromtimestamp(host_time, timezone.utc)
     return f"{dt.strftime('%H:%M:%S')}.{dt.microsecond // 1000:03d}"
+
+
+# The first line of a boot: MCUboot prints `*** Using Zephyr OS build` and `*** Booting MCUboot`, an image without
+# MCUboot (the VCOM stream image) `*** Booting Zephyr OS build`. A reset can cut a line, so the text may follow
+# other output on the same line.
+BOOT_START = ("*** Using Zephyr OS build", "*** Booting MCUboot", "*** Booting Zephyr OS build")
+# After flash.sh, how long boot() waits for a boot still printing its banner (a boot-start line, no KWS V line yet)
+# before it resets the target.
+SETTLE_S = 5.0
 
 
 def boot_start(line: str) -> bool:
