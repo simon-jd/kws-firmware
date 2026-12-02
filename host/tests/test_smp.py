@@ -140,12 +140,13 @@ def _parse(argv: list[str]) -> tuple[list[str], dict[str, str]]:
     return pos, opts
 
 
-def _run(tmp_path: Path, args: list[str], state: str):
+def _run(tmp_path: Path, args: list[str], state: str, fake: str = _FAKE):
+    script = fake
     fake = tmp_path / "smpmgr"
     log = tmp_path / "calls.log"
     state_path = tmp_path / "state.txt"
     port = tmp_path / "vcom"
-    fake.write_text(_FAKE, encoding="utf-8")
+    fake.write_text(script, encoding="utf-8")
     fake.chmod(0o755)
     state_path.write_text(state, encoding="utf-8")
     log.unlink(missing_ok=True)
@@ -248,3 +249,81 @@ def test_state_and_reset_keep_the_smpmgr_commands(tmp_path):
         pos, _opts = _parse(calls[0])
         assert pos == want
         _assert_transport(calls, port)
+
+
+# smpmgr's state-read is `rich.print(image)` for each smp ImageState. rich takes its width from
+# COLUMNS (or the terminal) even when stdout is a pipe, and FORCE_COLOR adds ANSI colours.
+_RICH_FAKE = r"""#!{python}
+import os
+import shlex
+import sys
+from pathlib import Path
+
+log = Path(os.environ["SMP_FAKE_LOG"])
+with log.open("a", encoding="utf-8") as fh:
+    fh.write(shlex.join(sys.argv) + "\n")
+
+if "state-read" in sys.argv[1:]:
+    from rich import print
+    from smp.image_management import ImageState
+
+    print(ImageState(image=0, slot=0, version="0.1.0", hash=bytes(range(32)), bootable=True,
+                     pending=False, confirmed=True, active=True, permanent=False))
+    print(ImageState(image=0, slot=1, version="0.1.1", hash=bytes(range(0x50, 0x70)), bootable=True,
+                     pending=True, confirmed=False, active=False, permanent=False))
+"""
+
+
+@pytest.mark.parametrize(
+    "term",
+    [
+        pytest.param({"COLUMNS": "70"}, id="narrow"),  # the 64-digit hash folds across two lines
+        pytest.param({"COLUMNS": "12"}, id="very-narrow"),  # 'hash=Has' / 'hBytes(': only a fixed width reads
+        pytest.param({"COLUMNS": "100", "FORCE_COLOR": "1"}, id="colour"),
+        pytest.param({"COLUMNS": "100"}, id="plain"),
+    ],
+)
+def test_upgrade_reads_the_real_printer_whatever_the_terminal(tmp_path, term, monkeypatch):
+    import sys
+
+    for key in ("COLUMNS", "FORCE_COLOR", "NO_COLOR", "TERM"):
+        monkeypatch.delenv(key, raising=False)
+    for key, value in term.items():
+        monkeypatch.setenv(key, value)
+    build, image = _build(tmp_path)
+    result, calls, port = _run(tmp_path, ["upgrade", str(build)], "", fake=_RICH_FAKE.replace("{python}", sys.executable))
+    pos = [_parse(argv)[0] for argv in calls]
+    assert result.returncode == 0, result.stderr
+    assert pos[-1] == ["os", "reset"], pos
+
+
+def test_pending_check_reads_a_folded_or_coloured_state(tmp_path):
+    """The match itself does not depend on the layout: ANSI colours and a hash folded inside its
+    quotes (rich at 70 columns) still name the uploaded image."""
+    h = HASH.hex().upper()
+    folded = (
+        _block("multi", 0, "0.1.0", OTHER, "False", "True", "True")
+        + "ImageState(\n    slot=1,\n    version='0.1.1',\n    image=0,\n    hash=HashBytes(\n"
+        + f"        '{h[:62]}\n{h[62:]}'\n    ),\n    bootable=True,\n    pending=True,\n"
+        + "    confirmed=False,\n    active=False,\n    permanent=False\n)\n"
+    )
+    coloured = (
+        "\x1b[1;35mImageState\x1b[0m\x1b[1m(\x1b[0m\x1b[33mslot\x1b[0m=\x1b[1;36m1\x1b[0m, "
+        f"\x1b[33mhash\x1b[0m=\x1b[1;35mHashBytes\x1b[0m\x1b[1m(\x1b[0m\x1b[32m'{h}'\x1b[0m\x1b[1m)\x1b[0m, "
+        "\x1b[33mpending\x1b[0m=\x1b[3;92mTrue\x1b[0m\x1b[1m)\x1b[0m\n"
+    )
+    for state in (folded, coloured):
+        run_dir = tmp_path / str(len(list(tmp_path.iterdir())))
+        run_dir.mkdir()
+        build, _image = _build(run_dir)
+        result, calls, _port = _run(run_dir, ["upgrade", str(build)], state)
+        assert result.returncode == 0, result.stderr
+        assert [_parse(argv)[0] for argv in calls][-1] == ["os", "reset"]
+
+
+def test_not_pending_prints_the_state_it_read(tmp_path):
+    build, _image = _build(tmp_path)
+    state = _state("multi", our_pending="False", other_pending="True")
+    result, _calls, _port = _run(tmp_path, ["upgrade", str(build)], state)
+    assert result.returncode != 0
+    assert "pending=False" in result.stderr and HASH.hex().upper() in result.stderr, result.stderr

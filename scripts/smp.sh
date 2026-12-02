@@ -36,7 +36,8 @@ PY
 }
 
 # Pending only when the ImageState block for this hash says pending=True.
-# The field order and the optional image field are not part of the check.
+# The field order and the optional image field are not part of the check, nor is rich's layout:
+# ANSI colours are dropped, and a hash folded across lines inside its quotes is joined again.
 image_is_pending() {
   KWS_IMAGE_HASH="$1" KWS_IMAGE_STATE="$2" "$py" - <<'PY'
 import os
@@ -44,17 +45,18 @@ import re
 import sys
 
 want = os.environ["KWS_IMAGE_HASH"]
-text = os.environ["KWS_IMAGE_STATE"]
+text = re.sub(r"\x1b\[[0-9;]*m", "", os.environ["KWS_IMAGE_STATE"])
 pending = None
 for block in text.split("ImageState(")[1:]:
-    found = re.search(r"hash=HashBytes\(\s*'([0-9A-Fa-f]+)'\s*\)", block)
-    if found is None or found.group(1).lower() != want.lower():
+    found = re.search(r"hash=HashBytes\(([^)]*)\)", block)
+    digits = re.sub(r"[\s']", "", found.group(1)) if found else ""
+    if not re.fullmatch(r"[0-9A-Fa-f]+", digits) or digits.lower() != want.lower():
         continue
     flag = re.search(r"pending=(True|False)", block)
     pending = flag.group(1) if flag else "False"
     break
 if pending != "True":
-    sys.stderr.write(f"smp: uploaded image {want} is not pending\n")
+    sys.stderr.write(f"smp: uploaded image {want} is not pending; state-read said:\n{text}\n")
     raise SystemExit(1)
 PY
 }
@@ -79,7 +81,9 @@ case "${1:-}" in
     "${smp[@]}" image state-write "$img_hash"
     echo "smp: state-read"
     # smpmgr exits 0 when the device rejects the state write, so the read is the check.
-    state=$("${smp[@]}" image state-read)
+    # It prints with rich, which folds to the terminal width (COLUMNS) and colours under FORCE_COLOR
+    # even into a pipe: one wide line per image, no colour.
+    state=$(env -u FORCE_COLOR -u CLICOLOR_FORCE COLUMNS=1000 NO_COLOR=1 TERM=dumb "${smp[@]}" image state-read)
     image_is_pending "$img_hash" "$state"
     echo "smp: reset"
     "${smp[@]}" os reset
