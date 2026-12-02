@@ -37,6 +37,8 @@ OUT = ROOT / "build" / "ml"
 CACHE = OUT / "cache"
 
 URL = "https://storage.googleapis.com/download.tensorflow.org/data/"
+# Socket timeout, in seconds, for each blocking operation of the download.
+DOWNLOAD_TIMEOUT_S = 60
 # archive name (without .tar.gz) -> sha256 (docs/versions.md); each extracts into data/<name>/
 ARCHIVES = {
     "speech_commands_v0.02": "af14739ee7dc311471de98f5f9d2c9191b18aedfe957f4a6ff791c709868ff58",
@@ -94,7 +96,7 @@ def fetch(download: bool = True) -> None:
                 raise FileNotFoundError(tgz)
             part = tgz.with_name(tgz.name + ".part")
             print(f"FETCH {URL}{tgz.name}")
-            with urllib.request.urlopen(URL + tgz.name) as r, open(part, "wb") as f:
+            with urllib.request.urlopen(URL + tgz.name, timeout=DOWNLOAD_TIMEOUT_S) as r, open(part, "wb") as f:
                 shutil.copyfileobj(r, f, 1 << 20)
             part.replace(tgz)
         got = _sha256(tgz)

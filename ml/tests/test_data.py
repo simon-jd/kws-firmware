@@ -94,3 +94,62 @@ def test_refetch_drops_marker_when_a_file_is_missing(fake):
         data.fetch(download=False)
     assert not data.have_data()
     assert not data._marker(name).exists()
+
+
+def _move_archives_aside(fake):
+    """Take the fixture's archives out of data/dl and keep their bytes (the download path must not see them)."""
+    saved = {}
+    for path in list((fake / "dl").glob("*.tar.gz")):
+        saved[path.name] = path.read_bytes()
+        path.unlink()
+    return saved
+
+
+def test_download_passes_timeout_and_verifies(fake, monkeypatch):
+    """With no archive in data/dl, fetch() downloads both, passing the module's socket timeout, and leaves no
+    partial file."""
+    saved = _move_archives_aside(fake)
+    calls = []
+
+    def urlopen(url, *args, **kwargs):
+        calls.append((url, args, kwargs))
+        return io.BytesIO(saved[url.rsplit("/", 1)[-1]])
+
+    monkeypatch.setattr(data.urllib.request, "urlopen", urlopen)
+    data.fetch()
+    assert [url.rsplit("/", 1)[-1] for url, _, _ in calls] == [f"{n}.tar.gz" for n in data.ARCHIVES]
+    got = [kw.get("timeout", "<missing>") for _, _, kw in calls]
+    assert all("timeout" in kw for _, _, kw in calls), got
+    assert got == [data.DOWNLOAD_TIMEOUT_S] * len(calls)
+    for name, body in saved.items():
+        assert (fake / "dl" / name).read_bytes() == body
+    assert list((fake / "dl").glob("*.part")) == []
+    assert data.have_data()
+
+
+def test_download_timeout_writes_no_archive(fake, monkeypatch):
+    """A timeout while reading the response raises, publishes no .tar.gz, and leaves the dataset unverified."""
+    _move_archives_aside(fake)
+    seen = []
+
+    class _Stall:
+        def read(self, n=-1):
+            raise TimeoutError("stalled")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    def urlopen(url, *args, **kwargs):
+        seen.append(url.rsplit("/", 1)[-1])
+        return _Stall()
+
+    monkeypatch.setattr(data.urllib.request, "urlopen", urlopen)
+    with pytest.raises(TimeoutError):
+        data.fetch()
+    assert seen
+    for name in seen:
+        assert not (fake / "dl" / name).is_file()
+    assert not data.have_data()
