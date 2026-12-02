@@ -567,7 +567,8 @@ As run (details and logs in `docs/results/m1.md`):
 As built before the board (commit `h2: upgrade self-test and SMP (host side)`):
 - Self-test verdict in `lib/kwscore` (`kws/selftest.h`, ztest `kws.core.selftest`); app glue `app/src/selftest.c`
   in the report thread: first 30 non-gap windows vs `expected_top.inc` (generated from `app/audio/expected_results.csv`),
-  max 2 mismatches; prints `KWS U st=pass|fail ... act=confirmed|reboot|none`; `kws selftest` re-prints it.
+  max 2 mismatches; prints `KWS U st=pass|fail ... act=confirmed|confirm_failed|reboot|unconfirmed|none` (the
+  Interfaces U line); `kws selftest` re-prints it.
   On an unconfirmed MCUboot image, pass calls `boot_write_img_confirmed()` and fail reboots (`KWS_SELFTEST_REBOOT`).
 - SMP over the shell transport on the VCOM (`app/mcuboot.conf`: IMG and OS groups); host side `scripts/smp.sh`
   (smpmgr 0.20.2 in `.venv`). Upgrade uploads the signed image, marks it for test, checks that it is pending,
