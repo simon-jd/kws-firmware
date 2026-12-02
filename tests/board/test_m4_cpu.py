@@ -5,7 +5,6 @@ from __future__ import annotations
 import pytest
 from kwsboard import record
 from kwshost.results import parse_lines
-from kwshost.stages import format_breakdown
 from stagecheck import STATS_EVERY, check_capture
 
 pytestmark = pytest.mark.m4
@@ -41,8 +40,7 @@ def test_cpu_stage_timing(ctx, boot):
     con.banner()
     con.read_until(_await_r(WARMUP_R), timeout=60)
 
-    # Next S line. No command goes out during the capture: a shell echo would
-    # share this UART with printk and can split a report line.
+    sent = len(con.requests)
     got = con.read_until(lambda l: record(l, "S", con.note) is not None, timeout=30)
     s0 = record(got[-1], "S")
     assert s0 is not None and s0["run"] % STATS_EVERY == 0, got[-1]
@@ -61,12 +59,17 @@ def test_cpu_stage_timing(ctx, boot):
 
     con.note(f"S0 {s0}")
     con.note(f"S1 {s1}")
+    # A shell echo during the capture can split a report line on the board's shared UART.
+    assert len(con.requests) == sent, con.requests[sent:]
     device_errors = parse_lines(con.lines).e
     assert not device_errors, device_errors
-    b, notes = check_capture(
-        con.lines, s0_at, s1_at, s0, s1, None if ctx.qemu else ctx.target.baud
+    b, _notes = check_capture(
+        con.lines,
+        s0_at,
+        s1_at,
+        s0,
+        s1,
+        None if ctx.qemu else ctx.target.baud,
+        note=con.note,
     )
-    con.note(format_breakdown(b))
-    for note in notes:
-        con.note(note)
     assert b["windows"] >= n, b
