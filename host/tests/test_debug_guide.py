@@ -12,7 +12,8 @@ longer exists, so a rename in the code fails here instead of leaving the guide w
 - `kws <sub>` shell commands, the S and R field tables and the V fields, `CONFIG_KWS_*` options, build targets,
   repository paths, `kwshost` subcommands and options and its CHECK INCOMPLETE exit code, options passed to
   scripts/flash.sh and scripts/board-test.sh, shell functions used after sourcing a script, board test names;
-- board-only commands sit under a "(board)" mark.
+- board-only commands sit under a "(board)" mark; each separate debug server is followed by a GDB
+  client for the same image and port.
 
 Not checked: what the prose says a name means, names written without backticks and without an underscore in running
 text, and fields of Zephyr's own structs (`report_q.used_msgs` is struct k_msgq's), which are not in this repository.
@@ -22,6 +23,7 @@ copies and show that each check catches what it is for.
 """
 
 import re
+import shlex
 from pathlib import Path
 
 import pytest
@@ -547,6 +549,28 @@ def test_guide_kconfig_options_exist(guide, repo):
 
 def test_guide_build_targets_exist(guide, repo):
     assert not build_target_problems(guide, repo), build_target_problems(guide, repo)
+
+
+@pytest.mark.parametrize("image", ["qemu-m33", "qemu-m33-stream", "frdm", "frdm-stream", "frdm-stream-vcom"])
+def test_guide_pairs_debug_server_with_its_elf(guide, image):
+    directory = f"build/app-{image}"
+    if image.startswith("qemu-"):
+        server = f"west build -d {directory} -t debugserver_qemu"
+        port = 1234
+    else:
+        server = f"west debugserver -d {directory} -r pyocd"
+        port = 3333
+    debugger = _section(guide, "4.6 Debugger")
+    heading = re.search(rf"^\*\*[^*\n]*`{re.escape(image)}`[^*\n]*\*\*", debugger, re.M)
+    assert heading, f"missing connection instructions for {image}"
+    block = _code_blocks(debugger[heading.end():])[0]
+    commands = [line.strip() for line in block.splitlines() if line.strip() and not line.lstrip().startswith("#")]
+    assert server in commands, f"missing server for {image}"
+    client_index = commands.index(server) + 1
+    assert client_index < len(commands), f"missing client for {image}"
+    gdb = "$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb"
+    assert shlex.split(commands[client_index]) == [gdb, f"{directory}/zephyr/zephyr.elf", "-ex",
+                                                   f"target remote :{port}"]
 
 
 def test_guide_repository_paths_exist(guide):

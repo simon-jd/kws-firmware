@@ -344,23 +344,76 @@ Static names are qualified with their file in gdb (`'consumer.c'::sched`); the t
 
 ### 4.6 Debugger
 
-Choose one connection method. For a separate server and client, source `scripts/env.sh` in both terminals,
-start the server in the first, then run GDB in the second. With the default pyOCD settings the server exits
-when its last client disconnects. Run the server command again before reconnecting.
+Choose the image that supplies the audio for this run. On QEMU, build that target as in section 2. On the
+board, use the exact build that was flashed, including its original ELF. Even symbols shared by the timer
+and stream images can have different addresses. Run `. scripts/env.sh` from the repository root in each
+terminal. For a separate server and client, start the server in terminal 1 and its matching GDB in terminal 2.
+
+**QEMU timer input (`qemu-m33`).**
 
 ```bash
-# (board) attach to the running image without flashing or resetting it
+# (QEMU) QEMU starts halted on port 1234
+west build -d build/app-qemu-m33 -t debugserver_qemu
+# (QEMU) terminal 2
+"$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb" build/app-qemu-m33/zephyr/zephyr.elf -ex 'target remote :1234'
+```
+
+**QEMU streamed clip (`qemu-m33-stream`).** Start this target with port 1234 free.
+
+```bash
+# (QEMU) terminal 1
+west build -d build/app-qemu-m33-stream -t debugserver_qemu
+# (QEMU) terminal 2
+"$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb" build/app-qemu-m33-stream/zephyr/zephyr.elf -ex 'target remote :1234'
+```
+
+Arm the probes below and continue. When terminal 1 prints `KWS I stream=ready`, use a third terminal for
+the PTY open, wait and send commands in section 3.3. Use the `hostS0` PTY printed by this debugger target.
+
+**Board timer input with MCUboot (`frdm-mcuboot`).** Attach to the application domain of the flashed build.
+
+```bash
+# (board) attach to the running application
 west attach -d build/app-frdm-mcuboot --domain app -r pyocd
+```
+
+**Board timer input without MCUboot (`frdm`).** Choose one of the three connection methods.
+
+```bash
+# (board) attach with LinkServer
 west attach -d build/app-frdm -r linkserver
 # (board) flash, then debug
 west debug -d build/app-frdm -r pyocd
-# (board) separate pyOCD server and client
+# (board) separate pyOCD server in terminal 1 and GDB in terminal 2
 west debugserver -d build/app-frdm -r pyocd
 "$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb" build/app-frdm/zephyr/zephyr.elf -ex 'target remote :3333'
-# (QEMU) QEMU starts halted with its gdbstub on port 1234
-west build -d build/app-qemu-m33 -t debugserver_qemu
-"$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb" build/app-qemu-m33/zephyr/zephyr.elf -ex 'target remote :1234'
 ```
+
+**Board streamed clip over USB CDC (`frdm-stream`).** Choose one method for the CDC image flashed in section 2.
+
+```bash
+# (board) attach with LinkServer
+west attach -d build/app-frdm-stream -r linkserver
+# (board) flash, then debug
+west debug -d build/app-frdm-stream -r pyocd
+# (board) separate pyOCD server in terminal 1 and GDB in terminal 2
+west debugserver -d build/app-frdm-stream -r pyocd
+"$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb" build/app-frdm-stream/zephyr/zephyr.elf -ex 'target remote :3333'
+```
+
+**Board streamed clip over VCOM (`frdm-stream-vcom`).** If this is the flashed image, use its ELF and the
+VCOM capture procedure in section 3.3.
+
+```bash
+# (board) separate pyOCD server in terminal 1 and GDB in terminal 2
+west debugserver -d build/app-frdm-stream-vcom -r pyocd
+"$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb" build/app-frdm-stream-vcom/zephyr/zephyr.elf -ex 'target remote :3333'
+```
+
+**Reconnect to CPU0 with the separate pyOCD server.** After disconnecting GDB, check terminal 1. With
+the default settings, the CPU0 listener closes and pyOCD can keep serving CPU1. If the server is still in
+the foreground, press Ctrl-C there and wait for the shell prompt. Restart the same server command, wait for
+the CPU0 listener on port 3333, then run its matching GDB command again in terminal 2.
 
 Breakpoints and watchpoints. The last column says what happened when each was tried on QEMU's gdbstub with a live
 target (`qemu-m33` for the timer path, `qemu-m33-stream` for the stream path, under `kws inject 250` where a drop was
