@@ -120,6 +120,23 @@ def test_missing_stage_field():
         stage_breakdown(s0, s1, [])
 
 
+@pytest.mark.parametrize(
+    ("which", "field"),
+    [
+        ("s0", "t_fe"),
+        ("s1", "t_fe"),
+        ("s0", "run"),
+        ("s1", "run"),
+    ],
+)
+def test_missing_field_names_the_snapshot_and_the_field(which, field):
+    s0 = _s()
+    s1 = _later()
+    del (s0 if which == "s0" else s1)[field]
+    with pytest.raises(ValueError, match=rf"{which} missing.*{field}"):
+        stage_breakdown(s0, s1, [])
+
+
 @pytest.mark.parametrize("field", ["t_up", "t_busy", "t_fe", "t_inf", "t_rep", "run"])
 def test_decreased_field_raises(field):
     s0 = _s()
