@@ -419,7 +419,9 @@ As built:
   with the sample's 95 K model as a stand-in; the layout stands) are in `docs/results/footprint.md`.
 - The stream UART is a devicetree chosen node `kws,stream-uart`. Build targets in `scripts/build.sh`:
   `frdm-stream` (CDC ACM, `boards/*_stream_cdc.overlay` + `boards/*_stream.conf`), `frdm-stream-vcom`
-  (LPUART4 at 921600 Bd, shell off, `stream_vcom.conf`) and `qemu-m33-stream` (an521 uart1 = host pty).
+  (LPUART4 at 921600 Bd, shell off, `stream_vcom.conf`) and `qemu-m33-stream` (an521 uart1 = host pty,
+  `boards/mps2_an521_cpu0_stream.conf`: a 24 KB stream byte buffer instead of the 4 KB default, because QEMU has
+  no line rate and delivers a host stall's backlog at once; the board images keep 4 KB).
   The two FRDM stream builds are build-only twister scenarios.
 - Scheduler: the seq is the host's. A backward jump of more than one window is a stream restart (`restarts`, S
   field `rst`); a smaller backward step is `old` and discarded. The stride phase follows the first seq. So a
@@ -472,7 +474,9 @@ As built:
   `board_only` and, unless `KWS_SELFTEST_SLOW=1`, the idle-wrap timestamp test. On QEMU the
   device features equal the host's (max diff 0), and inject 50/120 ms gives skips only while 250 ms gives ring drops
   (as the policy says). QEMU streams at 0.5x: at 1x the emulated per-byte UART interrupts run out of host CPU (bytes
-  overflow).
+  overflow). QEMU's pty backend polls about once a second for a reader and does not read the stream pty until the
+  host side has opened it, so the harness opens the stream pty when QEMU boots, keeps it open, and waits 1.5 s
+  before the first write (`QemuTarget.wait_stream_connected`); otherwise a second of frames arrives at once.
 - The VCOM fallback stream shares the console tty: with `--stream-transport vcom` the m1 stream tests write the
   frames through the console port of the `frdm-stream-vcom` image (no shell, so no shell commands; the final S line
   comes from the periodic ones, `docs/results/m1.md`). By hand: `python -m kwshost send --port <console tty> --baud
