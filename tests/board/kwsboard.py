@@ -132,6 +132,15 @@ class Console:
         """A harness annotation in the log (prefixed '#', ignored by the parsers)."""
         self.log.write(f"# {time.strftime('%H:%M:%S')} {text}\n")
 
+    def drain_as_notes(self, label: str) -> None:
+        """Log lines already queued as notes. Do not wait, and do not leave them readable."""
+        while True:
+            try:
+                line = self.q.get_nowait()
+            except queue.Empty:
+                return
+            self.note(f"{label}: {line}")
+
     def unread(self, line: str) -> None:
         """Give a line back: the next readline returns it again (not logged twice)."""
         self._back.append(line)
@@ -349,6 +358,10 @@ class BoardTarget:
             con.note(f"flash {want} ({self.runner})")
             self.flash(want, clip=self.clip_pending)  # the runner resets the target after programming
             self.clip_pending = False
+            # Slot 0 boots between programming steps and prints into this console. Drop those
+            # lines, then reset: the image just programmed prints its banner again afterwards.
+            con.drain_as_notes("during flash")
+            self.reset()
         else:
             con.note(f"reset ({self.runner}), image {self.flashed or 'as flashed'}")
             self.reset()
