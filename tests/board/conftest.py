@@ -143,10 +143,13 @@ class Ctx:
     def open_stream(self, port_name: str):
         """The port path 2 writes its frames to. vcom: the console's own port (same tty, already at the stream
         rate; a second open at another rate would change the line under the console), left open. Else the stream
-        tty at DEFAULT_BAUD (CDC ACM and the QEMU pty ignore the line coding), closed afterwards."""
+        tty at DEFAULT_BAUD (CDC ACM and the QEMU pty ignore the line coding), closed afterwards. On QEMU it opens
+        only once QEMU reads the pty (QemuTarget.wait_stream_connected)."""
         if self.stream_vcom:
             yield self.target.serial
             return
+        if self.qemu:
+            self.target.wait_stream_connected()  # QEMU reads its pty only after it has seen it open (kwsboard)
         import serial
         from kwshost.cli import DEFAULT_BAUD
 
