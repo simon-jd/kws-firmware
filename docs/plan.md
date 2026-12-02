@@ -84,6 +84,10 @@ front end within 0.5 point of INT8 with the Python front end. Training uses the 
    - *Window level (soft, in the consumer):* before each scheduled inference, if the backlog is more than
      `KWS_SKIP_BACKLOG` frames (default 10 = one stride) the window is **skipped** (`win_skip++`) and the consumer only
      ingests frames (features stay current) until it is caught up. At most one inference is in flight.
+   - *Report queue:* results, S snapshots and feature dumps go to the low-priority report thread through a
+     32-message queue. A post that finds it full waits up to `KWS_REPORT_WAIT_MS` (default 250 ms) for a slot, and
+     that wait counts as backlog like inference time, so overload ends in skipped windows rather than in computed
+     results being dropped. A message is lost (`rep_lost`) only when no slot frees within that time.
    - *Gaps:* missing frames (from either level or the input path) are replaced by silence in the feature pipeline so
      windows stay time-aligned; every result whose window overlaps a gap carries `gap=1`.
 3. **Accounting.** `rx` (frames the producer offered), `proc` (frames the consumer released from the ring,
@@ -216,7 +220,7 @@ KWS I stream=ready
   | `rx_bad` `rx_ovr` | stream path: frames the wire decoder rejected, bytes the UART ISR could not store; 0 on the timer path; since boot (`kws reset` keeps them) |
   | `old` | frames discarded as old or duplicate (at most one window behind) |
   | `rst` | stream restarts (a frame more than one window behind) |
-  | `rep_lost` | report-queue messages that did not fit (results, S lines, feature dumps); since boot |
+  | `rep_lost` | report-queue messages (results, S lines, feature dumps) for which no slot freed within `KWS_REPORT_WAIT_MS`; since boot |
   | `dfirst` `dlast` | first and newest dropped seq; 0 when `drop` is 0 |
   | `t_up` `t_busy` `t_fe` `t_inf` `t_rep` | stage timing, µs over the same interval (`KWS_STAGE_TIMING`, default on; all 0 when off). `t_up` wall time; `t_busy` CPU time of every thread except idle (an interrupt counts with the thread it interrupted); `t_fe` consumer wall time in the front end (MFCC columns, silence fill, quantising the window); `t_inf` consumer wall time in `Invoke` only (not the inject delay, not the arg-max); `t_rep` report-thread execution time printing lines. `t_fe` and `t_inf` include interrupts and the stream thread that preempt the consumer. The three do not overlap; `t_busy - t_fe - t_inf - t_rep` is the rest (consumer bookkeeping and posting, the shell, the stream thread while the consumer waits, the report thread outside printing, the scheduler, interrupts landing in those). The timer producer is an interrupt, so it falls mostly in idle or in `t_fe`/`t_inf`. |
 
