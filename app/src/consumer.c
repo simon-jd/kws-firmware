@@ -45,6 +45,56 @@ static atomic_t ctl;
 #define CTL_FEATURES BIT(2)
 static atomic_t inject_ms = ATOMIC_INIT(CONFIG_KWS_INJECT_DELAY_MS);
 
+#if IS_ENABLED(CONFIG_KWS_STAGE_TIMING)
+/* Baselines at the last reset (0 at boot, so the first interval starts there).
+ * t_fe and t_inf accumulate cycles over the interval; the others are deltas.
+ */
+static uint64_t stage_up0;
+static uint64_t stage_busy0;
+static uint64_t stage_rep0;
+static uint64_t stage_fe;
+static uint64_t stage_inf;
+#endif
+
+/* Restart the five stage counters at the same point as the other counters. */
+static void stage_reset(void)
+{
+#if IS_ENABLED(CONFIG_KWS_STAGE_TIMING)
+	k_thread_runtime_stats_t st;
+
+	/* Same order as the snapshot below, so the gap between the wall read
+	 * and the non-idle total cancels in the two deltas.
+	 */
+	stage_up0 = k_cycle_get_64();
+	(void)k_thread_runtime_stats_all_get(&st);
+	stage_busy0 = st.total_cycles; /* non-idle: all threads minus idle */
+	stage_fe = 0;
+	stage_inf = 0;
+	stage_rep0 = kws_report_print_cycles();
+#endif
+}
+
+static void stage_fill(struct kws_msg *m)
+{
+#if IS_ENABLED(CONFIG_KWS_STAGE_TIMING)
+	k_thread_runtime_stats_t st;
+	uint64_t now = k_cycle_get_64();
+
+	(void)k_thread_runtime_stats_all_get(&st);
+	m->s.t_up = k_cyc_to_us_floor64(now - stage_up0);
+	m->s.t_busy = k_cyc_to_us_floor64(st.total_cycles - stage_busy0);
+	m->s.t_fe = k_cyc_to_us_floor64(stage_fe);
+	m->s.t_inf = k_cyc_to_us_floor64(stage_inf);
+	m->s.t_rep = k_cyc_to_us_floor64(kws_report_print_cycles() - stage_rep0);
+#else
+	m->s.t_up = 0;
+	m->s.t_busy = 0;
+	m->s.t_fe = 0;
+	m->s.t_inf = 0;
+	m->s.t_rep = 0;
+#endif
+}
+
 K_THREAD_STACK_DEFINE(consumer_stack, CONFIG_KWS_CONSUMER_STACK);
 static struct k_thread consumer_thread;
 
@@ -116,6 +166,7 @@ static void post_stats(void)
 	m.s.dfirst = rs.drop_first_seq;
 	m.s.dlast = rs.drop_last_seq;
 	kws_producer_counters(&m.s.rx_bad, &m.s.rx_ovr);
+	stage_fill(&m);
 	kws_report_post(&m);
 }
 
@@ -132,6 +183,7 @@ static void reset_stats(void)
 	kws_ring_reset_counters(&kws_ring);
 	irq_unlock(key);
 	kws_sched_reset_stats(&sched, rs.drop > 0U, rs.drop_last_seq);
+	stage_reset();
 }
 
 /* Shell requests. Reset before stats, so a paired request reports the cleared counters.
@@ -153,11 +205,22 @@ static void service_requests(void)
 static void push_samples(const int16_t *pcm)
 {
 	float col[KWS_FE_COEFFS];
+#if IS_ENABLED(CONFIG_KWS_STAGE_TIMING)
+	uint64_t t0 = k_cycle_get_64();
+#endif
 
 	if (kws_fe_push(&fe, pcm, KWS_FRAME_SAMPLES, col)) {
+#if IS_ENABLED(CONFIG_KWS_STAGE_TIMING)
+		stage_fe += k_cycle_get_64() - t0;
+#endif
 		memcpy(fring[fhead], col, sizeof(col));
 		fhead = (fhead + 1U) % KWS_FE_COLUMNS;
 	}
+#if IS_ENABLED(CONFIG_KWS_STAGE_TIMING)
+	else {
+		stage_fe += k_cycle_get_64() - t0;
+	}
+#endif
 }
 
 /* New stream: drop the previous session's columns and put the hop phase on this seq. */
@@ -171,10 +234,17 @@ static void reset_front_end(uint32_t seq)
 
 static void build_input(void)
 {
+#if IS_ENABLED(CONFIG_KWS_STAGE_TIMING)
+	uint64_t t0 = k_cycle_get_64();
+#endif
+
 	for (uint32_t i = 0; i < KWS_FE_COLUMNS; i++) {
 		kws_fe_quantize(fring[(fhead + i) % KWS_FE_COLUMNS], KWS_FE_COEFFS, KWS_IN_SCALE, KWS_IN_ZP,
 				&in_q[i * KWS_FE_COEFFS]);
 	}
+#if IS_ENABLED(CONFIG_KWS_STAGE_TIMING)
+	stage_fe += k_cycle_get_64() - t0;
+#endif
 }
 
 /* Window ending with frame seq (a boundary: seq = 10 w + 99). */
@@ -205,6 +275,12 @@ static void run_window(uint32_t seq, uint32_t t_rx)
 		printk("KWS E infer failed seq=%u\n", seq);
 	}
 	t1 = k_cycle_get_64();
+#if IS_ENABLED(CONFIG_KWS_STAGE_TIMING)
+	/* Invoke only. The inject sleep below moves t1 (and so inf_us) and is
+	 * not part of t_inf. The arg-max runs after that.
+	 */
+	stage_inf += t1 - t0;
+#endif
 	ms = kws_ctl_inject();
 	if (ms > 0U) {
 		k_msleep(ms); /* debug: a slow consumer, so the ring backs up */
