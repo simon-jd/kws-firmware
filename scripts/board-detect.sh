@@ -33,7 +33,7 @@ fi
 stream=$(ls /dev/serial/by-id/ 2>/dev/null | grep -i 'kws-firmware_stream' | head -1)
 [ -n "$stream" ] && echo "STREAM: $(readlink -f "/dev/serial/by-id/$stream") ($stream)"
 
-if probes=$(timeout 30 pyocd list --no-wait 2>&1); then
+if probes=$(timeout 30 pyocd list 2>&1); then  # list does not wait for a probe (and has no --no-wait)
   echo "PROBE: $(echo "$probes" | grep -i -E 'mcu-link|cmsis-dap' | head -1 | sed 's/^ *//')"
   echo "$probes" | grep -qi -E 'mcu-link|cmsis-dap' || { echo "PROBE: pyocd sees no probe"; blocked=1; }
 else
