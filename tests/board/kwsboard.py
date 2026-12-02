@@ -377,10 +377,10 @@ def stats_without_shell(con: Console, sender, pcm_for, sent: int, quiet_s: float
     stream with exactly the frames that bring the next S line: up to the end of the next window (the newest R line's
     seq plus one stride) and one stride for each further result that S line waits for. Its last frame is then the
     last one sent, so nothing arrives after it. The lines the console read before count too: R lines after the
-    newest S line, or after the boot banner when no S line has come yet. `sender` is the stream's FrameSender (its `seq` is the next seq);
-    `pcm_for(seq, n)` gives the samples of n frames from seq. When the R lines cannot place the next S line, add one
-    stride. After `max_rounds` additions, return the newest S line as it is: transport loss stays visible, since no
-    S line can count frames that never arrived.
+    newest S line, or after the boot banner when no S line has come yet. `sender` is the stream's FrameSender (its
+    `seq` is the next seq); `pcm_for(seq, n)` gives the samples of n frames from seq. When the R lines cannot place
+    the next S line, add one stride. After `max_rounds` additions, return the newest S line as it is: transport loss
+    stays visible, since no S line can count frames that never arrived.
 
     Returns (newest S line or None, frames added). TimeoutError when the console is not quiet within `timeout_s`.
     """
