@@ -50,6 +50,16 @@ def record(line: str, typ: str, note=None) -> dict | None:
 
 
 FRAME_S = 0.010  # one 160-sample frame at 16 kHz
+FLASH_LOG = ROOT / "build" / "logs" / "flash.log"  # scripts/flash.sh's log, overwritten by its next call
+
+
+def flash_log_notes(text: str) -> list[str]:
+    """What a flash.sh log says about its programmer calls: how many ('+ ' lines), each 'flash init timed out'
+    (pyocd's error and flash.sh's retry marker) and each fatal error. The board log keeps these."""
+    lines = text.splitlines()
+    calls = sum(1 for line in lines if line.startswith("+ "))
+    keep = [line.strip()[:300] for line in lines if "flash init timed out" in line or "FATAL ERROR" in line]
+    return [f"{calls} programmer call{'' if calls == 1 else 's'}", *keep]
 
 
 def timer_uptime_s(seq: int) -> float:
@@ -383,6 +393,8 @@ class BoardTarget:
         self.clip_pending = clip  # program the audio partition together with the first image
         self.build_dir = Path(build_dir)
         self.flashed: Path | None = None
+        self.flash_log = FLASH_LOG
+        self.flash_notes: list[str] = []  # flash_log_notes() of the last flash
         self.serial = None
         self.stream_port: str | None = None
         self._stop = threading.Event()
@@ -393,7 +405,12 @@ class BoardTarget:
         if clip:
             args.append("--clip")
         args.append(str(build_dir))
+        self.flash_notes = []
         r = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=600)
+        try:
+            self.flash_notes = flash_log_notes(Path(self.flash_log).read_text(errors="replace"))
+        except OSError as e:
+            self.flash_notes = [f"no flash log: {e}"]
         if r.returncode != 0:
             raise RuntimeError(f"flash failed ({' '.join(args)}):\n{r.stdout[-2000:]}{r.stderr[-2000:]}")
         self.flashed = Path(build_dir)
@@ -432,7 +449,11 @@ class BoardTarget:
         con = self.attach(log_path)
         if self.do_flash and self.flashed != want:
             con.note(f"flash {want} ({self.runner})")
-            self.flash(want, clip=self.clip_pending)  # the runner resets the target after programming
+            try:
+                self.flash(want, clip=self.clip_pending)  # the runner resets the target after programming
+            finally:
+                for line in self.flash_notes:
+                    con.note(f"flash.sh: {line}")
             self.clip_pending = False
             # Slot 0 boots between programming steps and prints into this console. Drop those
             # lines, then reset: the image just programmed prints its banner again afterwards.
