@@ -78,8 +78,8 @@ front end within 0.5 point of INT8 with the Python front end. Training uses the 
    No allocation, logging, or inference in ISR context.
 2. **Overload policy (two levels, both counted).**
    - *Frame level (hard, in the ISR):* ring full → the **incoming (newest) frame is dropped** (`drop_ring++`, first and
-     last dropped seq recorded). Drop-newest keeps ownership simple (the producer never reclaims a slot the consumer
-     may hold). The consumer sees the hole as a sequence gap.
+     last dropped seq recorded, reported as `dfirst`/`dlast` on the S line). Drop-newest keeps ownership simple (the
+     producer never reclaims a slot the consumer may hold). The consumer sees the hole as a sequence gap.
    - *Window level (soft, in the consumer):* before each scheduled inference, if the backlog is more than
      `KWS_SKIP_BACKLOG` frames (default 10 = one stride) the window is **skipped** (`win_skip++`) and the consumer only
      ingests frames (features stay current) until it is caught up. At most one inference is in flight.
@@ -132,7 +132,7 @@ Device output lines (UART console, or CDC when path 2 is active), one per line, 
 ```
 KWS V fw=<semver> git=<sha> slot=<0|1> img=<confirmed|test> clk=<hz> model=<sha8>
 KWS R w=<win> seq=<last frame seq> top=<idx> lbl=<name> score=<int8> t_last=<us> t_res=<us> inf_us=<us> gap=<0|1> miss=<0|1>
-KWS S rx= proc= drop= lvl= lost= hwm= run= skip= miss= ram_arena= stack_min=
+KWS S rx= proc= drop= lvl= lost= hwm= run= skip= miss= ram_arena= stack_min= rx_bad= rx_ovr= old= rst= rep_lost= dfirst= dlast=
 ```
 
 Memory layout (internal 2 MB flash, 8 KB sectors; replaces the board default 80 K + 2×984 K; as built in Task 2, MCUboot mode swap-using-offset):
@@ -305,7 +305,8 @@ As built:
   The two FRDM stream builds are build-only twister scenarios.
 - Scheduler: the seq is the host's. A backward jump of more than one window is a stream restart (`restarts`, S
   field `rst`); a smaller backward step is `old` and discarded. The stride phase follows the first seq.
-- S line gained `rx_bad rx_ovr old rst`; `rx_bad`/`rx_ovr` are cumulative (`kws reset` keeps them).
+- S line gained `rx_bad rx_ovr old rst` and `dfirst`/`dlast` (first and newest dropped seq since boot or the last
+  `kws reset`, 0 when `drop` is 0); `rx_bad`/`rx_ovr` are cumulative (`kws reset` keeps them).
 - `bash scripts/qemu-stream.sh`: streams the clip twice (seq 0..1199, then a restart at 0) with garbage and a
   broken-CRC frame in between. Result: 147/147 labels match (max diff 2), rx=1800 = proc+drop+lvl, lost=drop=9,
   rx_bad=2, rst=1, old=0 at about 23.6 kB/s.

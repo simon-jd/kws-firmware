@@ -63,6 +63,25 @@ def test_results_parse_selftest_verdict_and_ignore_feature_rows():
     assert log.other == 1      # the F row
 
 
+def test_results_parse_optional_dropped_seq():
+    """dfirst and dlast parse as ints when present. Older S lines without them still parse."""
+    newer = (
+        "KWS S rx=400 proc=210 drop=170 lvl=20 lost=150 hwm=32 run=8 skip=3 miss=1 "
+        "ram_arena=24000 stack_min=512 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 "
+        "dfirst=48 dlast=399"
+    )
+    older = (
+        "KWS S rx=120 proc=118 drop=0 lvl=2 lost=0 hwm=4 run=3 skip=0 miss=1 "
+        "ram_arena=24000 stack_min=512"
+    )
+    log = parse_lines([newer, older])
+    assert log.malformed == 0
+    assert log.s[0]["dfirst"] == 48 and log.s[0]["dlast"] == 399
+    assert isinstance(log.s[0]["dfirst"], int) and isinstance(log.s[0]["dlast"], int)
+    assert "dfirst" not in log.s[1] and "dlast" not in log.s[1]
+    assert log.s[1]["rx"] == 120 and log.s[1]["drop"] == 0
+
+
 def test_banner_clip_and_slots():
     # clip= is a CRC-32 in hex: kept as text even when all digits or with a leading zero; slots= is a number.
     for clip in ("0badf00d", "12345678", "none"):

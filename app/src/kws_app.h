@@ -64,6 +64,7 @@ struct kws_msg {
 		struct {
 			uint32_t rx, proc, drop, lvl, lost, hwm, run, skip, miss, arena, stack_min;
 			uint32_t rx_bad, rx_ovr, old, rst;
+			uint32_t dfirst, dlast;
 		} s;
 	};
 };

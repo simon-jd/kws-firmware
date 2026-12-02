@@ -232,3 +232,111 @@ def test_stats_and_reset_under_overload(boot):
     )
     assert not invariants(recovered), invariants(recovered)
     assert recovered["lost"] == recovered["drop"], recovered
+
+
+def _check_dropped_seq(s, *, bound_by_rx, pre_dlast=None):
+    """dfirst/dlast on one S line.
+
+    `bound_by_rx` holds only before the first reset on the timer path: seq counts every offered
+    frame from 0, so the newest dropped seq is below rx. After `kws reset` rx starts again and
+    seq does not, and a drop's seq is above the pre-reset dlast (`pre_dlast`).
+    """
+    assert "dfirst" in s and "dlast" in s, f"S line has no dfirst/dlast: {s}"
+    if s["drop"] == 0:
+        assert s["dfirst"] == 0 and s["dlast"] == 0, s
+    else:
+        assert s["dfirst"] <= s["dlast"], s
+        assert s["dlast"] - s["dfirst"] + 1 >= s["drop"], s
+        if pre_dlast is not None:
+            assert s["dfirst"] > pre_dlast, s
+    if bound_by_rx:
+        assert s["dlast"] < s["rx"], s
+
+
+def test_dropped_seq_range(boot):
+    """The S line reports the ring's first and newest dropped seq (`dfirst`, `dlast`).
+
+    Both are 0 when `drop` is 0 (the value `kws reset` stores). On the timer path, before any
+    reset, every dropped frame has its own seq and the newest of them is below `rx`.
+    """
+    con = boot()
+    con.banner()
+    con.read_until(lambda l: "KWS R w=2 " in l, timeout=60)
+    con.command("kws inject 250")
+    got = con.read_until(_backed_up, timeout=40)
+    sync = _s_of(got[-1])
+    assert sync["run"] % STATS_EVERY == 0, f"sync line is not periodic: {sync}"
+    seen_runs = {
+        s["run"]
+        for line in got
+        if (s := _s_of(line)) is not None and s["run"] % STATS_EVERY == 0
+    }
+
+    t0 = time.monotonic()
+    con.command("kws stats")
+    reply = None
+    deadline = t0 + 2.0
+    while (s := _next_s(con, deadline)) is not None:
+        if _is_requested(s, seen_runs):
+            reply = s
+            break
+    assert reply is not None, (
+        f"kws stats was not answered within 2s under overload "
+        f"(periodic runs {sorted(seen_runs)}, sync drop={sync['drop']} lvl={sync['lvl']})"
+    )
+    assert reply["drop"] > 0 and reply["lvl"] > STRIDE, reply
+    _check_dropped_seq(reply, bound_by_rx=True)
+    con.note(
+        f"before reset drop={reply['drop']} dfirst={reply['dfirst']} "
+        f"dlast={reply['dlast']} rx={reply['rx']}"
+    )
+
+    before = reply
+    t1 = time.monotonic()
+    con.command("kws reset")
+    con.command("kws stats")
+    restarted = None
+    seen: list[dict] = []
+    deadline = t1 + 2.0
+    while time.monotonic() < deadline:
+        left = deadline - time.monotonic()
+        try:
+            line = con.read_until(lambda l: _s_of(l) is not None, timeout=left)[-1]
+        except TimeoutError:
+            break
+        s = _s_of(line)
+        seen.append(s)
+        # Pre-reset counters keep growing. A line from after the reset has a much smaller rx
+        # and counts only drops since the reset.
+        if (
+            s["rx"] * 4 < before["rx"]
+            and s["run"] < before["run"]
+            and s["drop"] * 2 < before["drop"]
+        ):
+            restarted = s
+            break
+    assert restarted is not None, (
+        f"kws reset did not restart counters within 2s "
+        f"(before rx={before['rx']} drop={before['drop']} run={before['run']}; saw {seen})"
+    )
+    _check_dropped_seq(restarted, bound_by_rx=False, pre_dlast=before["dlast"])
+    con.note(
+        f"after reset drop={restarted['drop']} dfirst={restarted['dfirst']} "
+        f"dlast={restarted['dlast']} rx={restarted['rx']}"
+    )
+
+    con.command("kws inject 0")
+    recovered, prev = None, restarted
+    for _ in range(60):
+        line = con.read_until(lambda l: S_RE.search(l) is not None, timeout=30)[-1]
+        s = kv(S_RE.search(line).group(1))
+        if s["lvl"] <= STRIDE and s["miss"] == prev["miss"] and s["drop"] == prev["drop"]:
+            recovered = s
+            break
+        prev = s
+    assert recovered is not None, f"no recovery after inject 0 (last S {prev})"
+    _check_dropped_seq(recovered, bound_by_rx=False, pre_dlast=before["dlast"])
+    con.note(
+        f"recovered drop={recovered['drop']} dfirst={recovered['dfirst']} "
+        f"dlast={recovered['dlast']} rx={recovered['rx']}"
+    )

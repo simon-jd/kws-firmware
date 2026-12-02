@@ -28,10 +28,10 @@ static void print(const struct kws_msg *m)
 		}
 	} else {
 		printk("KWS S rx=%u proc=%u drop=%u lvl=%u lost=%u hwm=%u run=%u skip=%u miss=%u ram_arena=%u "
-		       "stack_min=%u rx_bad=%u rx_ovr=%u old=%u rst=%u rep_lost=%u\n",
+		       "stack_min=%u rx_bad=%u rx_ovr=%u old=%u rst=%u rep_lost=%u dfirst=%u dlast=%u\n",
 		       m->s.rx, m->s.proc, m->s.drop, m->s.lvl, m->s.lost, m->s.hwm, m->s.run, m->s.skip, m->s.miss,
 		       m->s.arena, m->s.stack_min, m->s.rx_bad, m->s.rx_ovr, m->s.old, m->s.rst,
-		       report_lost);
+		       report_lost, m->s.dfirst, m->s.dlast);
 	}
 }
 

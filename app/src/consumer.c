@@ -112,6 +112,8 @@ static void post_stats(void)
 	m.s.stack_min = kws_consumer_stack_unused();
 	m.s.old = sched.st.seq_old;
 	m.s.rst = sched.st.restarts;
+	m.s.dfirst = rs.drop_first_seq;
+	m.s.dlast = rs.drop_last_seq;
 	kws_producer_counters(&m.s.rx_bad, &m.s.rx_ovr);
 	kws_report_post(&m);
 }
