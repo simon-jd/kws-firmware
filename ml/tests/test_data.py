@@ -81,3 +81,16 @@ def test_existing_complete_extraction_is_adopted(fake):
         t.extractall(fake / "speech_commands_v0.02", filter="data")
     data.fetch(download=False)
     assert data.have_data()
+
+
+def test_refetch_drops_marker_when_a_file_is_missing(fake):
+    """fetch() deletes the verified marker before it re-checks the extraction. A dataset that later loses a file
+    must stop counting as present when that re-check fails, including when the re-fetch itself stops."""
+    data.fetch(download=False)
+    assert data.have_data()
+    name = "speech_commands_v0.02"
+    (fake / name / "yes/a_nohash_0.wav").unlink()
+    with pytest.raises(RuntimeError, match="missing or truncated"):
+        data.fetch(download=False)
+    assert not data.have_data()
+    assert not data._marker(name).exists()
