@@ -30,9 +30,10 @@ class UploadFailed(Exception):
     pass
 
 
-async def upload(send, image: bytes, timeout: float, retries: int, note=print) -> int:
+async def upload(send, image: bytes, timeout: float, retries: int, note=print, progress=None) -> int:
     """Send `image` from offset 0 until the device's offset is its length; return the number of resends.
 
+    On every advancing reply, progress(offset, size) runs before the next request is sent.
     `send(off, timeout_s)` sends the request at `off` and returns the device's next offset; it raises
     TimeoutError when no reply comes and UploadFailed on an error reply. A timeout, or a reply that does not move
     the offset forward, is followed by a request at the device's last known offset; more than `retries` of them
@@ -49,6 +50,8 @@ async def upload(send, image: bytes, timeout: float, retries: int, note=print) -
                 raise UploadFailed(f"device offset {nxt} outside the image ({len(image)} B)")
             if nxt > off:
                 off, row = nxt, 0
+                if progress is not None:
+                    progress(off, len(image))
                 continue
             reason, off = f"offset {off} does not advance (device: {nxt})", nxt
         row += 1
@@ -59,16 +62,16 @@ async def upload(send, image: bytes, timeout: float, retries: int, note=print) -
     return resends
 
 
-async def _main(args) -> int:
+async def upload_image(image: bytes, port: str, baud: int, timeout: float, retries: int, note=print, progress=None):
+    """Return the number of resends after transferring and checking a signed image."""
     from smpclient import SMPClient
     from smpclient.generics import error
     from smpclient.requests.image_management import ImageUploadWrite
     from smpclient.transport.serial import SMPSerialTransport
 
-    image = open(args.image, "rb").read()
     digest = sha256(image).digest()
     last = {}
-    async with SMPClient(SMPSerialTransport(baudrate=args.baudrate), args.port) as client:
+    async with SMPClient(SMPSerialTransport(baudrate=baud), port) as client:
 
         async def send(off: int, timeout_s: float) -> int:
             first = off == 0
@@ -83,14 +86,21 @@ async def _main(args) -> int:
             last["match"] = getattr(rsp, "match", None)
             return rsp.off
 
-        t0 = time.monotonic()
-        try:
-            n = await upload(send, image, args.timeout, args.retries)
-        except UploadFailed as e:
-            print(f"smp_upload: FAILED: {e}", file=sys.stderr)
-            return 1
+        n = await upload(send, image, timeout, retries, note, progress)
     if last.get("match") is False:
-        print("smp_upload: FAILED: the device's hash of the uploaded data does not match the file", file=sys.stderr)
+        raise UploadFailed("the device's hash of the uploaded data does not match the file")
+    return n
+
+
+async def _main(args) -> int:
+    with open(args.image, "rb") as f:
+        image = f.read()
+    t0 = time.monotonic()
+    try:
+        n = await upload_image(image, args.port, args.baudrate, args.timeout, args.retries,
+                               note=lambda message: print(message, flush=True))
+    except UploadFailed as exc:
+        print(f"smp_upload: FAILED: {exc}", file=sys.stderr)
         return 1
     print(f"smp_upload: {len(image)} B in {time.monotonic() - t0:.1f} s, {n} resends")
     return 0

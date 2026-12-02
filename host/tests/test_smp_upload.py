@@ -119,3 +119,22 @@ def test_an_error_reply_fails_at_once():
     with pytest.raises(smp_upload.UploadFailed, match="device error"):
         asyncio.run(smp_upload.upload(send, bytes(350), 2.0, 3))
     assert calls == [0]
+
+
+def test_progress_reports_only_acknowledged_offsets_even_after_a_resend():
+    dev = Device(351, lose_request={1})
+    acknowledged = []
+    asyncio.run(smp_upload.upload(dev.send, bytes(351), 2, 3, progress=lambda *pair: acknowledged.append(pair)))
+    assert acknowledged == [(100, 351), (200, 351), (300, 351), (351, 351)]
+
+
+def test_cutting_the_upload_sends_no_requests_past_the_cut():
+    dev = Device(1000)
+
+    def cut(off, length):
+        if off >= length // 2:
+            raise InterruptedError
+
+    with pytest.raises(InterruptedError):
+        asyncio.run(smp_upload.upload(dev.send, bytes(1000), 2, 3, progress=cut))
+    assert dev.off == 500 and [off for off, _ in dev.calls] == list(range(0, 500, 100))

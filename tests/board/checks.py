@@ -349,3 +349,49 @@ def inference_change(before: list[int], after: list[int], n: int = 5, tol: float
     if abs(a - b) > tol * b:
         return f"inference time changed: median inf_us {b:g} before, {a:g} after ({a / b:.2f}x)"
     return None
+
+
+# MCUboot's log lines (INF level, on the console) around an image swap.
+SWAP_START = "Starting swap using offset algorithm."
+MCUBOOT_JUMP = "Jumping to the first image slot"
+
+
+@dataclass(frozen=True)
+class SwapCut:
+    """A probe reset that landed inside an MCUboot swap, from host-timed console lines.
+
+    `swap_s`: host time of the swap's start line; `boot_s`: of the next boot's first line (the reset's boot);
+    `resumed`: that boot printed the swap start line again before it jumped to the image; `jump_s`: host time
+    of its jump line; `boots`: how many boots there were from the cut boot to the jump (1 unless MCUboot itself
+    rebooted in between).
+    """
+
+    swap_s: float
+    boot_s: float
+    resumed: bool
+    jump_s: float
+    boots: int
+
+
+def swap_cut(timed_lines) -> SwapCut | str:
+    """Did a reset cut the first swap in `timed_lines` ((host time, line) pairs)? A SwapCut, or why not.
+
+    Cut means: after the swap start line, the next line is a boot's first line with no jump line in between
+    (an uninterrupted swap ends with the jump), and a later boot jumps to the image.
+    """
+    lines = list(timed_lines)
+    start = next((i for i, (_t, l) in enumerate(lines) if SWAP_START in l), None)
+    if start is None:
+        return "no swap start line"
+    nxt = next((i for i in range(start + 1, len(lines)) if "*** Booting MCUboot" in lines[i][1] or MCUBOOT_JUMP in lines[i][1]),
+               None)
+    if nxt is None:
+        return "no boot and no jump after the swap start"
+    if MCUBOOT_JUMP in lines[nxt][1]:
+        return f"the swap finished (jump line {lines[nxt][0] - lines[start][0]:.3f} s after its start) before a reset"
+    jump = next((i for i in range(nxt, len(lines)) if MCUBOOT_JUMP in lines[i][1]), None)
+    if jump is None:
+        return "no jump to the image after the cut"
+    resumed = any(SWAP_START in l for _t, l in lines[nxt:jump])
+    boots = sum(1 for _t, l in lines[nxt:jump] if "*** Booting MCUboot" in l)
+    return SwapCut(lines[start][0], lines[nxt][0], resumed, lines[jump][0], boots)

@@ -232,3 +232,41 @@ def test_inference_change_accepts_the_same_speed_and_rejects_a_slowdown():
 def test_inference_change_needs_enough_lines_on_both_sides():
     assert "too few" in checks.inference_change([57800] * 4, [57800] * 5)
     assert "too few" in checks.inference_change([57800] * 5, [])
+
+
+_MCUBOOT = [
+    "*** Booting MCUboot 725d63c9d5bc ***",
+    "I: Starting bootloader",
+    "I: Image index: 0, Swap type: test",
+]
+
+
+def _timed(lines, t0=100.0, dt=0.1):
+    return [(t0 + k * dt, l) for k, l in enumerate(lines)]
+
+
+def test_swap_cut_finds_a_reset_inside_the_swap():
+    lines = _timed(_MCUBOOT + [checks.SWAP_START, " *** Using Zephyr OS build 41d10b597304 ***", *_MCUBOOT[:2],
+                              "I: Primary image: magic=good, swap_type=0x2, copy_done=0x3, image_ok=0x3",
+                              checks.SWAP_START, checks.MCUBOOT_JUMP, "*** Booting Zephyr OS build 41d10b597304 ***"])
+    got = checks.swap_cut(lines)
+    assert got == checks.SwapCut(swap_s=100.3, boot_s=100.5, resumed=True, jump_s=lines[9][0], boots=1), got
+
+
+def test_swap_cut_rejects_a_swap_that_finished_before_the_reset():
+    lines = _timed(_MCUBOOT + [checks.SWAP_START, "I: Bootloader chainload address offset: 0x14000",
+                              checks.MCUBOOT_JUMP, *_MCUBOOT])
+    got = checks.swap_cut(lines)
+    assert isinstance(got, str) and got.startswith("the swap finished"), got
+
+
+def test_swap_cut_needs_a_swap_a_boot_and_a_later_jump():
+    assert checks.swap_cut(_timed(_MCUBOOT)) == "no swap start line"
+    assert checks.swap_cut(_timed(_MCUBOOT + [checks.SWAP_START])) == "no boot and no jump after the swap start"
+    assert checks.swap_cut(_timed(_MCUBOOT + [checks.SWAP_START] + _MCUBOOT)) == "no jump to the image after the cut"
+
+
+def test_swap_cut_reports_a_boot_that_did_not_resume_the_swap():
+    lines = _timed(_MCUBOOT + [checks.SWAP_START] + _MCUBOOT[:2] + [checks.MCUBOOT_JUMP])
+    got = checks.swap_cut(lines)
+    assert isinstance(got, checks.SwapCut) and got.resumed is False and got.boots == 1
