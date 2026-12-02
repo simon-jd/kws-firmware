@@ -699,10 +699,10 @@ def test_a_renamed_breakpoint_parameter_fails(guide, repo):
 def test_unrelated_static_cannot_supply_a_breakpoint_parameter(guide, repo):
     # seq is also a static in producer_timer.c. Renaming ring.c's parameter must invalidate all three uses.
     path = "lib/kwscore/src/ring.c"
-    signature = "void kws_ring_produce_drop(struct kws_ring *r, uint32_t seq)"
-    start, tail = repo[path].split(signature)
-    body, end = tail.split("\n}", 1)
-    src = {**repo, path: start + re.sub(r"\bseq\b", "frame_number", signature + body) + "\n}" + end}
+    definition = re.search(r"\bkws_ring_produce_drop\s*\([^)]*\)\s*\{.*?^\}", repo[path], re.S | re.M)
+    assert definition, "missing kws_ring_produce_drop definition"
+    renamed = re.sub(r"\bseq\b", "frame_number", definition.group())
+    src = {**repo, path: _swap(repo[path], definition.group(), renamed)}
     problems = gdb_expression_problems(guide, src)
     for command in ("dprintf kws_ring_produce_drop,", "print seq`", "break kws_ring_produce_drop if seq =="):
         assert any(command in p for p in problems), (command, problems)

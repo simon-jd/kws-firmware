@@ -147,13 +147,23 @@ saved log before running `kwshost check`. A periodic S line can precede the end 
 empty. Comparing that old `rx` with `N` would count later arrivals as transport loss.
 
 If the final `rx` is below `N`, record the deficit at that observation time and investigate pending input and
-receiver errors. If you cannot get a final snapshot, omit `--sent` and leave transport loss undetermined.
-The manual `frdm-stream-vcom` run has no shell and may never print another periodic S line after the last frame.
-Use its harness test for a counted run. The harness can send extra frames to reach a periodic S line;
-include those in the total and compare its logged final `rx` and `lvl`.
+receiver errors. Only enter an exact loss in section 6 if you can account for all arrivals through the end of the
+run. Without that evidence, keep the raw counts and omit `--sent` from the comparison.
+
+**VCOM without a shell.** On `frdm-stream-vcom` you cannot request stats. A manual send has zero extra frames
+and can finish between two periodic S lines. In the harness log, the `2x: sent` note gives the initial count
+and the extra frames sent at 1x. Add them to get the total. Record all three numbers and the last observed
+S line's `rx` and `lvl`.
+
+- If `rx` equals the total and `lvl=0`, the snapshot accounts for the whole send, including the extra frames.
+  Enter zero transport loss for that run.
+- The harness can also stop after five rounds of extra frames and print “final S line” using an older snapshot.
+  An empty ring at that snapshot, a passing test, or `CHECK OK` can all occur while later arrivals are missing
+  from the log. If the counts do not reconcile, leave exact transport loss blank and run `kwshost check` without
+  `--sent`. A separate receive count covering the end of input is needed to measure the loss in that case.
 
 ```bash
-# (board) frdm-stream only, after the final snapshot in run-before.log
+# (board) frdm-stream, after confirming the snapshot covers the whole send in run-before.log
 read -rp 'Frame count printed by send: ' N
 (cd host && python -m kwshost check --log ../run-before.log --sent "$N")
 # (board) the harness version: 10 s at 2x, then the accounting checks
@@ -182,7 +192,8 @@ sleep 1.5
 ```
 
 Back in terminal 1, type `kws stats` after the sender finishes and repeat it as described under **Final snapshot**
-above. In terminal 2, compare the checker's `last S:` counters with that final reply:
+above. In terminal 2, compare the checker's `last S:` counters with that final reply. Use the count below when
+the snapshot covers the whole send. If frames may still be arriving, omit `--sent` and its argument.
 
 ```bash
 # (QEMU) terminal 2
@@ -385,8 +396,9 @@ Work from the counters first and confirm with one stop. These are the questions;
 1. **Where is the hole?** R lines with `gap=1`, `lost` growing in the S lines, `gap_windows` in `kwshost check`. A
    watch on `'consumer.c'::sched.st.lost_seq` stops at the first counted hole: at that stop `next_seq` still holds
    the first missing seq, and the `seq` argument of `kws_sched_on_frame` is the first frame after the hole.
-2. **Did the device receive those frames?** Compare the stream sender's count with `rx` in the final snapshot from
-   section 3.3. A change in `rx_ovr` shows bytes lost at the receive buffer. A change in `wire.crc` shows a CRC
+2. **Did the device receive those frames?** Compare the total sent with the observed `rx` using section 3.3.
+   If a VCOM capture ends on an older S line, that difference alone cannot locate a missing frame.
+   A change in `rx_ovr` shows bytes lost at the receive buffer. A change in `wire.crc` shows a CRC
    failure. If `rx_bad` grew, also inspect `wire.proto`, `wire.size`, `wire.cobs` and `wire.overrun` for the other
    decoder rejections. A break on `kws_ring_produce_commit` or `kws_ring_produce_drop` with `seq == <first missing
    seq>` (for `commit`, test `r->slots[r->head & r->mask].seq`) shows whether the producer ever handled it.
@@ -411,9 +423,9 @@ moment.
 - Earlier board runs of the same tests, with their logs, are in `docs/results/m2.md` ("Slow consumer") and
   `docs/results/m1.md` (the stream at 2x). They record the board's counters under this overload, so read them after
   the episode, as a third column to compare with.
-- For two manual stream captures with a shell, take the final snapshot from section 3.3 in **each** run. Add
-  `--sent N` to each check below using that run's sender count. For timer input, or a manual stream capture
-  without a final snapshot, run the checks as shown and leave transport loss blank.
+- Apply section 3.3 to **each** stream log separately. Use `--sent N` with that run's total only when the last S
+  accounts for the end of input. For an inconclusive VCOM run, keep the initial and extra sends and the observed
+  counters alongside the other run's figures. Leave its exact loss cell blank. Timer input also leaves that cell blank.
 
 ```bash
 cd host
@@ -434,6 +446,8 @@ python -m kwshost report --log ../run-after.log --title after
 | input (clip, rate, `kws inject` value, hold) | | |
 | first and last missing seq | | |
 | where the first missing frame was last seen (stop, `bt`) | | |
-| `rx`, `drop`, `lost`, transport loss, `rx_bad`, `rx_ovr` | | |
+| stream frames sent (initial, extra, total) | | |
+| last S observed (`rx`, `lvl`, `drop`, `lost`, `rx_bad`, `rx_ovr`) | | |
+| exact transport loss and the observation that establishes it | | |
 | `skip`, `miss`, `rep_lost`, `hwm` | | |
 | `kwshost check` result, `gap_windows`, latency P99 | | |
