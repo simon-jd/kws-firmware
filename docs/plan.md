@@ -331,8 +331,9 @@ As built:
   program the clip with the first flash of a session; `--no-flash-clip` skips it), `--no-flash`, `--duration`,
   `--qemu <build dir>`. The board's console logs go to `docs/results/<mN>/<stamp>-<test>.log`
   (stamp = session start, UTC, `YYYY-MM-DDTHHMMSSZ`; `-2`, `-3` when the name is taken).
-- `scripts/flash.sh [-r runner] [--clip] <dir> | --clip-only | --reset`. The clip goes to the audio partition
-  (0x194000) with pyocd/LinkServer, because `west flash` does not program it. Fails fast with no probe.
+- `scripts/flash.sh [-r runner] [--clip] <dir> | --clip-only [dir] | --reset`. The clip goes to the audio partition
+  at the address in that build's zephyr.dts (`--clip-only` defaults to `build/app-frdm-mcuboot`), with
+  pyocd/LinkServer, because `west flash` does not program it. Fails fast with no probe.
 - `scripts/board-detect.sh`: exit 0 ready, 2 absent, 3 blocked; prints the udev rule when blocked. The pyocd
   MCXN947 pack (NXP.MCXN947_DFP 26.09.00) is installed.
 - Tests: m0 banner/first results/reset; m1 timer path, stream path, 2x stress; m2 timing + labels, features vs

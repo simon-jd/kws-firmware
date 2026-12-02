@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Flash the FRDM-MCXN947 through the on-board MCU-Link.
 #   bash scripts/flash.sh [-r pyocd|linkserver] [--clip] <build dir>   west flash (sysbuild: MCUboot + signed app)
-#   bash scripts/flash.sh [-r pyocd|linkserver] --clip-only               only the known clip -> audio partition
+#   bash scripts/flash.sh [-r pyocd|linkserver] --clip-only [build dir]  only the known clip -> audio partition
 #   bash scripts/flash.sh [-r pyocd|linkserver] --reset                   reset, no programming
-# The clip (app/audio/clip.bin, raw int16) lives in the 'audio' partition at 0x194000, outside every image
-# slot: flash it once (--clip); images never overwrite it. Log: build/logs/flash.log.
+# The clip (app/audio/clip.bin, raw int16) lives in the 'audio' partition. --clip and --clip-only take its
+# address from that build's zephyr.dts (scripts/lib/clip_addr.sh). --clip-only defaults to build/app-frdm-mcuboot.
+# Images never overwrite the clip. Log: build/logs/flash.log.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 . scripts/env.sh
+. scripts/lib/clip_addr.sh
 
 runner=pyocd clip=0 clip_only=0 reset=0 dir=
 while [ $# -gt 0 ]; do
@@ -21,9 +23,12 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-CLIP_ADDR=0x194000
+# KWS_PYOCD / KWS_WEST select the programmer commands (defaults: pyocd, west).
+pyocd_bin=${KWS_PYOCD:-pyocd}
+west_bin=${KWS_WEST:-west}
 TARGET=mcxn947                    # pyocd target (pack: pyocd pack install mcxn947)
 LS_DEVICE=MCXN947:FRDM-MCXN947    # LinkServer device:board
+DEFAULT_CLIP_BUILD=build/app-frdm-mcuboot
 log=build/logs/flash.log
 mkdir -p build/logs
 : > "$log"
@@ -31,20 +36,36 @@ mkdir -p build/logs
 run() { echo "+ $*" >> "$log"; "$@" >> "$log" 2>&1; }
 
 flash_clip() {
+  local addr
+  if ! addr=$(kws_clip_addr "$dir" 2>>"$log"); then
+    [ -s "$log" ] && tail -n 1 "$log" >&2
+    return 1
+  fi
+  addr=${addr//[[:space:]]/}
+  case "$addr" in
+    0x[0-9a-fA-F]*) ;;
+    *) echo "clip address: '$addr' is not a hex flash address" >>"$log"
+       echo "clip address: '$addr' is not a hex flash address" >&2
+       return 1 ;;
+  esac
   case "$runner" in
-    pyocd) run timeout 300 pyocd flash --no-wait -t "$TARGET" --base-address "$CLIP_ADDR" app/audio/clip.bin ;;
-    linkserver) run timeout 300 LinkServer flash "$LS_DEVICE" load --addr "$CLIP_ADDR" app/audio/clip.bin ;;
+    pyocd) run timeout 300 "$pyocd_bin" flash --no-wait -t "$TARGET" --base-address "$addr" app/audio/clip.bin ;;
+    linkserver) run timeout 300 LinkServer flash "$LS_DEVICE" load --addr "$addr" app/audio/clip.bin ;;
     *) echo "unknown runner $runner"; return 2 ;;
   esac
 }
 
 do_reset() {
   case "$runner" in
-    pyocd) run timeout 60 pyocd reset --no-wait -t "$TARGET" ;;
+    pyocd) run timeout 60 "$pyocd_bin" reset --no-wait -t "$TARGET" ;;
     linkserver) run timeout 60 LinkServer flash "$LS_DEVICE" reset ;;
     *) echo "unknown runner $runner"; return 2 ;;
   esac
 }
+
+if [ "$clip_only" = 1 ] && [ -z "$dir" ]; then
+  dir=$DEFAULT_CLIP_BUILD
+fi
 
 rc=0
 if [ "$reset" = 1 ]; then
@@ -52,9 +73,9 @@ if [ "$reset" = 1 ]; then
 elif [ "$clip_only" = 1 ]; then
   flash_clip || rc=1
 else
-  [ -n "$dir" ] || { echo "usage: flash.sh [-r runner] [--clip] <build dir> | --clip-only | --reset"; exit 2; }
+  [ -n "$dir" ] || { echo "usage: flash.sh [-r runner] [--clip] <build dir> | --clip-only [build dir] | --reset"; exit 2; }
   if [ "$clip" = 1 ]; then flash_clip || rc=1; fi
-  [ "$rc" = 0 ] && { run timeout 600 west flash -d "$dir" -r "$runner" || rc=1; }
+  [ "$rc" = 0 ] && { run timeout 600 "$west_bin" flash -d "$dir" -r "$runner" || rc=1; }
 fi
 if [ "$rc" = 0 ]; then echo "flash OK ($runner)"; else echo "flash FAILED ($runner): tail of $log:"; tail -15 "$log"; fi
 exit "$rc"
