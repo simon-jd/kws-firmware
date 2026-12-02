@@ -327,3 +327,48 @@ def test_not_pending_prints_the_state_it_read(tmp_path):
     result, _calls, _port = _run(tmp_path, ["upgrade", str(build)], state)
     assert result.returncode != 0
     assert "pending=False" in result.stderr and HASH.hex().upper() in result.stderr, result.stderr
+
+
+# M3's interrupted-upgrade tests drive the steps of `upgrade` one at a time: `upload` alone (the probe resets the
+# board part way through it), `test` (mark for test and check pending, no reset: the reset comes from the test, so
+# that it can watch MCUboot's swap), and `erase` (slot 1, a flash operation on its own).
+def test_upload_only_uploads(tmp_path):
+    build, image = _build(tmp_path)
+    result, calls, port = _run(tmp_path, ["upload", str(build)], _state("multi"))
+    assert result.returncode == 0, result.stderr
+    assert [_parse(argv)[0] for argv in calls] == [["image", "upload", str(image)]]
+    _assert_transport(calls, port)
+
+
+def test_upload_needs_the_signed_image(tmp_path):
+    result, calls, _port = _run(tmp_path, ["upload", str(tmp_path / "missing")], _state("multi"))
+    assert result.returncode == 2
+    assert "zephyr.signed.bin missing" in result.stderr
+    assert calls == []
+
+
+def test_test_marks_for_test_checks_pending_and_does_not_reset(tmp_path):
+    build, _image = _build(tmp_path)
+    result, calls, port = _run(tmp_path, ["test", str(build)], _state("multi"))
+    assert result.returncode == 0, result.stderr
+    assert [_parse(argv)[0] for argv in calls] == [
+        ["image", "state-write", HASH.hex()],
+        ["image", "state-read"],
+    ]
+    _assert_transport(calls, port)
+
+
+def test_test_fails_when_the_image_is_not_pending(tmp_path):
+    build, _image = _build(tmp_path)
+    state = _state("multi", our_pending="False", other_pending="True")
+    result, calls, _port = _run(tmp_path, ["test", str(build)], state)
+    assert result.returncode != 0
+    assert f"smp: uploaded image {HASH.hex()} is not pending" in result.stderr
+    assert not any(_parse(argv)[0] == ["os", "reset"] for argv in calls)
+
+
+def test_erase_erases_slot_1(tmp_path):
+    result, calls, port = _run(tmp_path, ["erase"], _state("multi"))
+    assert result.returncode == 0, result.stderr
+    assert [_parse(argv)[0] for argv in calls] == [["image", "erase", "1"]]
+    _assert_transport(calls, port)
