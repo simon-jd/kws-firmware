@@ -396,9 +396,9 @@ As run (details and logs in `docs/results/m0.md`):
 - Started from flash with resets only (pyocd's default reset and nRESET); no true unplug yet. After one by hand,
   `board-test.sh ... --attach` checks the running image without flashing or resetting, and passes only if the image
   started when the probe's VCOM enumerated on the host (a reset fails it).
-- CDC ACM box open: no CDC device enumerates on the host (most likely the high-speed USB1 connector is not cabled);
-  the VCOM fallback image runs at 921600 Bd, but `kwshost throughput` has no `--baud` yet (refactor step P25), so no
-  throughput number.
+- CDC ACM box open: no CDC device enumerates on the host (most likely the high-speed USB1 connector is not cabled).
+  The VCOM fallback carries 91,451 B/s at 921600 Bd with no loss, and up to 193,857 B/s at 2,000,000 Bd; 3,000,000 Bd
+  overflows the firmware's byte ring. While bytes arrive at line rate the inference thread does not run.
 - An erased audio partition does not fault the timer image: its banner says `clip=d1ee8a12` (CRC-32 of 0xFF bytes).
 
 ### Task 10: Milestone 1 — both input paths with accounting [board]

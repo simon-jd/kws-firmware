@@ -1,0 +1,23 @@
+# 10:53:47Z build: scripts/build.sh frdm-stream-vcom's west build into build/app-frdm-stream-vcom-1500000, plus an overlay '&flexcomm4_lpuart4 { current-speed = <1500000>; };'
+# 10:54:37Z build exit 0; zephyr.dts current-speed of lpuart4: current-speed = < 0x16e360 >;             /* in build/vcom-baud/1500000.overlay:2 */
+# 10:54:37Z flash: bash scripts/flash.sh build/app-frdm-stream-vcom-1500000
+# 10:54:47Z flash exit 0 (1 programmer calls, 0 flash init timeouts)
+# 10:54:47Z VCOM throughput: console ttyACM0 at 1500000 Bd, image build/app-frdm-stream-vcom* (checkout a6a523384860)
+# 10:54:47Z reset (scripts/flash.sh --reset)
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=a6a523384860 slot=-1 img=none clk=150000000 model=6d36665f clip=none slots=32
+KWS I stream=ready
+# 10:54:50Z reset exit 0
+# 10:54:50Z stream ready: True
+# 10:54:50Z $ python -m kwshost throughput --port ttyACM0 --baud 1500000 --seconds 10
+# 10:55:00Z kwshost: throughput frames=4337 bytes_per_s=146577 need=64000 need_1x=33900 headroom=2.29x
+# 10:55:00Z kwshost exit 0
+KWS R w=118 seq=1279 top=0 lbl=_silence_ score=127 t_last=4054597 t_res=11243249 inf_us=57763 gap=1 miss=1
+KWS R w=121 seq=1317 top=0 lbl=_silence_ score=127 t_last=4142343 t_res=11309811 inf_us=57775 gap=1 miss=1
+KWS R w=122 seq=1319 top=0 lbl=_silence_ score=127 t_last=4146905 t_res=11368260 inf_us=57776 gap=1 miss=1
+KWS R w=133 seq=1435 top=0 lbl=_silence_ score=127 t_last=4413074 t_res=11449180 inf_us=57775 gap=1 miss=1
+KWS R w=135 seq=1456 top=0 lbl=_silence_ score=127 t_last=4462687 t_res=11511708 inf_us=57775 gap=1 miss=1
+KWS R w=159 seq=1698 top=0 lbl=_silence_ score=127 t_last=5021922 t_res=11592239 inf_us=57776 gap=1 miss=1
+KWS R w=160 seq=1700 top=0 lbl=_silence_ score=127 t_last=5027066 t_res=11650687 inf_us=57775 gap=1 miss=1
+# 10:55:03Z last S: none
+# vcom_throughput exit 0
