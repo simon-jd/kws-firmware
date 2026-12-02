@@ -457,8 +457,9 @@ As run (details and logs in `docs/results/m1.md`):
     stride) of its window's last frame, so at most one stride of frames was queued behind that window; the ten
     windows stand for "no more misses". Latency still above the pre-inject level does not count.
   - `host_recovery_s` (host clock): from sending `kws inject 0` to the arrival of the first S line with `lvl` ≤ one
-    stride and no new miss or drop since the S line before it (frames received in between). It starts before the
-    injected delay has ended, and it ends only once a whole interval between two S lines has had no miss.
+    stride and no new miss or drop since the S line before it (more frames received in between than that S line
+    shows queued). It starts before the injected delay has ended, and it ends only once a whole interval between
+    two S lines has had no miss.
 - [x] `docs/results/m2.md` + one-page design trade-offs draft. Commit `h2: milestone 2 real-time measurements`.
 - [x] The on-board debugging episode is *not* done here (Task 14).
 
@@ -469,8 +470,8 @@ As run (details and logs in `docs/results/m2.md`; firmware `3cc1d38`, `SystemCor
 - Peak RAM: 82,888 B static (link map), arena 23,028 of 32,768 B in use, stack watermarks read with the kernel
   shell's `kernel thread stacks` (smallest margin: the shell's, 968 B unused); at most 64.3 K ever written.
 - Slow consumer 50/120/250 ms: skips only at 50 and 120 ms, ring drops at 250 ms, `lost == drop` once drained,
-  `rep_lost 0`; `recovery_ms` 0.0 / 0.0 / 120.8 ms. The skip rule needs a ring larger than `KWS_SKIP_BACKLOG`
-  (an 8-slot ring recovered in 1.1–1.3 s); the build now checks it.
+  `rep_lost 0`; `recovery_ms` 0.0 / 0.0 / 120.8 ms. The skip rule needs `KWS_SKIP_BACKLOG` below
+  `KWS_RING_SLOTS - 1` (an 8-slot ring recovered in 1.1–1.3 s); the build now checks it.
 
 ### Task 12: Milestone 3 — upgrade and recovery [board]
 
