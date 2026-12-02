@@ -111,14 +111,31 @@ Task 11).
 
 ### 3.2 Timer path by hand
 
-Type on the console (the same sequence as the harness, at your own pace):
+Start from a fresh timer boot. Save the first S line and an R line before enabling the extra sleep:
 
 ```
-kws stats          # baseline S line
-kws inject 250     # each inference now takes inf_us + 250 ms; a window closes every 100 ms
-kws stats          # after 10 to 30 s: the loaded state
+kws stats
+```
+
+Enable the 250 ms sleep, then wait 10 to 30 seconds. A window closes every 100 ms. Each loaded R line's
+`inf_us` already includes the sleep. Compare it with the pre-injection R line in microseconds.
+
+```
+kws inject 250
+```
+
+Request the loaded S line. Wait for the reply before turning the sleep off:
+
+```
+kws stats
 kws inject 0
-kws stats          # repeat until lvl <= 10, drop and miss unchanged, rx up by more than lvl since the last S line
+```
+
+Sample again until two consecutive S lines have unchanged `drop` and `miss`, the later `lvl` is at most 10,
+and the increase in `rx` exceeds that later `lvl`:
+
+```
+kws stats
 ```
 
 ```bash
@@ -327,7 +344,9 @@ Static names are qualified with their file in gdb (`'consumer.c'::sched`); the t
 
 ### 4.6 Debugger
 
-Connect:
+Choose one connection method. For a separate server and client, source `scripts/env.sh` in both terminals,
+start the server in the first, then run GDB in the second. With the default pyOCD settings the server exits
+when its last client disconnects. Run the server command again before reconnecting.
 
 ```bash
 # (board) attach to the running image without flashing or resetting it
@@ -335,12 +354,12 @@ west attach -d build/app-frdm-mcuboot --domain app -r pyocd
 west attach -d build/app-frdm -r linkserver
 # (board) flash, then debug
 west debug -d build/app-frdm -r pyocd
-# (board) server and client in two terminals; the server stays up between gdb connections
-west debugserver -d build/app-frdm -r pyocd                      # GDB server on port 3333 (pyOCD and LinkServer)
-arm-zephyr-eabi-gdb build/app-frdm/zephyr/zephyr.elf -ex 'target remote :3333'
+# (board) separate pyOCD server and client
+west debugserver -d build/app-frdm -r pyocd
+"$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb" build/app-frdm/zephyr/zephyr.elf -ex 'target remote :3333'
 # (QEMU) QEMU starts halted with its gdbstub on port 1234
 west build -d build/app-qemu-m33 -t debugserver_qemu
-arm-zephyr-eabi-gdb build/app-qemu-m33/zephyr/zephyr.elf -ex 'target remote :1234'
+"$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb" build/app-qemu-m33/zephyr/zephyr.elf -ex 'target remote :1234'
 ```
 
 Breakpoints and watchpoints. The last column says what happened when each was tried on QEMU's gdbstub with a live
@@ -367,29 +386,62 @@ To stop on one particular frame, add a condition, for example `break kws_ring_pr
 of a conditional breakpoint, or of one with an ignore count, still halts the core while gdb evaluates it, so on a
 path that runs 100 or more times a second it slows the target down.
 
-Useful prints:
+To trace the first missing frame, start a fresh run. Halt before enabling the timer overload or sending the
+stream clip. Use an unused GDB log filename for each run. Arm both producer probes and the consumer watch
+together, then resume:
+
+```
+set logging file producer-before.txt
+set logging enabled on
+dprintf kws_ring_produce_commit,"commit seq=%u\n",r->slots[r->head & r->mask].seq
+dprintf kws_ring_produce_drop,"drop seq=%u drop=%u\n",seq,r->drop
+watch 'consumer.c'::sched.st.lost_seq
+continue
+```
+
+Apply the overload from the console or sender. At the first increase in `lost_seq`, save the stack and the
+missing range as described in section 5. Keep the producer output leading up to that stop with the same run.
+
+At a stop after ring initialization, inspect the ring, its level, the scheduler, the injection delay and
+the report queue. The scheduler's `inflight_seq` refers to the active inference only while `inflight` is set.
 
 ```
 print kws_ring
-print kws_ring.head - kws_ring.tail                              # ring level
-print kws_ring.slots[kws_ring.tail & kws_ring.mask].seq          # oldest queued frame
-print kws_ring.slots[(kws_ring.head - 1) & kws_ring.mask].seq    # newest queued frame
-print kws_ring.slots[kws_ring.tail & kws_ring.mask].t_rx         # its commit time, in cycles
-print kws_ring.slots[kws_ring.tail & kws_ring.mask].flags        # 1: stream path, 0: timer path
-print 'producer_timer.c'::seq                                    # the next seq the timer will stamp
+print kws_ring.head - kws_ring.tail
 print 'consumer.c'::sched.st
-print 'consumer.c'::sched.inflight_seq                           # last frame of the window being inferred
+print 'consumer.c'::sched.inflight_seq
 print inject_ms
 print report_q.used_msgs
+```
+
+When the ring level is positive, read the oldest and newest queued sequences, then the oldest frame's commit
+time in cycles and its input flag (1 for stream, 0 for timer):
+
+```
+print kws_ring.slots[kws_ring.tail & kws_ring.mask].seq
+print kws_ring.slots[(kws_ring.head - 1) & kws_ring.mask].seq
+print kws_ring.slots[kws_ring.tail & kws_ring.mask].t_rx
+print kws_ring.slots[kws_ring.tail & kws_ring.mask].flags
+```
+
+On the timer image, inspect the producer's sequence counter. The timer increments it at the end of each tick:
+
+```
+print 'producer_timer.c'::seq
+```
+
+On the stream image, inspect the decoder and the receive byte-ring overrun count:
+
+```
 print wire
 print 'producer_stream.c'::rx_ovr
 ```
 
 Cautions:
 
-- A stop halts the core but not the outside world. On the stream path the host keeps sending, and what arrives
-  during the stop can be lost before it reaches the ring; that loss comes from the stop, not from the run. Treat the
-  first stop, and what memory held at that moment, as the evidence. For running counts use `dprintf` or the S lines.
+- The host keeps sending while the core is halted. Even a `dprintf` that resumes automatically can change timing
+  and cause receive loss on the stream path. Use the trace to locate events in that run. Collect the timing
+  and accounting comparison in separate runs with the debugger detached.
 - The core has only a few hardware watchpoint comparators; use one or two watchpoints at a time (gdb reports when it
   cannot insert one).
 - The images are built for size (Zephyr's default, `CONFIG_SIZE_OPTIMIZATIONS=y` in the build's `zephyr/.config`).
@@ -399,7 +451,7 @@ Cautions:
 
 ## 5. Receive, queue or inference?
 
-Work from the counters first and confirm with one stop. These are the questions; the answers come from the run.
+Use the counters to find a gap. For per-frame evidence, arm the trace in section 4.6 before applying the overload.
 
 1. **Where is the input hole?** Look for an increase in `lost` between S lines. R lines with `gap=1` identify
    reported windows that overlap a hole. In a fresh run, a watch on `'consumer.c'::sched.st.lost_seq` stops at
@@ -409,10 +461,15 @@ Work from the counters first and confirm with one stop. These are the questions;
    If a VCOM capture ends on an older S line, that difference alone cannot locate a missing frame.
    A change in `rx_ovr` shows bytes lost at the receive buffer. A change in `wire.crc` shows a CRC
    failure. If `rx_bad` grew, also inspect `wire.proto`, `wire.size`, `wire.cobs` and `wire.overrun` for the other
-   decoder rejections. A break on `kws_ring_produce_commit` or `kws_ring_produce_drop` with `seq == <first missing
-   seq>` (for `commit`, test `r->slots[r->head & r->mask].seq`) shows whether the producer ever handled it.
-3. **Did they enter the ring?** `drop` and the range `dfirst`..`dlast` against the missing seqs, `hwm` against
-   `slots=`, `lvl` at the time; `dprintf` on `kws_ring_produce_drop` lists every dropped seq to compare with the hole.
+   decoder rejections. Look up the first missing seq in the producer output **preceding the consumer stop in
+   the same run**, within the same stream segment. A matching commit or drop records that the producer saw it.
+   Without an entry or other direct evidence, record its upstream fate as unknown. A breakpoint set after
+   the consumer stop can only observe later events. When using
+   a previous run's seq for a conditional breakpoint, first confirm the new run has a hole at that seq before
+   using the hit to explain the hole. Replaying the same clip can produce a different first missing seq.
+3. **Did they enter the ring?** For each missing seq, look for its commit or drop entry. Compare the entries with
+   `drop`, `dfirst`, `dlast`, `hwm`, `slots=` and the observed `lvl`. The first and last drops bound a range;
+   an individual frame inside that range needs its own evidence.
 4. **Has the consumer reached the frame after the last drop?** On the timer path, take two adjacent S lines
    from one run with no reset. If `drop` is unchanged and the increase in `rx` exceeds the later `lvl`, compare
    the later `lost` and `drop`. At least one frame accepted since the earlier snapshot has passed through the FIFO.
@@ -427,11 +484,12 @@ Work from the counters first and confirm with one stop. These are the questions;
    for report-queue timeouts and check the console capture for missing or malformed lines. The firmware reads
    `rep_lost` at print time and it counts all message types, so record an individual window's cause as unknown
    until a trace identifies it. Use `kws_sched_decide` to observe the run/skip decision for a particular window.
-   For a late result, compare `t_res - t_last` with the 100 ms deadline and use `inf_us` to see how much of
-   that interval the inference took.
+   For a late result, compare `t_res - t_last` (microseconds) with 100,000. The same R line's `inf_us`
+   measures the inference interval including any injected sleep. Compare with a pre-injection R line to see
+   how much the interval grew.
 
-Write down, for the first missing frame, the last place it was seen (the stop and its `bt`) and the counters at that
-moment.
+Write down the first missing seq, its last observed producer event (or unknown), and the consumer's `bt` and
+counters at the stop.
 
 ## 6. After a fix: rerun the same audio and compare
 
@@ -465,7 +523,7 @@ python -m kwshost report --log ../run-after.log --title after
 | V line `git=`, `slots=`, `clip=` | | |
 | input (clip, rate, `kws inject` value, hold) | | |
 | first and last missing seq | | |
-| where the first missing frame was last seen (stop, `bt`) | | |
+| producer entry for the first missing seq, consumer stop and `bt` from that run (unknown if unobserved) | | |
 | stream frames sent (initial, extra, total) | | |
 | last S observed (`rx`, `lvl`, `drop`, `lost`, `rx_bad`, `rx_ovr`) | | |
 | exact transport loss and the observation that establishes it | | |

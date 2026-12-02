@@ -389,7 +389,7 @@ def _gdb_commands(guide: str) -> list:
         cmds += [(ctx, c) for c in _ticked(row[2]) if c.startswith("print ")]
     for block in _code_blocks(guide):
         for line in block.splitlines():
-            line = line.split("  #")[0].strip()
+            line = line.strip()
             if re.match(r"(print|watch|break|tbreak|dprintf) ", line):
                 cmds.append((None, line))
     prose = re.sub(r"^```[a-z]*\n.*?^```", "", guide, flags=re.M | re.S)
@@ -560,6 +560,15 @@ def test_guide_host_commands_exist(guide, repo):
 
 def test_guide_board_tests_exist(guide, repo):
     assert not board_test_problems(guide, repo), board_test_problems(guide, repo)
+
+
+@pytest.mark.parametrize("prefixes", [("kws ",), ("print ", "watch ", "break ", "tbreak ", "dprintf ")],
+                         ids=["firmware-console", "gdb"])
+def test_literal_commands_have_no_trailing_annotations(guide, prefixes):
+    lines = [line.strip() for block in _code_blocks(guide) for line in block.splitlines()
+             if line.strip().startswith(prefixes)]
+    assert lines, "expected literal commands in the guide"
+    assert not [line for line in lines if re.search(r"\s+#", line)]
 
 
 def test_guide_gdb_variables_exist(guide, repo):
