@@ -310,7 +310,7 @@ ZTEST(kws_sched, test_skip_then_recover)
 	zassert_true(max_backlog_p2 <= STRIDE, "backlog drained (%u)", max_backlog_p2);
 	zassert_equal(s.st.proc, rs.released);
 	zassert_equal(s.st.lost_seq, rs.drop, "every ring drop shows up as a sequence hole");
-	zassert_true(s.st.win_miss > 0, "300 ms inference misses the 100 ms deadline");
+	zassert_true(s.st.win_miss > 0, "400 ms inference misses the 100 ms deadline");
 }
 
 ZTEST(kws_sched, test_stats_invariant)
