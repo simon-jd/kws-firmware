@@ -126,6 +126,29 @@ def stack_usage(lines) -> dict[str, dict]:
     return got
 
 
+def read_stacks(con, names, tries: int = 5, wait: float = 10.0) -> dict[str, dict]:
+    """Ask `kernel thread stacks` until every stack in `names` has a clean line, at most `tries` times.
+
+    The report thread prints R and S lines while the shell prints the reply, so a reply line can be cut by one (the
+    two share the UART). A cut line is not taken (stack_usage). Each request waits up to `wait` seconds for the
+    interrupt stack's line, which comes last, then half a second more. A later reading replaces an earlier one: a
+    watermark only falls, so the newest is still a watermark of this boot.
+    """
+    stacks: dict[str, dict] = {}
+    for _ in range(tries):
+        start = len(con.lines)
+        con.command("kernel thread stacks")
+        try:
+            con.read_until(lambda l: "IRQ 00" in l and "real size" in l, timeout=wait)
+        except TimeoutError:
+            pass
+        con.collect(min(0.5, wait))
+        stacks.update(stack_usage(con.lines[start:]))
+        if all(n in stacks for n in names):
+            break
+    return stacks
+
+
 def stack_errors(stacks: dict[str, dict], names) -> list[str]:
     """Every name in `names` has a stack line, and no stack (listed or not) has run out (unused 0)."""
     errs = [f"no stack line for {n}" for n in names if n not in stacks]

@@ -157,3 +157,50 @@ def test_stack_errors_name_a_full_or_missing_stack():
     assert checks.stack_errors(got, ["kws_infer", "main"]) == ["no stack line for main"]
     full = dict(got, kws_report={"size": 2048, "unused": 0, "used": 2048})
     assert checks.stack_errors(full, ["kws_report"]) == ["kws_report: no unused stack left (2048 of 2048 B used)"]
+
+
+def _stacks_console(tmp_path, replies):
+    """A Console whose `kernel thread stacks` request queues the next reply (a list of lines)."""
+    import queue
+
+    import kwsboard
+
+    q: queue.Queue = queue.Queue()
+    sent = []
+
+    def write(data: bytes) -> None:
+        sent.append(data)
+        if b"kernel thread stacks" in data and replies:
+            for line in replies.pop(0):
+                q.put(line)
+
+    return kwsboard.Console(q, write, tmp_path / "stacks.log"), sent
+
+
+def test_read_stacks_asks_again_when_a_line_was_cut(tmp_path):
+    """On the board the report thread prints R lines while the shell prints the reply, so a stack line can be cut
+    (2026-12-02T182005Z-test_peak_ram.log: kws_report's line ends in the middle of a KWS R line). Ask again until
+    every stack named has a clean line."""
+    cut = ("0x300086e8 kws_report                       (real size 2048):\tunused 1408\tusage  640 / 2KWS R w=97 "
+           "seq=1069 top=10 lbl=stop score=117 t_last=10734009 t_res=10792522 inf_us=57820 gap=0 miss=0")
+    first = [_STACKS[0], cut, _STACKS[3], _STACKS[5]]
+    second = [_STACKS[0], _STACKS[1], _STACKS[3], _STACKS[5]]
+    con, sent = _stacks_console(tmp_path, [first, second])
+    try:
+        got = checks.read_stacks(con, ["kws_infer", "kws_report", "IRQ 00"], tries=3, wait=0.2)
+    finally:
+        con.close()
+    assert len(sent) == 2
+    assert got["kws_report"] == {"size": 2048, "unused": 1196, "used": 852}
+    assert not checks.stack_errors(got, ["kws_infer", "kws_report", "IRQ 00"])
+
+
+def test_read_stacks_stops_after_its_tries(tmp_path):
+    cut = "0x300086e8 kws_report                       (real size 2048):\tunused 1408\tusage  640 / 2KWS R w=97"
+    con, sent = _stacks_console(tmp_path, [[cut, _STACKS[5]]] * 4)
+    try:
+        got = checks.read_stacks(con, ["kws_report"], tries=2, wait=0.2)
+    finally:
+        con.close()
+    assert len(sent) == 2
+    assert checks.stack_errors(got, ["kws_report"]) == ["no stack line for kws_report"]
