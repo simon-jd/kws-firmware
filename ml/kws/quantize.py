@@ -1,6 +1,6 @@
 """Full-integer (INT8 in/out) post-training quantisation with a representative dataset from the train features.
 
-    uv run --locked --directory ml python -m kws.quantize
+    flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m kws.quantize
 """
 
 from __future__ import annotations

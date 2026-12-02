@@ -1,7 +1,7 @@
 """Accuracy on the official 12-class test set: float, INT8 with Python features, INT8 with the C front end.
 Writes build/ml/eval.json and docs/results/model.md.
 
-    uv run --locked --directory ml python -m kws.evaluate
+    flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m kws.evaluate
 """
 
 from __future__ import annotations
@@ -16,10 +16,10 @@ from . import preload_cuda
 REPRODUCE = [
     "uv run --locked --directory ml python -m kws.data fetch",
     "flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m kws.train",
-    "uv run --locked --directory ml python -m kws.quantize",
+    "flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m kws.quantize",
     "uv run --locked --directory ml python -m kws.export",
     "uv run --locked --directory ml python -m kws.clip",
-    "uv run --locked --directory ml python -m kws.evaluate",
+    "flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m kws.evaluate",
 ]
 REPRODUCE_NOTE = [
     "Training is not bit-for-bit repeatable (the GPU kernels are nondeterministic and op determinism is not "
@@ -86,12 +86,57 @@ def main():
         "fe_max_abs_diff": float(diff.max()),
         "fe_q_exact": float((qa == qc).mean()),
         "fe_q_within1": float((np.abs(qa - qc) <= 1).mean()),
+        "fe_q_values": int(qa.size),
+        "fe_q_differ": int(np.count_nonzero(qa != qc)),
         "confusion_int8_cfe": confusion(y, p_c, len(data.LABELS)).tolist(),
         "tflite_sha256": hashlib.sha256(tfl).hexdigest(),
     }
     (data.OUT / "eval.json").write_text(json.dumps(res, indent=1))
     print("EVAL", json.dumps({k: v for k, v in res.items() if k != "confusion_int8_cfe"}))
     write_report(res, q, d["meta"])
+
+
+def _percent_below_one(frac: float) -> str:
+    """Percent with enough decimals that a share below 1 does not read as 100 %."""
+    for digits in (2, 4, 6, 8, 10, 12):
+        rendered = f"{100 * frac:.{digits}f}"
+        if not rendered.startswith("100"):
+            return f"{rendered} %"
+    return f"{100 * frac:.16f} %"
+
+
+def fe_agreement(res) -> str:
+    """INT8 C-vs-Python agreement. A share below 1 is never printed as 100 %.
+
+    Counts come from `fe_q_values` / `fe_q_differ` when present. An older eval.json has only the
+    shares: the differing count is then `round((1 - share) * n_test * NCOL * NMFCC)`.
+    """
+    from .features import NCOL, NMFCC
+
+    per = NCOL * NMFCC
+    n_test = int(res["n_test"])
+    values = int(res["fe_q_values"]) if "fe_q_values" in res else n_test * per
+    if "fe_q_differ" in res:
+        differ = int(res["fe_q_differ"])
+    else:
+        differ = int(round((1.0 - float(res["fe_q_exact"])) * n_test * per))
+    if differ == 0:
+        text = f"INT8 features all equal ({values:,} values)"
+    else:
+        text = (
+            f"INT8 features equal except {differ:,} of {values:,} values "
+            f"({_percent_below_one(float(res['fe_q_exact']))})"
+        )
+    if "fe_q_within1" not in res:
+        return text
+    within = float(res["fe_q_within1"])
+    if within >= 1.0:
+        return f"{text}, within +-1 LSB {100 * within:.2f} %"
+    w_differ = int(round((1.0 - within) * values))
+    return (
+        f"{text}, within +-1 LSB except {w_differ:,} of {values:,} values "
+        f"({_percent_below_one(within)})"
+    )
 
 
 def write_report(res, q, meta):
@@ -120,8 +165,7 @@ def write_report(res, q, meta):
         "",
         f"- INT8 vs float: {100 * (res['acc_int8_pyfe'] - res['acc_float']):+.2f} pt; "
         f"C vs Python front end: {100 * (res['acc_int8_cfe'] - res['acc_int8_pyfe']):+.2f} pt.",
-        f"- Front-end agreement: max |float diff| {res['fe_max_abs_diff']:.2e}; INT8 features equal "
-        f"{pt(res['fe_q_exact'])}, within +-1 LSB {pt(res['fe_q_within1'])}.",
+        f"- Front-end agreement: max |float diff| {res['fe_max_abs_diff']:.2e}; {fe_agreement(res)}.",
         f"- Model: {q['bytes']} B `.tflite`, sha256 `{res['tflite_sha256']}`, {tr['params']} parameters; ops "
         f"{', '.join(q['ops'])}.",
         f"- Quantisation: input scale {q['input_scale']:.6g} zp {q['input_zero_point']}; output scale "
