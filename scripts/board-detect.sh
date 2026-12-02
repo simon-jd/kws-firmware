@@ -36,6 +36,7 @@ while read -r bus dev; do
 done < <(echo "$usb" | sed -E 's/^Bus ([0-9]+) Device ([0-9]+):.*/\1 \2/')
 
 vcom_serial=""
+vcom_by_id=""
 vcom_path=$(kws_vcom_port)
 if [ -n "$vcom_path" ]; then
   vcom=${vcom_path##*/}
@@ -45,7 +46,11 @@ if [ -n "$vcom_path" ]; then
     hint=$connection_hint
   elif [ -r "$tty" ] && [ -w "$tty" ]; then
     echo "VCOM: $tty ($vcom)"
-    vcom_serial=$(udevadm info --query=property --name="$tty" 2>/dev/null | sed -n 's/^ID_SERIAL_SHORT=//p')
+    vcom_serial=$(udevadm info --query=property --name="$tty" 2>/dev/null | sed -n 's/^ID_SERIAL_SHORT=//p') || vcom_serial=""
+    if [ -z "$vcom_serial" ]; then
+      # udev names the link usb-<ID_SERIAL>-ifNN, optionally followed by -portN.
+      vcom_by_id=${vcom%-if*}
+    fi
   else
     echo "VCOM: $tty NOT accessible (plugdev group, udev rule below?)"
     permission_blocked=1
@@ -58,15 +63,21 @@ stream=$(ls /dev/serial/by-id/ 2>/dev/null | grep -i 'kws-firmware_stream' | hea
 
 # Read each numbered row with its optional board description or exception.
 select_probe() {
-  awk -F '[[:blank:]][[:blank:]]+' -v serial="$vcom_serial" '
+  awk -F '[[:blank:]][[:blank:]]+' -v serial="$vcom_serial" -v by_id="$vcom_by_id" '
+    function matches_port(uid, suffix) {
+      if (serial != "") return ("id:" uid) == ("id:" serial)
+      if (by_id == "") return 1
+      suffix = "_" uid
+      return length(by_id) > length(suffix) && substr(by_id, length(by_id) - length(suffix) + 1) == suffix
+    }
     function finish_row() {
       if (row == "") return
-      if (serial != "" && ("id:" uid) != ("id:" serial)) {
+      if (!matches_port(uid)) {
         if (frdm) other_uid = uid
         return
       }
       if (!frdm) {
-        if (serial != "") vcom_elsewhere = 1
+        if (serial != "" || by_id != "") vcom_elsewhere = 1
         return
       }
       if (selected == "" || (kind == "check" && target != "n/a")) {
@@ -97,6 +108,7 @@ select_probe() {
       finish_row()
       if (selected != "") print kind "\t" selected_uid "\t" selected
       else if (vcom_elsewhere && other_uid != "") print "mismatch\t" other_uid
+      else if (by_id != "" && other_uid != "") print "unmatched\t" other_uid
     }
   '
 }
@@ -124,7 +136,10 @@ if probes=$(timeout 30 "$pyocd_bin" list 2>&1); then  # list does not wait for a
       fi ;;
     mismatch)
       echo "PROBE: FRDM-MCXN947 MCU-Link UID $uid"
-      hint="Selected VCOM $tty ($vcom_serial) belongs to another MCU-Link. Disconnect that board so the FRDM-MCXN947 VCOM ($uid) is selected, then retry." ;;
+      hint="Selected VCOM $tty (${vcom_serial:-$vcom}) belongs to another MCU-Link. Disconnect that board so the FRDM-MCXN947 VCOM ($uid) is selected, then retry." ;;
+    unmatched)
+      echo "PROBE: FRDM-MCXN947 MCU-Link UID $uid"
+      hint="Cannot match selected VCOM $tty ($vcom) to the FRDM-MCXN947 probe ($uid). Check the USB serial link and disconnect other MCU-Link boards, then retry." ;;
     *)
       echo "PROBE: pyocd sees no probe ready for the FRDM-MCXN947 MCU-Link${vcom_serial:+ (VCOM serial $vcom_serial)}"
       [ -z "$probes" ] || sed 's/^/  /' <<< "$probes"

@@ -19,6 +19,10 @@ LSUSB = "Bus 999 Device 999: ID 1fc9:0143 NXP Semiconductors MCU-LINK FRDM-MCXN9
 HEADER = "  #   Probe/Board   Unique ID   Target"
 TARGET = "NXP Semiconductors MCU-LINK FRDM-MCXN947"
 PROBES = f"{HEADER}\n  0   {TARGET}   FAKEUID0   mcxn947"
+TARGET_VCOM = "usb-NXP_MCU-LINK_FRDM-MCXN947_FAKEUID0-if02"
+OTHER_VCOM = "usb-NXP_MCU-LINK_FRDM-MCXN236_OTHER-UID-if02"
+TWO_PROBES = (f"{HEADER}\n  0   NXP MCU-Link FRDM-MCXN236   OTHER-UID   mcxn236\n"
+              f"  1   {TARGET}   FAKEUID0   mcxn947")
 
 
 def _exe(path: Path, body: str) -> None:
@@ -27,27 +31,37 @@ def _exe(path: Path, body: str) -> None:
 
 
 def _detect(tmp_path, groups="kwsuser users", *, usb=LSUSB, access="rw", probes=PROBES, probe_rc=0,
-            vcom_exists=True, vcom_serial="", query_rc=0, query_output="Unique ID:    FAKEUID0"):
+            vcom_exists=True, vcom_serial="", vcom_names=(TARGET_VCOM,), property_rc=0,
+            query_rc=0, query_output="Unique ID:    FAKEUID0"):
     # Run the real entry point with stand-ins for the host's commands and device nodes.
     scripts = tmp_path / "scripts"
     (scripts / "lib").mkdir(parents=True)
     entry = scripts / DETECT.name
     entry.symlink_to(DETECT)
-    (scripts / "lib/vcom.sh").write_text('kws_vcom_port() { echo "$FAKE_VCOM"; }\n')
+    (scripts / "lib/vcom.sh").write_text(
+        'kws_vcom_port() ( . "$VCOM_HELPER"; kws_vcom_port "$FAKE_BY_ID"; )\n'
+    )
+    by_id = tmp_path / "by-id"
+    by_id.mkdir()
     tty = tmp_path / "ttyACM0"
-    if vcom_exists:
-        tty.touch()
+    for number, name in enumerate(sorted(vcom_names)):
+        node = tmp_path / f"ttyACM{number}"
+        if vcom_exists:
+            node.touch()
+        (by_id / name).symlink_to(node)
     (scripts / "env.sh").write_text("""
 lsusb() { [[ "$*" == '-d 1fc9:' ]] && echo "$FAKE_USB"; }
 udevadm() {
-  [[ "$*" == "info --query=property --name=$FAKE_VCOM" && -n "$FAKE_SERIAL" ]] || return 1
-  echo "ID_SERIAL_SHORT=$FAKE_SERIAL"
+  [[ "$*" == "info --query=property --name=$FAKE_VCOM" ]] || return 1
+  (( FAKE_PROPERTY_RC == 0 )) || return "$FAKE_PROPERTY_RC"
+  echo "ID_SERIAL=$FAKE_ID_SERIAL"
+  if [[ -n "$FAKE_SERIAL" ]]; then echo "ID_SERIAL_SHORT=$FAKE_SERIAL"; fi
 }
 id() { [[ "$*" == '-nG' ]] && echo "$FAKE_GROUPS"; }
 ls() { [[ "$1" == /dev/serial/by-id/ ]]; }  # no stream port
 # Model access(2) even when the tests run as root. All other predicates use bash's builtin.
 function [ {
-  if [[ "${2-}" == /dev/bus/usb/999/999 ]]; then
+  if [[ "${2-}" == /dev/bus/usb/999/999 || "${2-}" == /dev/bus/usb/999/998 ]]; then
     case "$1" in
       -e) [[ -n "$FAKE_ACCESS" ]]; return ;;
       -r) [[ "$FAKE_ACCESS" == *r* ]]; return ;;
@@ -75,6 +89,9 @@ case "$1" in
 esac
 """)
     env = dict(os.environ, USER="kwsuser", KWS_PYOCD=str(pyocd), FAKE_VCOM=str(tty), FAKE_USB=usb,
+               VCOM_HELPER=str(ROOT / "scripts/lib/vcom.sh"), FAKE_BY_ID=str(by_id),
+               FAKE_ID_SERIAL=min(vcom_names).removeprefix("usb-").rsplit("-if", 1)[0],
+               FAKE_PROPERTY_RC=str(property_rc),
                FAKE_GROUPS=groups, FAKE_ACCESS=access, FAKE_PROBES=probes, FAKE_RC=str(probe_rc),
                FAKE_SERIAL=vcom_serial, FAKE_CALL=str(tmp_path / "pyocd-called"),
                FAKE_QUERY_ARGS=str(tmp_path / "query-args"), FAKE_QUERY_OUTPUT=query_output,
@@ -280,3 +297,40 @@ def test_selected_vcom_matches_another_listed_board(tmp_path):
     hint = _hint(r.stdout)[0]
     assert all(word in hint for word in ("VCOM", "OTHER-UID", "FRDM-MCXN947", "FAKEUID0")), hint
     assert "udev" not in r.stdout and not (tmp_path / "query-args").exists()
+
+
+@pytest.mark.parametrize("property_rc", [0, 1], ids=["no-short-serial", "query-failed"])
+@pytest.mark.parametrize(("names", "expected"), [
+    ((OTHER_VCOM, TARGET_VCOM), 3),
+    ((TARGET_VCOM,), 0),
+], ids=["other-port-first", "target-port"])
+def test_selected_by_id_port_without_a_short_serial(tmp_path, property_rc, names, expected):
+    usb = LSUSB + "\nBus 999 Device 998: ID 1fc9:0143 NXP MCU-LINK FRDM-MCXN236"
+    r = _detect(tmp_path, usb=usb, probes=TWO_PROBES, vcom_names=names, property_rc=property_rc)
+    assert min(names) in r.stdout
+    assert r.returncode == expected, r.stdout
+    if expected == 0:
+        assert r.stdout.splitlines()[-1] == "READY"
+    else:
+        assert all(word in _hint(r.stdout)[0] for word in ("VCOM", "FRDM-MCXN947", "FAKEUID0"))
+        assert "READY" not in r.stdout and "udev" not in r.stdout
+
+
+@pytest.mark.parametrize("name", [
+    "usb-NXP_MCU-LINK-if02",
+    "usb-NXP_MCU-LINK_FRDM-MCXN947_XFAKEUID0-if02",
+    "usb-NXP_MCU-LINK_FRDM-MCXN947_FAKEUID01-if02",
+])
+def test_unmatched_by_id_port_cannot_use_another_probes_uid(tmp_path, name):
+    r = _detect(tmp_path, probes=PROBES, vcom_names=(name,), property_rc=1)
+    assert r.returncode == 3 and "READY" not in r.stdout, r.stdout
+    assert name in r.stdout and "VCOM" in _hint(r.stdout)[0]
+    assert "FAKEUID0" in _hint(r.stdout)[0] and "udev" not in r.stdout
+
+
+def test_by_id_selects_matching_uid_from_two_boards_of_the_same_model(tmp_path):
+    probes = f"{HEADER}\n  0   {TARGET}   OTHER-UID   mcxn947\n  1   {TARGET}   FAKEUID0   mcxn947"
+    r = _detect(tmp_path, probes=probes, property_rc=1)
+    assert r.returncode == 0 and r.stdout.splitlines()[-1] == "READY", r.stdout
+    chosen = next(line for line in r.stdout.splitlines() if line.startswith("PROBE:"))
+    assert "FAKEUID0" in chosen and "OTHER-UID" not in chosen
