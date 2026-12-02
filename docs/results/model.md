@@ -12,7 +12,7 @@ Features: 49x10 MFCC (512-sample Hann window, 320 hop, 40 mel 20-7600 Hz, log, D
 Targets (docs/plan.md): float >= 92 %; INT8 within 1 pt of float; C front end within 0.5 pt of Python features.
 
 - INT8 vs float: -0.04 pt; C vs Python front end: +0.00 pt.
-- Front-end agreement: max |float diff| 2.98e-04; INT8 features equal 100.00 %, within +-1 LSB 100.00 %.
+- Front-end agreement: max |float diff| 2.98e-04; INT8 features equal except 16 of 2,396,100 values (99.9993 %), within +-1 LSB 100.00 %.
 - Model: 47800 B `.tflite`, sha256 `6d36665ff1a19504ab0972653455cfd74201d52130a11874909b299b6c52fb6e`, 24332 parameters; ops AVERAGE_POOL_2D, CONV_2D, DEPTHWISE_CONV_2D, FULLY_CONNECTED, SOFTMAX.
 - Quantisation: input scale 0.511219 zp 43; output scale 0.00390625 zp -128.
 - Training: 40 epochs, batch 128, Adam lr 0.002 cosine, 2 augmented copies (shift +-100 ms, background noise); best val 94.96 %; 105 s on GPU.
@@ -37,9 +37,13 @@ Confusion matrix (INT8, C front end; rows = truth, columns = prediction):
 
 Reproduce:
 ```
-uv run --directory ml python -m kws.data fetch
-flock /var/tmp/rtx4090.lock uv run --directory ml python -m kws.train
-uv run --directory ml python -m kws.quantize
-uv run --directory ml python -m kws.evaluate
+uv run --locked --directory ml python -m kws.data fetch
+flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m kws.train
+flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m kws.quantize
+uv run --locked --directory ml python -m kws.export
+uv run --locked --directory ml python -m kws.clip
+flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m kws.evaluate
 ```
+Training is not bit-for-bit repeatable (the GPU kernels are nondeterministic and op determinism is not enabled), so rerunning the chain gives a different model with different weights and accuracies, and it replaces app/model and app/audio.
+The numbers above belong to the shipped model (its sha256 is the one in the Model line and in app/model/model.sha256). app/model/model_data.c is the root artefact: `uv run --locked --directory ml python -m kws.clip --committed --expected-only` regenerates app/audio/expected_results.csv and expected_features.csv from it and app/audio/clip.bin byte for byte (ml/tests/test_model.py checks this).
 Versions: Python 3.12.15, TensorFlow 2.21.0, ai-edge-litert 2.4.0, numpy 2.5.5.

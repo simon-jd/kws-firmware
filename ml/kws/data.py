@@ -5,7 +5,7 @@ test archive (speech_commands_test_set_v0.02), used unchanged. _unknown_ is down
 _silence_ clips are random 1 s crops of _background_noise_ (scaled), same count. Train gets augmented copies (random
 shift +-100 ms, background noise mixed in). Features are cached in build/ml/cache/, keyed by cache_key().
 
-    uv run --directory ml python -m kws.data fetch
+    uv run --locked --directory ml python -m kws.data fetch
 
 downloads both archives into data/dl/ (or uses the ones already there), checks them against the sha256 values in
 docs/versions.md, extracts them, and checks the extraction file by file against the archive. Only then does the
@@ -37,6 +37,8 @@ OUT = ROOT / "build" / "ml"
 CACHE = OUT / "cache"
 
 URL = "https://storage.googleapis.com/download.tensorflow.org/data/"
+# Socket timeout, in seconds, for each blocking operation of the download.
+DOWNLOAD_TIMEOUT_S = 60
 # archive name (without .tar.gz) -> sha256 (docs/versions.md); each extracts into data/<name>/
 ARCHIVES = {
     "speech_commands_v0.02": "af14739ee7dc311471de98f5f9d2c9191b18aedfe957f4a6ff791c709868ff58",
@@ -59,8 +61,8 @@ def have_data() -> bool:
 
 def require_data() -> None:
     if not have_data():
-        raise RuntimeError(f"dataset missing or not verified under {DATA}: run `uv run --directory ml python -m "
-                           "kws.data fetch`")
+        raise RuntimeError(f"dataset missing or not verified under {DATA}: run `uv run --locked --directory ml "
+                           "python -m kws.data fetch`")
 
 
 def _sha256(path: Path) -> str:
@@ -94,7 +96,7 @@ def fetch(download: bool = True) -> None:
                 raise FileNotFoundError(tgz)
             part = tgz.with_name(tgz.name + ".part")
             print(f"FETCH {URL}{tgz.name}")
-            with urllib.request.urlopen(URL + tgz.name) as r, open(part, "wb") as f:
+            with urllib.request.urlopen(URL + tgz.name, timeout=DOWNLOAD_TIMEOUT_S) as r, open(part, "wb") as f:
                 shutil.copyfileobj(r, f, 1 << 20)
             part.replace(tgz)
         got = _sha256(tgz)

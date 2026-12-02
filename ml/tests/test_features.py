@@ -40,6 +40,25 @@ def test_c_tables_up_to_date(tmp_path):
     assert p.read_text() == (data.ROOT / "lib/kwscore/src/features_tables.h").read_text()
 
 
+FEATURES_CMD = "uv run --locked --directory ml python -m kws.features"
+
+
+def test_features_main_writes_committed_tables(tmp_path):
+    """The features entry point writes the committed header when its output path is redirected."""
+    out = tmp_path / "features_tables.h"
+    F.main(out)
+    assert out.read_bytes() == (data.ROOT / "lib/kwscore/src/features_tables.h").read_bytes()
+
+
+def test_features_c_error_names_generator():
+    """features.c tells you to regenerate with the features module entry point."""
+    src = (data.ROOT / "lib/kwscore/src/features.c").read_text().splitlines()
+    err = next(line for line in src if line.startswith("#error"))
+    assert FEATURES_CMD in err
+    doc = (data.ROOT / "ml/kws/features.py").read_text().split('"""', 2)[1]
+    assert FEATURES_CMD in doc
+
+
 def test_c_streaming_columns_count():
     # one column per 320 new samples once 512 are buffered
     for n in (511, 512, 831, 832, 16000, 32000):

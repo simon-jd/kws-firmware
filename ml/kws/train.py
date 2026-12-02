@@ -1,6 +1,6 @@
 """Train DS-CNN-S. Run on the shared GPU under the lock:
 
-    flock /var/tmp/rtx4090.lock uv run --directory ml python -m kws.train [--epochs 40]
+    flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m kws.train [--epochs 40]
 """
 
 from __future__ import annotations

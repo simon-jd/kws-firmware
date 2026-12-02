@@ -1,6 +1,6 @@
 """Reference INT8 input features of the known clip, for the on-board `kws features` check (Task 11).
 
-    uv run --directory ml python -m kws.ref_features [--committed]
+    uv run --locked --directory ml python -m kws.ref_features [--committed]
 
 A thin wrapper around `kws.clip --expected-only`: it rewrites app/audio/expected_features.csv together with
 expected_results.csv from app/audio/clip.bin, from the same per-window features (--committed: the shipped model in
