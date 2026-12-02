@@ -25,6 +25,7 @@ _HOST = str(ROOT / "host")
 if _HOST not in sys.path:
     sys.path.insert(0, _HOST)
 
+from kwshost.constants import STRIDE_FRAMES  # noqa: E402
 from kwshost.results import MalformedLine, parse_line  # noqa: E402
 
 PTY_RE = re.compile(r"char device redirected to (/dev/pts/\d+) \(label hostS0\)")
@@ -50,6 +51,7 @@ def record(line: str, typ: str, note=None) -> dict | None:
 
 
 FRAME_S = 0.010  # one 160-sample frame at 16 kHz
+WRITE_TIMEOUT_S = 5  # a serial write the device side does not take fails after this, instead of hanging the session
 FLASH_LOG = ROOT / "build" / "logs" / "flash.log"  # scripts/flash.sh's log, overwritten by its next call
 
 
@@ -217,12 +219,16 @@ class Console:
     stamped when it is read. `lines` is the device text. `times` is the host epoch
     time of each line, in the same order. The log line is `HH:MM:SS.mmm <device line>`
     (UTC). A note is `# HH:MM:SS.mmm <text>`.
+
+    `shell` is False for an image without the Zephyr shell (the VCOM stream image reads the console UART as the
+    stream): command() then refuses, so no command bytes reach its stream decoder.
     """
 
-    def __init__(self, source: "queue.Queue[str | tuple[float, str]]", write, log_path: Path):
+    def __init__(self, source: "queue.Queue[str | tuple[float, str]]", write, log_path: Path, shell: bool = True):
         self.q = source
         self._back: list[str] = []
         self._write = write
+        self.shell = shell
         self.lines: list[str] = []
         self.times: list[float] = []
         self.requests: list[tuple[float, str]] = []  # (host time, command) of every command() sent
@@ -292,6 +298,8 @@ class Console:
         return got
 
     def command(self, cmd: str) -> None:
+        if not self.shell:
+            raise RuntimeError(f"no shell on this image (its console UART carries the stream): {cmd!r} not sent")
         self.requests.append((time.time(), cmd))
         self.note(f"> {cmd}")
         self._write(f"{cmd}\r".encode())
@@ -355,6 +363,73 @@ class Console:
         line = self.read_until(lambda l: record(l, "F", self.note) is not None, timeout)[-1]
         rec = record(line, "F")
         return rec["w"], rec["vals"]
+
+
+KWS_STATS_EVERY = 10  # app/Kconfig KWS_STATS_EVERY default: the firmware prints an S line after every 10th result
+
+
+def stats_without_shell(con: Console, sender, pcm_for, sent: int, quiet_s: float = 1.0, max_rounds: int = 5,
+                        timeout_s: float = 120.0) -> tuple[dict | None, int]:
+    """The S line that counts every frame sent, from an image with no shell (no `kws stats`).
+
+    The firmware prints an S line only after every KWS_STATS_EVERY-th result, so the newest one usually misses the
+    last frames. Read until the console has been quiet for `quiet_s` (the ring has drained). The newest S line is
+    final when its rx is every frame sent (`sent` plus the frames added here) and lvl is 0. Else continue the
+    stream with exactly the frames that bring the next S line: up to the end of the next window (the newest R line's
+    seq plus one stride) and one stride for each further result that S line waits for. Its last frame is then the
+    last one sent, so nothing arrives after it. The lines the console read before count too: R lines after the
+    newest S line, or after the boot banner when no S line has come yet. `sender` is the stream's FrameSender (its
+    `seq` is the next seq); `pcm_for(seq, n)` gives the samples of n frames from seq. When the R lines cannot place
+    the next S line, add one stride. After `max_rounds` additions, return the newest S line as it is: transport loss
+    stays visible, since no S line can count frames that never arrived.
+
+    Returns (newest S line or None, frames added). TimeoutError when the console is not quiet within `timeout_s`.
+    """
+    end = time.monotonic() + timeout_s
+    last_s: dict | None = None
+    last_r_seq: int | None = None
+    r_since_s = 0
+    booted = False  # the console has the V line: with no S line yet, R lines count from boot
+
+    def take(line: str, note=None) -> None:
+        nonlocal last_s, last_r_seq, r_since_s, booted
+        r = record(line, "R")
+        if r is not None:
+            last_r_seq, r_since_s = r["seq"], r_since_s + 1
+            return
+        s = record(line, "S", note)
+        if s is not None:
+            last_s, r_since_s = s, 0
+        elif record(line, "V") is not None:
+            last_s, last_r_seq, r_since_s, booted = None, None, 0, True
+
+    for line in con.lines:  # what this console read before (the stream itself)
+        take(line)
+    padded = rounds = 0
+    while True:
+        quiet_end = time.monotonic() + quiet_s
+        while True:  # quiet: a read found nothing after quiet_end (lines already queued are always read)
+            now = time.monotonic()
+            if now >= end:
+                raise TimeoutError(f"console not quiet for {quiet_s:.1f} s within {timeout_s:.0f} s")
+            line = con.readline(max(0.0, min(quiet_end, end) - now))
+            if line is None:
+                if time.monotonic() >= quiet_end:
+                    break
+                continue
+            quiet_end = time.monotonic() + quiet_s
+            take(line, con.note)
+        if last_s is not None and last_s["rx"] == sent + padded and last_s["lvl"] == 0:
+            return last_s, padded
+        if rounds >= max_rounds:
+            return last_s, padded
+        rounds += 1
+        n = STRIDE_FRAMES
+        if (last_s is not None or booted) and last_r_seq is not None and r_since_s < KWS_STATS_EVERY:
+            to_window = (last_r_seq + STRIDE_FRAMES - (sender.seq - 1)) & 0xFFFFFFFF
+            if 0 < to_window <= STRIDE_FRAMES:
+                n = to_window + (KWS_STATS_EVERY - r_since_s - 1) * STRIDE_FRAMES
+        padded += sender.send_pcm(pcm_for(sender.seq, n)).frames
 
 
 def _pump(read_line, q: "queue.Queue[tuple[float, str]]", stop: threading.Event) -> None:
@@ -437,6 +512,9 @@ class BoardTarget:
         self.clip_pending = clip  # program the audio partition together with the first image
         self.build_dir = Path(build_dir)
         self.flashed: Path | None = None
+        # Console of an image that differs from the default (`baud`, with a shell): build dir -> (baud, shell).
+        # The VCOM stream image runs its console at the stream rate and has no shell.
+        self.consoles: dict[Path, tuple[int, bool]] = {}
         self.flash_log = FLASH_LOG
         self.flash_notes: list[str] = []  # flash_log_notes() of the last flash
         self.serial = None
@@ -465,18 +543,24 @@ class BoardTarget:
         if r.returncode != 0:
             raise RuntimeError(f"reset failed:\n{r.stdout[-1000:]}{r.stderr[-1000:]}")
 
-    def attach(self, log_path: Path) -> Console:
-        """Open the console without resetting the target (e.g. after an SMP-triggered reset)."""
+    def console_of(self, build_dir: Path) -> tuple[int, bool]:
+        """(console baud, shell) of the image in build_dir."""
+        return self.consoles.get(Path(build_dir), (self.baud, True))
+
+    def attach(self, log_path: Path, baud: int | None = None, shell: bool = True) -> Console:
+        """Open the console without resetting the target (e.g. after an SMP-triggered reset).
+
+        `baud` defaults to the target's console rate; `shell` False: the image has no shell."""
         import serial
 
         self.close()
         self._stop = threading.Event()
-        self.serial = serial.Serial(self.port, self.baud, timeout=0.1)
+        self.serial = serial.Serial(self.port, baud or self.baud, timeout=0.1, write_timeout=WRITE_TIMEOUT_S)
         self.serial.reset_input_buffer()
         q: "queue.Queue[tuple[float, str]]" = queue.Queue()
         self._reader = threading.Thread(target=_pump, args=(self.serial.readline, q, self._stop), daemon=True)
         self._reader.start()
-        return Console(q, self.serial.write, log_path)
+        return Console(q, self.serial.write, log_path, shell=shell)
 
     def smp(self, *args: str, timeout: float = 600) -> str:
         """scripts/smp.sh <args> on the console port (the console is closed: SMP needs the port)."""
@@ -490,7 +574,8 @@ class BoardTarget:
 
     def boot(self, log_path: Path, build_dir: Path | None = None, timeout: float = 30.0) -> Console:
         want = Path(build_dir) if build_dir is not None else self.build_dir
-        con = self.attach(log_path)
+        baud, shell = self.console_of(want)
+        con = self.attach(log_path, baud=baud, shell=shell)
         if self.do_flash and self.flashed != want:
             con.note(f"flash {want} ({self.runner})")
             try:

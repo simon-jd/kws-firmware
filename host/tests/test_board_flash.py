@@ -39,9 +39,9 @@ class _Board(kwsboard.BoardTarget):
         self.queued: queue.Queue[str] = queue.Queue()
         self.calls: list[tuple] = []
 
-    def attach(self, log_path: Path) -> kwsboard.Console:
+    def attach(self, log_path: Path, baud=None, shell=True) -> kwsboard.Console:
         self.calls.append(("attach",))
-        return kwsboard.Console(self.queued, lambda _data: None, log_path)
+        return kwsboard.Console(self.queued, lambda _data: None, log_path, shell=shell)
 
     def flash(self, build_dir: Path, clip: bool = False) -> None:
         self.calls.append(("flash", clip))

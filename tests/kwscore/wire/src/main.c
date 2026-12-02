@@ -4,6 +4,7 @@
 #include <zephyr/ztest.h>
 
 #include <kws/frame_wire.h>
+#include <kws/stream_rx.h>
 
 static const uint8_t v_ramp[] = {
 #include "wire_ramp.bin.inc"
@@ -301,4 +302,31 @@ ZTEST(kws_wire, test_reject_classes)
 		zassert_equal(reject_count(&rx, rejects[i].cause), 1, "%s: %s", rejects[i].name, rejects[i].cause);
 		zassert_equal(kws_wire_rx_bad(&rx), 1, "%s: bad", rejects[i].name);
 	}
+}
+
+/* When the stream UART ISR wakes the decoder thread (kws/stream_rx.h). A frame completes only at its 0x00
+ * delimiter. Waking for every byte instead costs a thread switch per byte, which on the board's VCOM UART (one
+ * interrupt per byte) took most of the CPU at 1x and starved the inference thread (docs/results/m1.md).
+ */
+ZTEST(kws_wire, test_stream_rx_wakes_on_a_delimiter_or_half_full)
+{
+	uint8_t frame[KWS_WIRE_MAX];
+	struct kws_wire_frame f = {.type = KWS_WIRE_T_AUDIO, .seq = 7, .t_host_us = 0, .n = KWS_WIRE_SAMPLES};
+	int len = kws_wire_encode(&f, frame, sizeof(frame));
+
+	zassert_true(len > 1, "encode: %d", len);
+	for (int i = 0; i < len - 1; i++) {
+		zassert_false(kws_stream_rx_delim(&frame[i], 1), "byte %d of %d is not the end of the frame", i, len);
+	}
+	zassert_false(kws_stream_rx_delim(frame, (size_t)len - 1), "a frame without its delimiter");
+	zassert_true(kws_stream_rx_delim(&frame[len - 1], 1), "the delimiter alone");
+	zassert_true(kws_stream_rx_delim(frame, (size_t)len), "a whole frame");
+	zassert_true(kws_stream_rx_delim(&frame[len - 3], 3), "the end of a frame in a longer chunk");
+	zassert_false(kws_stream_rx_delim(frame, 0), "no bytes");
+
+	zassert_true(kws_stream_rx_wake(true, 1, 4096), "a delimiter wakes the thread");
+	zassert_false(kws_stream_rx_wake(false, 0, 4096), "nothing buffered");
+	zassert_false(kws_stream_rx_wake(false, 2047, 4096), "below half, no delimiter: the frame is not complete");
+	zassert_true(kws_stream_rx_wake(false, 2048, 4096), "half full: drain bytes that carry no delimiter");
+	zassert_true(kws_stream_rx_wake(false, 4096, 4096), "full");
 }

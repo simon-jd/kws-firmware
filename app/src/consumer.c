@@ -7,7 +7,8 @@
  * kws_sched_decide() picks
  * RUN (INT8 DS-CNN on the newest 1 s window, inline: at most one inference in flight by construction) or SKIP
  * (backlog above KWS_SKIP_BACKLOG). Results, counter snapshots and a copied `kws features` window go to the
- * report thread through a message queue. The report thread prints the KWS F line; this thread does not.
+ * report thread through a message queue; a full queue makes the post wait for the report thread (report.c), and
+ * that time becomes backlog like any other. The report thread prints the KWS F line; this thread does not.
  *
  * Window numbering matches app/audio/expected_results.csv: window w ends at sample 16000 + 1600 w of the input
  * stream, i.e. its last frame has seq = 10 w + 99; for the 12 s clip compare with row w mod 120.

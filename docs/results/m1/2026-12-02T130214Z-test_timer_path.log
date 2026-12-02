@@ -1,0 +1,10 @@
+# 13:02:14Z flash build/app-frdm-mcuboot (pyocd)
+# 13:02:58Z flash.sh: 4 programmer calls
+# 13:02:58Z flash.sh: [0007515 C flash init timed out [__main__]
+# 13:02:58Z flash.sh: FATAL ERROR: command exited with status 1: pyocd flash -e sector -a 0x10000000 -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware build/app-frdm-mcuboot/mcuboot/zephyr/zephyr.bin
+# 13:02:58Z flash.sh: # flash init timed out: call 2 of 3
+# 13:02:58Z flash.sh: [0008228 C flash init timed out [__main__]
+# 13:02:58Z flash.sh: FATAL ERROR: command exited with status 1: pyocd flash -e sector -a 0x10014000 -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware build/app-frdm-mcuboot/app/zephyr/zephyr.signed.bin
+# 13:02:58Z flash.sh: # flash init timed out: call 3 of 3
+# 13:02:58Z flash.sh: [0007896 C flash init timed out [__main__]
+# 13:02:58Z flash.sh: FATAL ERROR: command exited with status 1: pyocd flash -e sector -a 0x10000000 -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware build/app-frdm-mcuboot/mcuboot/zephyr/zephyr.bin

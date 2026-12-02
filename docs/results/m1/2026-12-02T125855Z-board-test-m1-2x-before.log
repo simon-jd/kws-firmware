@@ -1,0 +1,40 @@
+# pytest output of board-test.sh m1-2x-before -m m1 --stream-transport vcom -k test_stream_2x (session 2026-12-02T125855Z); the host checkout path is shortened to .
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: .
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 21 items / 20 deselected / 1 selected
+
+tests/board/test_m1_input.py F                                           [100%]
+
+=================================== FAILURES ===================================
+________________________________ test_stream_2x ________________________________
+
+ctx = <conftest.Ctx object at 0x7356bc7aa2d0>
+boot = <function boot.<locals>._boot at 0x7356bc7589a0>
+clip_pcm = [-11326, -14522, -11476, -8769, -6138, -3581, ...]
+
+    @pytest.mark.board_only
+    def test_stream_2x(ctx, boot, clip_pcm):
+        """Path 2 at 2x for 10 s: shows where loss happens. Transport loss = sent - rx; ring loss = drop; windows the
+        scheduler leaves out = skip.
+    
+        At 2x a window comes every 50 ms and an inference takes longer (57.7 ms with no bytes arriving, more while they
+        do), so the inference thread always has work and the scheduler skips windows: the written policy. A result,
+        once computed, is not lost: the report thread prints while a post waits for a queue slot, so rep_lost must stay
+        0 here as in the 1x tests (the accounting rules on every S line), and every message the device posted must be
+        on the console (report_errors).
+        """
+        con, st, lines, s, sent = _stream_session(ctx, boot, clip_pcm, 2.0, 10.0)
+        transport = sent - s["rx"]
+        con.note(f"2x: sent {st.frames} (+{sent - st.frames} at 1x for the final count) transport_loss {transport} "
+                 f"ring_drop {s['drop']} skip {s['skip']} report_lost {s['rep_lost']} rx_bad {s['rx_bad']} "
+                 f"rx_ovr {s['rx_ovr']}")
+>       assert not invariants(s, transport=True), invariants(s, transport=True)
+E       AssertionError: ['report queue lost 82 lines']
+E       assert not ['report queue lost 82 lines']
+E        +  where ['report queue lost 82 lines'] = invariants({'rx': 2150, 'proc': 2150, 'drop': 0, 'lvl': 0, ...}, transport=True)
+
+tests/board/test_m1_input.py:364: AssertionError
+====================== 1 failed, 20 deselected in 52.82s =======================

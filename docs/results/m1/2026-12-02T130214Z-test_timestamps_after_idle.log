@@ -1,0 +1,30 @@
+# 13:05:12Z reset (pyocd), image build/app-frdm-stream-vcom
+*** Booting Zephyr OS build 41d10b597304 ***
+KWS V fw=0.1.0 git=2b4ee94fc992 slot=-1 img=none clk=150000000 model=6d36665f clip=none slots=32
+KWS I stream=ready
+# 13:05:14Z clk=150000000 wrap=28.633s idle=33.633s, sending nothing
+# 13:05:51Z sent 300 frames from seq 0 at 1.0x on /dev/ttyACM0
+KWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=35767672 t_res=35837052 inf_us=68735 gap=0 miss=0
+KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=35867683 t_res=35937050 inf_us=68723 gap=0 miss=0
+KWS R w=2 seq=119 top=5 lbl=down score=63 t_last=35967646 t_res=36037035 inf_us=68745 gap=0 miss=0
+KWS R w=3 seq=129 top=5 lbl=down score=121 t_last=36067604 t_res=36136909 inf_us=68661 gap=0 miss=0
+KWS R w=4 seq=139 top=2 lbl=yes score=125 t_last=36167643 t_res=36237014 inf_us=68727 gap=0 miss=0
+KWS R w=5 seq=149 top=2 lbl=yes score=127 t_last=36267666 t_res=36337090 inf_us=68779 gap=0 miss=0
+KWS R w=6 seq=159 top=2 lbl=yes score=127 t_last=36367641 t_res=36436963 inf_us=68679 gap=0 miss=0
+KWS R w=7 seq=169 top=2 lbl=yes score=127 t_last=36467564 t_res=36536924 inf_us=68715 gap=0 miss=0
+KWS R w=8 seq=179 top=2 lbl=yes score=127 t_last=36567646 t_res=36637038 inf_us=68747 gap=0 miss=0
+KWS R w=9 seq=189 top=2 lbl=yes score=127 t_last=36667631 t_res=36737013 inf_us=68737 gap=0 miss=0
+KWS S rx=196 proc=190 drop=0 lvl=6 lost=0 hwm=6 run=10 skip=0 miss=0 ram_arena=23028 stack_min=2144 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0
+KWS R w=10 seq=199 top=2 lbl=yes score=127 t_last=36767640 t_res=36837060 inf_us=68776 gap=0 miss=0
+KWS R w=11 seq=209 top=2 lbl=yes score=127 t_last=36867667 t_res=36937075 inf_us=68764 gap=0 miss=0
+KWS R w=12 seq=219 top=2 lbl=yes score=127 t_last=36967713 t_res=37037177 inf_us=68820 gap=0 miss=0
+KWS R w=13 seq=229 top=1 lbl=_unknown_ score=-49 t_last=37067635 t_res=37137030 inf_us=68751 gap=0 miss=0
+KWS R w=14 seq=239 top=0 lbl=_silence_ score=-87 t_last=37167663 t_res=37237124 inf_us=68817 gap=0 miss=0
+KWS R w=15 seq=249 top=0 lbl=_silence_ score=-48 t_last=37267656 t_res=37337088 inf_us=68787 gap=0 miss=0
+KWS R w=16 seq=259 top=1 lbl=_unknown_ score=-54 t_last=37367604 t_res=37436976 inf_us=68728 gap=0 miss=0
+KWS R w=17 seq=269 top=3 lbl=no score=118 t_last=37467650 t_res=37537047 inf_us=68753 gap=0 miss=0
+KWS R w=18 seq=279 top=3 lbl=no score=127 t_last=37567646 t_res=37637049 inf_us=68758 gap=0 miss=0
+KWS R w=19 seq=289 top=3 lbl=no score=127 t_last=37667640 t_res=37737076 inf_us=68791 gap=0 miss=0
+KWS S rx=296 proc=290 drop=0 lvl=6 lost=0 hwm=6 run=20 skip=0 miss=0 ram_arena=23028 stack_min=2144 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0
+KWS R w=20 seq=299 top=3 lbl=no score=127 t_last=37767619 t_res=37826019 inf_us=57755 gap=0 miss=0
+# 13:05:54Z uptime None us before the stream, None us after; first t_last=35767672 t_res=35837052; host_elapsed 39.624s windows 21

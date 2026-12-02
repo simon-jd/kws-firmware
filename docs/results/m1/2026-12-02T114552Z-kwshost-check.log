@@ -1,0 +1,42 @@
+$ python -m kwshost check --log docs/results/m1/2026-12-02T114552Z-test_timer_path.log
+windows=6019 skipped=0 gap_windows=0 misaligned=0 restarts=1
+last S: rx=60076 proc=60076 drop=0 lvl=0 lost=0 path=timer
+malformed=0
+CHECK OK
+exit 0
+
+$ python -m kwshost check --log docs/results/m1/2026-12-02T114552Z-test_stream_path.log --sent 60090
+windows=6000 skipped=0 gap_windows=0 misaligned=0 restarts=0
+last S: rx=60090 proc=60090 drop=0 lvl=0 lost=0 transport_loss=0 path=stream
+malformed=0
+CHECK OK
+exit 0
+
+$ python -m kwshost check --log docs/results/m1/2026-12-02T114552Z-test_stream_restart_and_garbage.log
+windows=170 skipped=0 gap_windows=0 misaligned=0 restarts=1
+last S: rx=1880 proc=1880 drop=0 lvl=0 lost=0 path=stream
+malformed=0
+CHECK OK
+exit 0
+
+$ python -m kwshost check --log docs/results/m1/2026-12-02T114552Z-test_stream_alignment.log
+windows=160 skipped=10 gap_windows=10 misaligned=0 restarts=2
+last S: rx=1890 proc=1890 drop=0 lvl=0 lost=101 path=stream
+malformed=0
+CHECK OK
+exit 0
+
+$ python -m kwshost check --log docs/results/m1/2026-12-02T114552Z-test_timestamps_after_idle.log
+windows=21 skipped=0 gap_windows=0 misaligned=0 restarts=0
+last S: rx=296 proc=290 drop=0 lvl=6 lost=0 path=stream
+malformed=0
+CHECK OK
+exit 0
+
+$ python -m kwshost check --log docs/results/m1/2026-12-02T114552Z-test_stream_2x.log --sent 2150
+windows=45 skipped=161 gap_windows=0 misaligned=0 restarts=0
+last S: rx=2150 proc=2150 drop=0 lvl=0 lost=0 transport_loss=0 path=stream
+malformed=0
+CHECK OK
+exit 0
+

@@ -72,6 +72,10 @@ struct kws_msg {
 	};
 };
 
+/* Queue a message for the report thread. Thread context: when the queue is full this
+ * waits up to KWS_REPORT_WAIT_MS for a slot, then drops the message and counts it in
+ * rep_lost.
+ */
 void kws_report_post(const struct kws_msg *m);
 /* Cycles the report thread has spent inside print() since boot (0 when stage
  * timing is off). Read under the lock the report thread updates it under (a
@@ -81,8 +85,8 @@ uint64_t kws_report_print_cycles(void);
 /* Copy one INT8 window into the feature-dump buffer and queue KWS_MSG_FEATURES.
  * The report thread prints `KWS F` from that buffer. One dump at a time:
  * -EBUSY while the previous line is still being printed (the buffer is left
- * as it is); -ENOMSG when the report queue was full (counted in rep_lost, and
- * the buffer is not left locked); 0 when the line is queued.
+ * as it is); -ENOMSG when no queue slot freed within KWS_REPORT_WAIT_MS (counted
+ * in rep_lost, and the buffer is not left locked); 0 when the line is queued.
  */
 int kws_features_dump_submit(uint32_t w, const int8_t *v, uint32_t n);
 /* Upgrade self-test (selftest.c): fed every result from the report thread; prints KWS U, confirms. */

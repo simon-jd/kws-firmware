@@ -1,0 +1,129 @@
+# 16:50:23.441 reset (pyocd), image build/app-frdm-stream-vcom
+16:50:24.513 *** Booting Zephyr OS build 41d10b597304 ***
+16:50:24.514 KWS V fw=0.1.0 git=9c2e26b44cbe slot=-1 img=none clk=150000000 model=6d36665f clip=none slots=32
+16:50:24.521 KWS I stream=ready
+# 16:50:35.683 sent 2000 frames at 67655 B/s (rate 2.0x) on /dev/ttyACM0
+16:50:29.040 KWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1673571 t_res=1759627 inf_us=85412 gap=0 miss=0
+16:50:29.134 KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=1723564 t_res=1849168 inf_us=85428 gap=0 miss=1
+16:50:29.224 KWS R w=3 seq=129 top=5 lbl=down score=121 t_last=1823706 t_res=1941698 inf_us=85696 gap=0 miss=1
+16:50:29.318 KWS R w=5 seq=149 top=2 lbl=yes score=127 t_last=1923725 t_res=2034445 inf_us=85426 gap=0 miss=1
+16:50:29.413 KWS R w=7 seq=169 top=2 lbl=yes score=127 t_last=2023580 t_res=2127265 inf_us=85733 gap=0 miss=1
+16:50:29.506 KWS R w=9 seq=189 top=2 lbl=yes score=127 t_last=2123664 t_res=2219815 inf_us=85502 gap=0 miss=0
+16:50:29.600 KWS R w=10 seq=199 top=2 lbl=yes score=127 t_last=2173584 t_res=2309409 inf_us=85484 gap=0 miss=1
+16:50:29.694 KWS R w=12 seq=219 top=2 lbl=yes score=127 t_last=2273566 t_res=2402220 inf_us=85723 gap=0 miss=1
+16:50:29.788 KWS R w=14 seq=239 top=0 lbl=_silence_ score=-87 t_last=2373565 t_res=2494811 inf_us=85474 gap=0 miss=1
+16:50:29.879 KWS R w=16 seq=259 top=1 lbl=_unknown_ score=-54 t_last=2473691 t_res=2587798 inf_us=85755 gap=0 miss=1
+16:50:29.881 KWS S rx=282 proc=260 drop=0 lvl=22 lost=0 hwm=27 run=10 skip=7 miss=8 ram_arena=23028 stack_min=2104 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=2587993 t_busy=969381 t_fe=78860 t_inf=855637 t_rep=0
+16:50:29.975 KWS R w=18 seq=279 top=3 lbl=no score=127 t_last=2573584 t_res=2680639 inf_us=85824 gap=0 miss=1
+16:50:30.070 KWS R w=20 seq=299 top=3 lbl=no score=127 t_last=2673613 t_res=2773759 inf_us=85902 gap=0 miss=1
+16:50:30.164 KWS R w=21 seq=309 top=3 lbl=no score=127 t_last=2723529 t_res=2862907 inf_us=85722 gap=0 miss=1
+16:50:30.257 KWS R w=23 seq=329 top=3 lbl=no score=127 t_last=2823793 t_res=2955444 inf_us=85759 gap=0 miss=1
+16:50:30.351 KWS R w=25 seq=349 top=4 lbl=up score=121 t_last=2923573 t_res=3048666 inf_us=85989 gap=0 miss=1
+16:50:30.444 KWS R w=27 seq=369 top=4 lbl=up score=127 t_last=3023665 t_res=3141080 inf_us=85850 gap=0 miss=1
+16:50:30.540 KWS R w=29 seq=389 top=4 lbl=up score=127 t_last=3123548 t_res=3234015 inf_us=85461 gap=0 miss=1
+16:50:30.634 KWS R w=31 seq=409 top=4 lbl=up score=127 t_last=3223540 t_res=3326669 inf_us=85796 gap=0 miss=1
+16:50:30.724 KWS R w=33 seq=429 top=4 lbl=up score=98 t_last=3323511 t_res=3419403 inf_us=85478 gap=0 miss=0
+16:50:30.819 KWS R w=34 seq=439 top=1 lbl=_unknown_ score=14 t_last=3373513 t_res=3508928 inf_us=85812 gap=0 miss=1
+16:50:30.821 KWS S rx=467 proc=440 drop=0 lvl=27 lost=0 hwm=27 run=20 skip=15 miss=17 ram_arena=23028 stack_min=2104 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=3509050 t_busy=1889781 t_fe=141006 t_inf=1713235 t_rep=0
+16:50:30.914 KWS R w=36 seq=459 top=5 lbl=down score=127 t_last=3473489 t_res=3601646 inf_us=85707 gap=0 miss=1
+16:50:31.009 KWS R w=38 seq=479 top=5 lbl=down score=127 t_last=3573500 t_res=3694350 inf_us=85452 gap=0 miss=1
+16:50:31.103 KWS R w=40 seq=499 top=5 lbl=down score=127 t_last=3673507 t_res=3787183 inf_us=85905 gap=0 miss=1
+16:50:31.196 KWS R w=42 seq=519 top=5 lbl=down score=127 t_last=3773503 t_res=3879658 inf_us=85427 gap=0 miss=1
+16:50:31.290 KWS R w=44 seq=539 top=5 lbl=down score=127 t_last=3874195 t_res=3972461 inf_us=85825 gap=0 miss=0
+16:50:31.384 KWS R w=45 seq=549 top=5 lbl=down score=127 t_last=3923511 t_res=4061782 inf_us=85706 gap=0 miss=1
+16:50:31.474 KWS R w=47 seq=569 top=1 lbl=_unknown_ score=127 t_last=4023558 t_res=4154431 inf_us=85461 gap=0 miss=1
+16:50:31.568 KWS R w=49 seq=589 top=1 lbl=_unknown_ score=127 t_last=4123533 t_res=4247268 inf_us=85756 gap=0 miss=1
+16:50:31.663 KWS R w=51 seq=609 top=1 lbl=_unknown_ score=127 t_last=4223486 t_res=4339715 inf_us=85436 gap=0 miss=1
+16:50:31.756 KWS R w=53 seq=629 top=1 lbl=_unknown_ score=127 t_last=4323510 t_res=4432629 inf_us=85701 gap=0 miss=1
+16:50:31.759 KWS S rx=651 proc=630 drop=0 lvl=21 lost=0 hwm=27 run=30 skip=24 miss=26 ram_arena=23028 stack_min=2104 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=4432826 t_busy=2812907 t_fe=206705 t_inf=2569615 t_rep=0
+16:50:31.854 KWS R w=55 seq=649 top=7 lbl=right score=84 t_last=4423535 t_res=4525431 inf_us=85783 gap=0 miss=1
+16:50:31.947 KWS R w=57 seq=669 top=6 lbl=left score=127 t_last=4523499 t_res=4619312 inf_us=85467 gap=0 miss=0
+16:50:32.041 KWS R w=58 seq=679 top=6 lbl=left score=126 t_last=4573557 t_res=4709890 inf_us=85602 gap=0 miss=1
+16:50:32.134 KWS R w=60 seq=699 top=6 lbl=left score=127 t_last=4673543 t_res=4803916 inf_us=85744 gap=0 miss=1
+16:50:32.225 KWS R w=62 seq=719 top=2 lbl=yes score=-12 t_last=4773466 t_res=4897992 inf_us=85730 gap=0 miss=1
+16:50:32.318 KWS R w=64 seq=739 top=6 lbl=left score=61 t_last=4873456 t_res=4992086 inf_us=85740 gap=0 miss=1
+16:50:32.413 KWS R w=66 seq=759 top=7 lbl=right score=127 t_last=4973543 t_res=5085365 inf_us=85483 gap=0 miss=1
+16:50:32.507 KWS R w=68 seq=779 top=7 lbl=right score=127 t_last=5074076 t_res=5179428 inf_us=85758 gap=0 miss=1
+16:50:32.601 KWS R w=70 seq=799 top=7 lbl=right score=127 t_last=5173466 t_res=5273395 inf_us=85653 gap=0 miss=0
+16:50:32.694 KWS R w=71 seq=809 top=7 lbl=right score=127 t_last=5223535 t_res=5364377 inf_us=85716 gap=0 miss=1
+16:50:32.697 KWS S rx=838 proc=810 drop=0 lvl=28 lost=0 hwm=28 run=40 skip=32 miss=34 ram_arena=23028 stack_min=2104 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=5365723 t_busy=3745101 t_fe=269863 t_inf=3426296 t_rep=10734
+16:50:32.791 KWS R w=73 seq=829 top=7 lbl=right score=127 t_last=5323810 t_res=5460796 inf_us=85739 gap=0 miss=1
+16:50:32.885 KWS R w=75 seq=849 top=4 lbl=up score=6 t_last=5424052 t_res=5554594 inf_us=85429 gap=0 miss=1
+16:50:32.975 KWS R w=77 seq=869 top=8 lbl=on score=127 t_last=5523691 t_res=5648698 inf_us=85835 gap=0 miss=1
+16:50:33.069 KWS R w=79 seq=889 top=8 lbl=on score=127 t_last=5624025 t_res=5742964 inf_us=85784 gap=0 miss=1
+16:50:33.163 KWS R w=81 seq=909 top=8 lbl=on score=127 t_last=5724044 t_res=5837019 inf_us=85992 gap=0 miss=1
+16:50:33.258 KWS R w=83 seq=929 top=8 lbl=on score=127 t_last=5823544 t_res=5930211 inf_us=85267 gap=0 miss=1
+16:50:33.352 KWS R w=85 seq=949 top=9 lbl=off score=84 t_last=5924041 t_res=6024411 inf_us=85813 gap=0 miss=1
+16:50:33.445 KWS R w=87 seq=969 top=9 lbl=off score=127 t_last=6024043 t_res=6118581 inf_us=85850 gap=0 miss=0
+16:50:33.539 KWS R w=88 seq=979 top=9 lbl=off score=127 t_last=6074054 t_res=6209545 inf_us=85784 gap=0 miss=1
+16:50:33.633 KWS R w=90 seq=999 top=9 lbl=off score=127 t_last=6173453 t_res=6303586 inf_us=85722 gap=0 miss=1
+16:50:33.636 KWS S rx=1026 proc=1000 drop=0 lvl=26 lost=0 hwm=28 run=50 skip=41 miss=43 ram_arena=23028 stack_min=2104 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=6305102 t_busy=4683769 t_fe=336343 t_inf=4283515 t_rep=23577
+16:50:33.727 KWS R w=92 seq=1019 top=9 lbl=off score=46 t_last=6274049 t_res=6400177 inf_us=85511 gap=0 miss=1
+16:50:33.820 KWS R w=94 seq=1039 top=0 lbl=_silence_ score=-6 t_last=6373990 t_res=6494315 inf_us=85782 gap=0 miss=1
+16:50:33.914 KWS R w=96 seq=1059 top=0 lbl=_silence_ score=124 t_last=6474404 t_res=6587982 inf_us=85336 gap=0 miss=1
+16:50:34.008 KWS R w=98 seq=1079 top=10 lbl=stop score=127 t_last=6574018 t_res=6681998 inf_us=85943 gap=0 miss=1
+16:50:34.102 KWS R w=100 seq=1099 top=10 lbl=stop score=127 t_last=6673480 t_res=6775407 inf_us=85528 gap=0 miss=1
+16:50:34.196 KWS R w=102 seq=1119 top=10 lbl=stop score=127 t_last=6774008 t_res=6869374 inf_us=85632 gap=0 miss=0
+16:50:34.290 KWS R w=103 seq=1129 top=10 lbl=stop score=127 t_last=6823509 t_res=6959647 inf_us=85379 gap=0 miss=1
+16:50:34.384 KWS R w=105 seq=1149 top=10 lbl=stop score=127 t_last=6924021 t_res=7053950 inf_us=85935 gap=0 miss=1
+16:50:34.474 KWS R w=107 seq=1169 top=11 lbl=go score=127 t_last=7023422 t_res=7147833 inf_us=85520 gap=0 miss=1
+16:50:34.568 KWS R w=109 seq=1189 top=11 lbl=go score=127 t_last=7124050 t_res=7241615 inf_us=85349 gap=0 miss=1
+16:50:34.571 KWS S rx=1213 proc=1190 drop=0 lvl=23 lost=0 hwm=28 run=60 skip=50 miss=52 ram_arena=23028 stack_min=2104 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=7242979 t_busy=5620934 t_fe=402364 t_inf=5139436 t_rep=36856
+16:50:34.665 KWS R w=111 seq=1209 top=11 lbl=go score=127 t_last=7223997 t_res=7338553 inf_us=85641 gap=0 miss=1
+16:50:34.758 KWS R w=113 seq=1229 top=11 lbl=go score=111 t_last=7323970 t_res=7432670 inf_us=85661 gap=0 miss=1
+16:50:34.853 KWS R w=115 seq=1249 top=9 lbl=off score=38 t_last=7423951 t_res=7526478 inf_us=85852 gap=0 miss=1
+16:50:34.947 KWS R w=117 seq=1269 top=5 lbl=down score=108 t_last=7523706 t_res=7620155 inf_us=85642 gap=0 miss=0
+16:50:35.040 KWS R w=118 seq=1279 top=5 lbl=down score=47 t_last=7573395 t_res=7710551 inf_us=85692 gap=0 miss=1
+16:50:35.134 KWS R w=120 seq=1299 top=0 lbl=_silence_ score=127 t_last=7673387 t_res=7804254 inf_us=85394 gap=0 miss=1
+16:50:35.225 KWS R w=122 seq=1319 top=5 lbl=down score=63 t_last=7773415 t_res=7898492 inf_us=85947 gap=0 miss=1
+16:50:35.319 KWS R w=124 seq=1339 top=2 lbl=yes score=125 t_last=7873444 t_res=7992517 inf_us=85719 gap=0 miss=1
+16:50:35.413 KWS R w=126 seq=1359 top=2 lbl=yes score=127 t_last=7973468 t_res=8086437 inf_us=85710 gap=0 miss=1
+16:50:35.507 KWS R w=128 seq=1379 top=2 lbl=yes score=127 t_last=8073387 t_res=8180139 inf_us=85710 gap=0 miss=1
+16:50:35.510 KWS S rx=1401 proc=1380 drop=0 lvl=21 lost=0 hwm=28 run=70 skip=59 miss=61 ram_arena=23028 stack_min=2104 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=8181453 t_busy=6558697 t_fe=467910 t_inf=5996408 t_rep=49924
+16:50:35.603 KWS R w=130 seq=1399 top=2 lbl=yes score=127 t_last=8173384 t_res=8276869 inf_us=85643 gap=0 miss=1
+16:50:35.694 KWS R w=132 seq=1419 top=2 lbl=yes score=127 t_last=8273590 t_res=8370453 inf_us=85649 gap=0 miss=0
+16:50:35.756 KWS R w=133 seq=1429 top=1 lbl=_unknown_ score=-49 t_last=8323984 t_res=8461263 inf_us=86172 gap=0 miss=1
+16:50:35.817 KWS R w=135 seq=1449 top=0 lbl=_silence_ score=-48 t_last=8423711 t_res=8554709 inf_us=85403 gap=0 miss=1
+16:50:35.820 KWS R w=137 seq=1469 top=3 lbl=no score=118 t_last=8523702 t_res=8649016 inf_us=86048 gap=0 miss=1
+16:50:35.821 KWS R w=139 seq=1489 top=3 lbl=no score=127 t_last=8623453 t_res=8743386 inf_us=86075 gap=0 miss=1
+16:50:35.822 KWS R w=141 seq=1509 top=3 lbl=no score=127 t_last=8723423 t_res=8837351 inf_us=85679 gap=0 miss=1
+16:50:35.823 KWS R w=143 seq=1529 top=3 lbl=no score=127 t_last=8823410 t_res=8931085 inf_us=85654 gap=0 miss=1
+16:50:35.824 KWS R w=145 seq=1549 top=4 lbl=up score=121 t_last=8923356 t_res=9024856 inf_us=85647 gap=0 miss=1
+16:50:35.825 KWS R w=147 seq=1569 top=4 lbl=up score=127 t_last=9023352 t_res=9118899 inf_us=85486 gap=0 miss=0
+16:50:35.827 KWS S rx=1589 proc=1570 drop=0 lvl=19 lost=0 hwm=28 run=80 skip=68 miss=69 ram_arena=23028 stack_min=2104 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=9120180 t_busy=7496712 t_fe=533335 t_inf=6853870 t_rep=62862
+16:50:35.829 KWS R w=148 seq=1579 top=4 lbl=up score=127 t_last=9073351 t_res=9212067 inf_us=85787 gap=0 miss=1
+16:50:35.830 KWS R w=150 seq=1599 top=4 lbl=up score=127 t_last=9173405 t_res=9305775 inf_us=85774 gap=0 miss=1
+16:50:35.831 KWS R w=152 seq=1619 top=4 lbl=up score=127 t_last=9273345 t_res=9399530 inf_us=85513 gap=0 miss=1
+16:50:35.832 KWS R w=154 seq=1639 top=1 lbl=_unknown_ score=14 t_last=9373379 t_res=9493672 inf_us=85745 gap=0 miss=1
+16:50:35.833 KWS R w=156 seq=1659 top=5 lbl=down score=127 t_last=9473344 t_res=9587713 inf_us=85706 gap=0 miss=1
+16:50:35.834 KWS R w=158 seq=1679 top=5 lbl=down score=127 t_last=9573334 t_res=9681784 inf_us=85726 gap=0 miss=1
+16:50:35.835 KWS R w=160 seq=1699 top=5 lbl=down score=127 t_last=9673421 t_res=9775514 inf_us=85837 gap=0 miss=1
+16:50:35.836 KWS R w=162 seq=1719 top=5 lbl=down score=127 t_last=9773355 t_res=9869311 inf_us=85444 gap=0 miss=0
+16:50:35.837 KWS R w=163 seq=1729 top=5 lbl=down score=127 t_last=9823418 t_res=9960007 inf_us=85595 gap=0 miss=1
+16:50:35.838 KWS R w=165 seq=1749 top=5 lbl=down score=127 t_last=9923427 t_res=10053908 inf_us=85402 gap=0 miss=1
+16:50:35.841 KWS S rx=1776 proc=1750 drop=0 lvl=26 lost=0 hwm=28 run=90 skip=76 miss=78 ram_arena=23028 stack_min=2104 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=10055213 t_busy=8431033 t_fe=595807 t_inf=7710406 t_rep=76276
+16:50:35.842 KWS R w=167 seq=1769 top=1 lbl=_unknown_ score=127 t_last=10023348 t_res=10150262 inf_us=85716 gap=0 miss=1
+16:50:35.843 KWS R w=169 seq=1789 top=1 lbl=_unknown_ score=127 t_last=10123344 t_res=10244115 inf_us=85438 gap=0 miss=1
+16:50:35.844 KWS R w=171 seq=1809 top=1 lbl=_unknown_ score=127 t_last=10223308 t_res=10338380 inf_us=85925 gap=0 miss=1
+16:50:35.846 KWS R w=173 seq=1829 top=1 lbl=_unknown_ score=127 t_last=10323446 t_res=10432274 inf_us=85569 gap=0 miss=1
+16:50:35.847 KWS R w=175 seq=1849 top=7 lbl=right score=84 t_last=10423400 t_res=10526118 inf_us=85721 gap=0 miss=1
+16:50:35.848 KWS R w=177 seq=1869 top=6 lbl=left score=127 t_last=10523335 t_res=10619746 inf_us=85538 gap=0 miss=0
+16:50:35.849 KWS R w=178 seq=1879 top=6 lbl=left score=126 t_last=10573358 t_res=10710246 inf_us=85724 gap=0 miss=1
+16:50:35.850 KWS R w=180 seq=1899 top=6 lbl=left score=127 t_last=10673853 t_res=10804195 inf_us=85452 gap=0 miss=1
+16:50:35.851 KWS R w=182 seq=1919 top=2 lbl=yes score=-12 t_last=10773315 t_res=10898419 inf_us=85935 gap=0 miss=1
+16:50:35.852 KWS R w=184 seq=1939 top=6 lbl=left score=61 t_last=10873319 t_res=10992444 inf_us=85710 gap=0 miss=1
+16:50:35.855 KWS S rx=1964 proc=1940 drop=0 lvl=24 lost=0 hwm=28 run=100 skip=85 miss=87 ram_arena=23028 stack_min=2104 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=10993923 t_busy=9369036 t_fe=661891 t_inf=8567139 t_rep=89567
+16:50:35.856 KWS R w=186 seq=1959 top=7 lbl=right score=127 t_last=10973448 t_res=11089152 inf_us=85433 gap=0 miss=1
+16:50:35.857 KWS R w=188 seq=1979 top=7 lbl=right score=127 t_last=11073383 t_res=11180160 inf_us=82687 gap=0 miss=1
+16:50:35.858 KWS R w=189 seq=1989 top=7 lbl=right score=127 t_last=11123446 t_res=11241476 inf_us=57732 gap=0 miss=1
+16:50:35.859 KWS R w=190 seq=1999 top=7 lbl=right score=127 t_last=11173389 t_res=11302860 inf_us=57736 gap=0 miss=1
+16:50:39.850 KWS R w=191 seq=2009 top=7 lbl=right score=127 t_last=15264475 t_res=15333586 inf_us=68464 gap=0 miss=0
+16:50:39.951 KWS R w=192 seq=2019 top=7 lbl=right score=127 t_last=15365090 t_res=15434531 inf_us=68795 gap=0 miss=0
+16:50:40.051 KWS R w=193 seq=2029 top=7 lbl=right score=127 t_last=15465066 t_res=15534481 inf_us=68769 gap=0 miss=0
+16:50:40.150 KWS R w=194 seq=2039 top=7 lbl=right score=114 t_last=15564864 t_res=15634673 inf_us=69163 gap=0 miss=0
+16:50:40.251 KWS R w=195 seq=2049 top=4 lbl=up score=6 t_last=15665001 t_res=15734396 inf_us=68749 gap=0 miss=0
+16:50:40.338 KWS R w=196 seq=2059 top=8 lbl=on score=127 t_last=15765025 t_res=15823422 inf_us=57751 gap=0 miss=0
+16:50:40.340 KWS S rx=2060 proc=2060 drop=0 lvl=0 lost=0 hwm=28 run=110 skip=87 miss=91 ram_arena=23028 stack_min=2104 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=15823545 t_busy=10151551 t_fe=697499 t_inf=9252423 t_rep=142801
+# 16:50:41.341 no shell: final S line after 60 more frames from seq 2000
+# 16:50:41.341 S {'rx': 2060, 'proc': 2060, 'drop': 0, 'lvl': 0, 'lost': 0, 'hwm': 28, 'run': 110, 'skip': 87, 'miss': 91, 'ram_arena': 23028, 'stack_min': 2104, 'rx_bad': 0, 'rx_ovr': 0, 'old': 0, 'rst': 0, 'rep_lost': 0, 'dfirst': 0, 'dlast': 0, 't_up': 15823545, 't_busy': 10151551, 't_fe': 697499, 't_inf': 9252423, 't_rep': 142801}
+# 16:50:41.344 2x: sent 2000 (+60 at 1x for the final count) transport_loss 0 ring_drop 0 skip 87 report_lost 0 rx_bad 0 rx_ovr 0

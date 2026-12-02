@@ -1,5 +1,11 @@
 /* Low-priority report thread: prints one KWS R line per result, KWS S counter lines,
  * and KWS F feature dumps copied by the inference thread.
+ *
+ * Only the inference thread posts. A post that finds the queue full waits up to
+ * KWS_REPORT_WAIT_MS for a slot: with the CPU saturated the inference thread always has
+ * work, and this thread, below it, prints only while it waits. The wait shows up as
+ * backlog, so the scheduler skips windows (win_skip) rather than results being dropped
+ * after they were computed. rep_lost counts the messages for which no slot freed in time.
  */
 #include <string.h>
 #include <zephyr/kernel.h>
@@ -11,7 +17,7 @@
 #include "labels.h"
 
 static const char *const labels[] = KWS_LABELS;
-static uint32_t report_lost; /* messages that did not fit the queue */
+static uint32_t report_lost; /* messages for which no queue slot freed within KWS_REPORT_WAIT_MS */
 
 #if IS_ENABLED(CONFIG_KWS_STAGE_TIMING)
 /* print() time, in cycles, since boot. A 64-bit add is not atomic on Cortex-M33,
@@ -52,6 +58,16 @@ static atomic_t feat_busy;
 
 K_MSGQ_DEFINE(report_q, sizeof(struct kws_msg), 32, 8);
 
+/* Thread context only (the wait blocks). */
+static int post(const struct kws_msg *m)
+{
+	if (k_msgq_put(&report_q, m, K_MSEC(CONFIG_KWS_REPORT_WAIT_MS)) != 0) {
+		report_lost++;
+		return -ENOMSG;
+	}
+	return 0;
+}
+
 int kws_features_dump_submit(uint32_t w, const int8_t *v, uint32_t n)
 {
 	struct kws_msg m = {.type = KWS_MSG_FEATURES};
@@ -67,8 +83,7 @@ int kws_features_dump_submit(uint32_t w, const int8_t *v, uint32_t n)
 	}
 	memcpy(feat_dump, v, sizeof(feat_dump));
 	feat_w = w;
-	if (k_msgq_put(&report_q, &m, K_NO_WAIT) != 0) {
-		report_lost++;
+	if (post(&m) != 0) {
 		atomic_set(&feat_busy, 0);
 		return -ENOMSG;
 	}
@@ -77,9 +92,7 @@ int kws_features_dump_submit(uint32_t w, const int8_t *v, uint32_t n)
 
 void kws_report_post(const struct kws_msg *m)
 {
-	if (k_msgq_put(&report_q, m, K_NO_WAIT) != 0) {
-		report_lost++;
-	}
+	(void)post(m);
 }
 
 /* `KWS F w=<w>` then one INT8 value per model input, oldest column first. */

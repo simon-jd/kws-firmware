@@ -452,7 +452,9 @@ As built:
 As built:
 - `bash scripts/board-test.sh <name> [pytest args]` runs `tests/board` (log `build/logs/board-<name>.log`). Options:
   `--port auto` (MCU-Link VCOM by-id), `--runner pyocd|linkserver`, `--build-dir`, `--stream-build-dir`,
-  `--stream-port auto` (CDC ACM by-id `*kws-firmware_stream*`), `--npu-build-dir`, `--flash-clip` (the default:
+  `--stream-port auto` (CDC ACM by-id `*kws-firmware_stream*`), `--stream-transport cdc|vcom` (board path 2: CDC
+  ACM, the default, or the MCU-Link VCOM fallback), `--stream-baud` (vcom: the stream image's console and stream rate,
+  default 921600), `--npu-build-dir`, `--flash-clip` (the default:
   program the clip with the first flash of a session; `--no-flash-clip` skips it), `--no-flash`, `--duration`,
   `--qemu <build dir>`, `--attach` (board: no flash and no reset; only the power-cycle check runs). The board's
   console logs go to `docs/results/<mN>/<stamp>-<test>.log` (stamp = session start, UTC, `YYYY-MM-DDTHHMMSSZ`;
@@ -462,15 +464,19 @@ As built:
   pyocd/LinkServer, because `west flash` does not program it. Fails fast with no probe.
 - `scripts/board-detect.sh`: exit 0 ready, 2 absent, 3 blocked; prints the udev rule when blocked. The pyocd
   MCXN947 pack (NXP.MCXN947_DFP 26.09.00) is installed.
-- Tests: m0 banner/first results/reset; m1 timer path, stream path, 2x stress; m2 timing + labels, features vs
+- Tests: m0 banner/first results/reset, power-cycle check (`--attach`); m1 timer path, stream path, restart and
+  garbage, alignment, timestamps after an idle, 2x stress; m2 timing + labels, features vs
   `app/audio/expected_features.csv` (new: `ml/kws/ref_features.py`, all 120 windows), slow consumer at 50/120/250 ms;
-  m3 skips until Task 12; m4 runs with `--npu-build-dir`.
-- Self-test: `bash scripts/ci.sh board-selftest` gives 14 passed and 6 skips (5 board-only, 1 slow). On QEMU the
+  m3 self-test verdict (QEMU and board) and upgrade/revert (board only, Task 12); m4 runs with `--npu-build-dir`.
+- Self-test: `bash scripts/ci.sh board-selftest` runs every test that QEMU can run; it skips only the tests marked
+  `board_only` and, unless `KWS_SELFTEST_SLOW=1`, the idle-wrap timestamp test. On QEMU the
   device features equal the host's (max diff 0), and inject 50/120 ms gives skips only while 250 ms gives ring drops
   (as the policy says). QEMU streams at 0.5x: at 1x the emulated per-byte UART interrupts run out of host CPU (bytes
   overflow).
-- The VCOM fallback stream shares the console tty; `test_stream_path` covers CDC ACM only. For VCOM, use
-  `python -m kwshost send --port <console tty> --baud 921600 --clip app/audio/clip.bin`.
+- The VCOM fallback stream shares the console tty: with `--stream-transport vcom` the m1 stream tests write the
+  frames through the console port of the `frdm-stream-vcom` image (no shell, so no shell commands; the final S line
+  comes from the periodic ones, `docs/results/m1.md`). By hand: `python -m kwshost send --port <console tty> --baud
+  921600 --clip app/audio/clip.bin`.
 - Results parser: KWS lines may follow the shell prompt on the same console line.
 
 ---
@@ -497,20 +503,36 @@ As run (details and logs in `docs/results/m0.md`):
   started when the probe's VCOM enumerated on the host (a reset fails it).
 - CDC ACM box open: no CDC device enumerates on the host (most likely the high-speed USB1 connector is not cabled).
   The VCOM fallback carries 91,451 B/s at 921600 Bd with no loss, and up to 193,857 B/s at 2,000,000 Bd; 3,000,000 Bd
-  overflows the firmware's byte ring. While bytes arrive at line rate the inference thread does not run.
+  overflows the firmware's byte ring. With the M0 firmware the inference thread did not run while bytes arrived at
+  line rate; fixed in M1 (the stream ISR wakes the decoder thread only on a frame delimiter or a half-full byte ring,
+  `docs/results/m1.md`).
 - An erased audio partition does not fault the timer image: its banner says `clip=d1ee8a12` (CRC-32 of 0xFF bytes).
 
 ### Task 10: Milestone 1 — both input paths with accounting [board]
 
-- [ ] Path 1 (timer + flash clip) for 10 min; path 2 (host stream at 100 frames/s) for 10 min; both report `S`
+- [x] Path 1 (timer + flash clip) for 10 min; path 2 (host stream at 100 frames/s) for 10 min; both report `S`
   lines every second; `kwshost check` verifies window alignment (per segment, gap windows exempt, a restart starts
   a new segment) and `rx == proc + drop + level`; ring HWM recorded. On the timer path a drained ring must have
   `lost` at least `drop`, since every offered frame has the next seq and frames keep coming. On the stream path
   `lost` may stay below `drop` at level 0: the host decides the next seq, so a drop just before the host stops, or
   just before a restart, is not a sequence hole. Every S line is checked, not only the final `kws stats`
   reply; the timer lower bound and the stream transport bound are final-line rules.
-- [ ] Stress path 2 at 2× rate briefly to show where loss happens (transport vs ring), counted on both sides.
-- [ ] `docs/results/m1.md`. Commit `h2: milestone 1 input paths`.
+- [x] Stress path 2 at 2× rate briefly to show where loss happens (transport vs ring), counted on both sides.
+- [x] `docs/results/m1.md`. Commit `h2: milestone 1 input paths`.
+
+As run (details and logs in `docs/results/m1.md`):
+- Path 2 went over the MCU-Link VCOM at 921600 Bd (`frdm-stream-vcom`, no shell), because the USB1 connector for CDC
+  ACM is not cabled: `board-test.sh m1 -m m1 --stream-transport vcom`. With no `kws stats`, the harness takes the
+  final S line from the periodic ones (it continues the stream with exactly the frames that bring the next one).
+- The first harness run failed path 2: the stream UART ISR woke the decoder thread for every byte, which on the VCOM's
+  LPUART (one interrupt per byte) took most of the CPU (1x: 1,614 deadline misses, 8 ring drops, 864 report lines
+  lost in 10 min). The ISR now wakes it on a frame delimiter or a half-full byte ring; after that 1x had no drop, no
+  skip, at most two misses in 6,000 windows (both after one stall on the host side of the VCOM link) and ring HWM 8
+  to 15 over three sessions (timer path: HWM 5).
+- 2x: no transport loss, no ring drop, 87 windows skipped by the scheduler, and no result lost. Before, the
+  report queue lost 82 lines at 2x: the report thread, below an inference thread that always has work at 2x, did not
+  run until the stream stopped. A post that finds the queue full now waits for a slot (`KWS_REPORT_WAIT_MS`), so
+  overload stays within the two written levels, and the 2x test requires `rep_lost 0` like the 1x tests.
 
 ### Task 11: Milestone 2 — real-time firmware measurements [board]
 
