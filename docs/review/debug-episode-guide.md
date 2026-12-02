@@ -44,9 +44,9 @@ report thread kws_report:  print() -> console (KWS R, KWS S, KWS F lines)
 | queue | a frame that arrives while the ring is full (the incoming frame is dropped) | `drop`, `dfirst`, `dlast`; see also `hwm`, `lvl` | `kws_ring_produce_drop`, `lib/kwscore/src/ring.c` |
 | consumer | a forward jump in seq: every missing seq is counted, at most one window (100 frames) of the hole is filled with silence | `lost` (S line), `gap=1` (R line) | `kws_sched_on_frame`, `lib/kwscore/src/sched.c` |
 | consumer | an old or duplicate seq; a stream restart | `old`, `rst` | `kws_sched_on_frame` |
-| inference | a window not run (backlog above `CONFIG_KWS_SKIP_BACKLOG`, or an inference in flight) | `skip` | `kws_sched_decide` |
+| inference | full windows skipped when several close on one frame, or when backlog above `CONFIG_KWS_SKIP_BACKLOG` or an inference in flight prevents the newest one from running | `skip` | `kws_sched_decide` |
 | inference | a result more than 100 ms after its window's last frame | `miss` (S line), `miss=1` (R line) | `kws_sched_on_result` |
-| report | a result or S line that found no queue slot within `CONFIG_KWS_REPORT_WAIT_MS` | `rep_lost` | `post`, `app/src/report.c` |
+| report | a result, stats or feature message that found no queue slot within `CONFIG_KWS_REPORT_WAIT_MS` | `rep_lost` | `post`, `app/src/report.c` |
 
 ## 2. Images, console and the clip
 
@@ -266,12 +266,20 @@ The full line formats are in "Interfaces" in `docs/plan.md` and in `app/src/repo
 - exit 0 `CHECK OK`, 1 `CHECK FAILED`, 3 `CHECK INCOMPLETE` (the log has no V line, or one without `clip=`, so the
   input path is unknown and only the rules of both paths ran; pass `--path`);
 - rules (`check_accounting` in `host/kwshost/seqcheck.py`): every S line `rx == proc + drop + lvl`; on the timer path
-  `lost <= drop` on every line, and `lost >= drop` on the last line when its `lvl` is 0; with `--sent`, `rx <= sent`,
-  and on the stream path `lost <= drop + (sent - rx)`.
+  `lost <= drop` on every line, and `lost >= drop` on the last line when its `lvl` is 0. For a timer capture still
+  in progress, establish the cutoff in section 5 before interpreting that last-line check. With `--sent`, the
+  checker tests `rx <= sent` on the last S line and, on the stream path, `lost <= drop + (sent - rx)`.
 
-`python -m kwshost report --log <log> --title <title>` prints a Markdown table: latency P50, P99 and max, inference
-P50 and max, miss ratio, gap windows, and the last S line's fields. `check_sequence` in `host/kwshost/seqcheck.py`
-counts gaps, lost seqs, duplicates and reordering in any list of seqs (wrap-safe), for example the R lines' `seq`.
+Each R line describes one reported window. Its `seq` identifies the last frame in that window. Consecutive full
+windows normally end 10 frames apart. Use `kwshost check` on these lines. Its `check_windows` uses the first
+unflagged window in each segment to align the stride, then counts unreported positions between results.
+`gap_windows` counts printed windows flagged with `gap=1`. For missing input frames, read `lost` on the
+S lines or trace each frame at one stage. Use
+`check_sequence` on a trace that should contain every successive frame in one stream, once per frame. It counts
+missing sequence numbers within the observed range, duplicates and reordering, accounting for 32-bit wrap.
+
+`python -m kwshost report --log <log> --title <title>` prints latency P50, P99 and max, inference P50 and max,
+miss ratio, gap windows, and the last S line's fields.
 
 ```bash
 # (QEMU)
@@ -393,9 +401,10 @@ Cautions:
 
 Work from the counters first and confirm with one stop. These are the questions; the answers come from the run.
 
-1. **Where is the hole?** R lines with `gap=1`, `lost` growing in the S lines, `gap_windows` in `kwshost check`. A
-   watch on `'consumer.c'::sched.st.lost_seq` stops at the first counted hole: at that stop `next_seq` still holds
-   the first missing seq, and the `seq` argument of `kws_sched_on_frame` is the first frame after the hole.
+1. **Where is the input hole?** Look for an increase in `lost` between S lines. R lines with `gap=1` identify
+   reported windows that overlap a hole. In a fresh run, a watch on `'consumer.c'::sched.st.lost_seq` stops at
+   the first counted hole. At that stop `next_seq` still holds the first missing seq, and the `seq` argument of
+   `kws_sched_on_frame` is the first frame after the hole.
 2. **Did the device receive those frames?** Compare the total sent with the observed `rx` using section 3.3.
    If a VCOM capture ends on an older S line, that difference alone cannot locate a missing frame.
    A change in `rx_ovr` shows bytes lost at the receive buffer. A change in `wire.crc` shows a CRC
@@ -404,11 +413,22 @@ Work from the counters first and confirm with one stop. These are the questions;
    seq>` (for `commit`, test `r->slots[r->head & r->mask].seq`) shows whether the producer ever handled it.
 3. **Did they enter the ring?** `drop` and the range `dfirst`..`dlast` against the missing seqs, `hwm` against
    `slots=`, `lvl` at the time; `dprintf` on `kws_ring_produce_drop` lists every dropped seq to compare with the hole.
-4. **Did the consumer see what the ring held?** `lost` against `drop` once the ring has drained (`lvl` at most 10),
-   `old` and `rst`, and the frames in the slots between `tail` and `head` at a stop.
-5. **Is it inference?** `skip` (windows not run), `miss` and `inf_us` against the 100 ms stride, R-line `w` values
-   that jump without `gap=1` (windows not run, frames not lost), `rep_lost` (results computed but never printed),
-   and the run/skip decision at `kws_sched_decide`.
+4. **Has the consumer reached the frame after the last drop?** On the timer path, take two adjacent S lines
+   from one run with no reset. If `drop` is unchanged and the increase in `rx` exceeds the later `lvl`, compare
+   the later `lost` and `drop`. At least one frame accepted since the earlier snapshot has passed through the FIFO.
+   Until then, keep both snapshots and sample again. For overload recovery, section 3.2 also requires unchanged
+   `miss` and a later `lvl` of at most 10. On the stream path, check `old` and `rst`. A final drop can have
+   no following frame to expose the hole. At a stop, inspect the queued slots between `tail` and `head`.
+5. **Was a window skipped, late or missing from the log?** A jump in `w` within one stream segment identifies
+   a gap in the recorded results. The `gap` flag describes the input of each *printed* window. Take S lines that
+   bracket the jump, with no reset or restart between them. Compare the increases in `run` and `skip` and count
+   the R lines between those same snapshots. An increase in `skip` counts scheduler skips. If `run` grew by
+   more than the number of R lines, some executed windows have no result in that capture. Check `rep_lost`
+   for report-queue timeouts and check the console capture for missing or malformed lines. The firmware reads
+   `rep_lost` at print time and it counts all message types, so record an individual window's cause as unknown
+   until a trace identifies it. Use `kws_sched_decide` to observe the run/skip decision for a particular window.
+   For a late result, compare `t_res - t_last` with the 100 ms deadline and use `inf_us` to see how much of
+   that interval the inference took.
 
 Write down, for the first missing frame, the last place it was seen (the stop and its `bt`) and the counters at that
 moment.
@@ -449,5 +469,7 @@ python -m kwshost report --log ../run-after.log --title after
 | stream frames sent (initial, extra, total) | | |
 | last S observed (`rx`, `lvl`, `drop`, `lost`, `rx_bad`, `rx_ovr`) | | |
 | exact transport loss and the observation that establishes it | | |
+| timer S pair used for recovery (changes in `rx`, `drop` and `miss`, plus the later `lvl`) | | |
+| S pair around a result gap (changes in `run`, `skip` and `rep_lost`, plus the number of R lines between them) | | |
 | `skip`, `miss`, `rep_lost`, `hwm` | | |
 | `kwshost check` result, `gap_windows`, latency P99 | | |
