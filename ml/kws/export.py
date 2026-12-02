@@ -1,6 +1,6 @@
 """Export the INT8 model for the firmware: app/model/{model_data.c, model_data.h, labels.h, model.sha256}.
 
-    uv run --directory ml python -m kws.export
+    uv run --locked --directory ml python -m kws.export
 """
 
 from __future__ import annotations

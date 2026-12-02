@@ -5,7 +5,7 @@ test archive (speech_commands_test_set_v0.02), used unchanged. _unknown_ is down
 _silence_ clips are random 1 s crops of _background_noise_ (scaled), same count. Train gets augmented copies (random
 shift +-100 ms, background noise mixed in). Features are cached in build/ml/cache/, keyed by cache_key().
 
-    uv run --directory ml python -m kws.data fetch
+    uv run --locked --directory ml python -m kws.data fetch
 
 downloads both archives into data/dl/ (or uses the ones already there), checks them against the sha256 values in
 docs/versions.md, extracts them, and checks the extraction file by file against the archive. Only then does the
@@ -59,8 +59,8 @@ def have_data() -> bool:
 
 def require_data() -> None:
     if not have_data():
-        raise RuntimeError(f"dataset missing or not verified under {DATA}: run `uv run --directory ml python -m "
-                           "kws.data fetch`")
+        raise RuntimeError(f"dataset missing or not verified under {DATA}: run `uv run --locked --directory ml "
+                           "python -m kws.data fetch`")
 
 
 def _sha256(path: Path) -> str:

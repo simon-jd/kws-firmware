@@ -13,7 +13,7 @@ Outputs (app/audio/):
   expected_features.csv  the same windows' INT8 model input (format in kws.ref_features), from the same features
                          as expected_results.csv, for the on-board `kws features` check.
 
-    uv run --directory ml python -m kws.clip [--committed] [--expected-only]
+    uv run --locked --directory ml python -m kws.clip [--committed] [--expected-only]
 
 --committed uses the shipped model (app/model) instead of the training outputs in build/ml; --expected-only keeps
 clip.bin and clip_timeline.csv and rewrites only the two expected CSVs (no dataset needed).

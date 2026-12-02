@@ -37,9 +37,13 @@ Confusion matrix (INT8, C front end; rows = truth, columns = prediction):
 
 Reproduce:
 ```
-uv run --directory ml python -m kws.data fetch
-flock /var/tmp/rtx4090.lock uv run --directory ml python -m kws.train
-uv run --directory ml python -m kws.quantize
-uv run --directory ml python -m kws.evaluate
+uv run --locked --directory ml python -m kws.data fetch
+flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m kws.train
+uv run --locked --directory ml python -m kws.quantize
+uv run --locked --directory ml python -m kws.export
+uv run --locked --directory ml python -m kws.clip
+uv run --locked --directory ml python -m kws.evaluate
 ```
+Training is not bit-for-bit repeatable (the GPU kernels are nondeterministic and op determinism is not enabled), so rerunning the chain gives a different model with different weights and accuracies, and it replaces app/model and app/audio.
+The numbers above belong to the shipped model (its sha256 is the one in the Model line and in app/model/model.sha256). app/model/model_data.c is the root artefact: `uv run --locked --directory ml python -m kws.clip --committed --expected-only` regenerates app/audio/expected_results.csv and expected_features.csv from it and app/audio/clip.bin byte for byte (ml/tests/test_model.py checks this).
 Versions: Python 3.12.15, TensorFlow 2.21.0, ai-edge-litert 2.4.0, numpy 2.5.5.

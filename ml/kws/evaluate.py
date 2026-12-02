@@ -1,7 +1,7 @@
 """Accuracy on the official 12-class test set: float, INT8 with Python features, INT8 with the C front end.
 Writes build/ml/eval.json and docs/results/model.md.
 
-    uv run --directory ml python -m kws.evaluate
+    uv run --locked --directory ml python -m kws.evaluate
 """
 
 from __future__ import annotations
@@ -11,6 +11,26 @@ import json
 import platform
 
 from . import preload_cuda
+
+# Reproduce block of docs/results/model.md (commands in pipeline order, then the note under the fence).
+REPRODUCE = [
+    "uv run --locked --directory ml python -m kws.data fetch",
+    "flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m kws.train",
+    "uv run --locked --directory ml python -m kws.quantize",
+    "uv run --locked --directory ml python -m kws.export",
+    "uv run --locked --directory ml python -m kws.clip",
+    "uv run --locked --directory ml python -m kws.evaluate",
+]
+REPRODUCE_NOTE = [
+    "Training is not bit-for-bit repeatable (the GPU kernels are nondeterministic and op determinism is not "
+    "enabled), so rerunning the chain gives a different model with different weights and accuracies, and it "
+    "replaces app/model and app/audio.",
+    "The numbers above belong to the shipped model (its sha256 is the one in the Model line and in "
+    "app/model/model.sha256). app/model/model_data.c is the root artefact: "
+    "`uv run --locked --directory ml python -m kws.clip --committed --expected-only` regenerates "
+    "app/audio/expected_results.csv and expected_features.csv from it and app/audio/clip.bin byte for byte "
+    "(ml/tests/test_model.py checks this).",
+]
 
 
 def int8_predict(tfl: bytes, x, q):
@@ -122,10 +142,9 @@ def write_report(res, q, meta):
         "",
         "Reproduce:",
         "```",
-        "flock /var/tmp/rtx4090.lock uv run --directory ml python -m kws.train",
-        "uv run --directory ml python -m kws.quantize",
-        "uv run --directory ml python -m kws.evaluate",
+        *REPRODUCE,
         "```",
+        *REPRODUCE_NOTE,
         f"Versions: Python {platform.python_version()}, TensorFlow {tf.__version__}, ai-edge-litert "
         f"{getattr(ai_edge_litert, '__version__', '?')}, numpy {np.__version__}.",
     ]
