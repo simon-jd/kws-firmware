@@ -5,6 +5,7 @@ recovery from host-timed console lines.
 """
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from kwsboard import KWS_STATS_EVERY, ROOT, record  # noqa: F401  (ROOT: puts host/ on sys.path via conftest)
@@ -96,6 +97,42 @@ def labels(lines: list[str], expected: list[dict]) -> tuple[object, list[str]]:
 
 def timing(lines: list[str]) -> dict:
     return latency_stats(parse_lines(lines).r)
+
+
+# One reply line of the Zephyr kernel shell's `kernel thread stacks`: "<addr> <name, padded> (real size N):
+# unused U  usage X / N (P %)". The interrupt stack comes last, named "IRQ 00".
+_STACK_LINE = re.compile(
+    r"0x[0-9a-fA-F]+ (?P<name>\S.*?)\s*\(real size\s+(?P<size>\d+)\):\s*unused\s+(?P<unused>\d+)"
+    r"\s+usage\s+(?P<used>\d+)\s*/\s*(?P<size2>\d+)\s+\("
+)
+
+
+def stack_usage(lines) -> dict[str, dict]:
+    """Thread name -> {size, unused, used} in bytes, from `kernel thread stacks` reply lines.
+
+    unused is the stack's watermark: bytes never written since boot (CONFIG_INIT_STACKS fills a stack with a known
+    pattern, k_thread_stack_space_get counts what is left of it). A line whose numbers do not add up (other output
+    mixed into it) is left out. A later line for the same name replaces an earlier one.
+    """
+    got: dict[str, dict] = {}
+    for line in lines:
+        m = _STACK_LINE.search(line)
+        if m is None:
+            continue
+        size, unused, used = int(m["size"]), int(m["unused"]), int(m["used"])
+        if int(m["size2"]) != size or used + unused != size:
+            continue
+        got[m["name"]] = {"size": size, "unused": unused, "used": used}
+    return got
+
+
+def stack_errors(stacks: dict[str, dict], names) -> list[str]:
+    """Every name in `names` has a stack line, and no stack (listed or not) has run out (unused 0)."""
+    errs = [f"no stack line for {n}" for n in names if n not in stacks]
+    for name, st in stacks.items():
+        if st["unused"] == 0:
+            errs.append(f"{name}: no unused stack left ({st['used']} of {st['size']} B used)")
+    return errs
 
 
 # Ten windows without a miss confirm that the backlog has drained, not one quiet sample.

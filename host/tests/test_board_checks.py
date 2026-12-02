@@ -117,3 +117,43 @@ def test_a_recovered_line_with_frames_still_queued_gets_the_lower_bound():
 
 def _line(s):
     return " ".join(["KWS S"] + [f"{k}={v}" for k, v in s.items()] + ["hwm=8", "run=1", "skip=0"])
+
+
+# `kernel thread stacks` replies (Zephyr's kernel shell, subsys/shell/modules/kernel_service/thread/stacks.c):
+# one line per thread, name padded to 32, then the interrupt stack as "IRQ 00". The shell's prompt and colour
+# codes can come in front of a line, and the report thread can print in between.
+_STACKS = [
+    "\x1b[1;32mkws> \x1b[m0x30010a40 shell_uart                       (real size 2048):\tunused  880\tusage 1168 / 2048 (57 %)",
+    "0x3000fe28 kws_report                       (real size 2048):\tunused 1196\tusage  852 / 2048 (41 %)",
+    "KWS R w=201 seq=2109 top=7 lbl=right score=127 t_last=21134007 t_res=21192460 inf_us=57809 gap=0 miss=0",
+    "0x3000f0e8 kws_infer                        (real size 4096):\tunused 2212\tusage 1884 / 4096 (45 %)",
+    "0x30012868 idle                             (real size  320):\tunused  256\tusage   64 /  320 (20 %)",
+    "0x30013c28 IRQ 00                           (real size 2048):\tunused 1560\tusage  488 / 2048 (23 %)",
+]
+
+
+def test_stack_usage_reads_every_thread_and_the_irq_stack():
+    got = checks.stack_usage(_STACKS)
+    assert got == {
+        "shell_uart": {"size": 2048, "unused": 880, "used": 1168},
+        "kws_report": {"size": 2048, "unused": 1196, "used": 852},
+        "kws_infer": {"size": 4096, "unused": 2212, "used": 1884},
+        "idle": {"size": 320, "unused": 256, "used": 64},
+        "IRQ 00": {"size": 2048, "unused": 1560, "used": 488},
+    }
+
+
+def test_stack_usage_rejects_a_line_whose_numbers_disagree():
+    """used + unused must be the size: a line mixed with other output is not taken as a watermark."""
+    bad = "0x3000f0e8 kws_infer                        (real size 4096):\tunused 2212\tusage 1884 / 4069 (45 %)"
+    assert checks.stack_usage([bad]) == {}
+    cut = "0x3000f0e8 kws_infer                        (real size 4096):\tunused 22KWS R w=3 seq=1"
+    assert checks.stack_usage([cut]) == {}
+
+
+def test_stack_errors_name_a_full_or_missing_stack():
+    got = checks.stack_usage(_STACKS)
+    assert checks.stack_errors(got, ["kws_infer", "kws_report", "IRQ 00"]) == []
+    assert checks.stack_errors(got, ["kws_infer", "main"]) == ["no stack line for main"]
+    full = dict(got, kws_report={"size": 2048, "unused": 0, "used": 2048})
+    assert checks.stack_errors(full, ["kws_report"]) == ["kws_report: no unused stack left (2048 of 2048 B used)"]
