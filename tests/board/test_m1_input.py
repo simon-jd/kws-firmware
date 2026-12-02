@@ -27,11 +27,16 @@ def test_timer_path(ctx, boot, expected):
 
 
 def _open_stream(ctx, boot):
-    """Boot the stream image and return (console, stream tty). QEMU's pty is the stream port."""
+    """Boot the stream image.
+
+    Returns (console, stream tty, banner fields, time.monotonic() when the V line was read).
+    QEMU's pty is the stream port.
+    """
     if not (ctx.stream_build_dir / "zephyr/zephyr.elf").exists():
         pytest.skip(f"stream image not built: {ctx.stream_build_dir} (scripts/build.sh frdm-stream)")
     con = boot(ctx.stream_build_dir)
-    con.banner(timeout=60)
+    banner = con.banner(timeout=60)
+    banner_mono = time.monotonic()
     port_name = None
     for _ in range(50):  # the CDC ACM device enumerates a moment after boot
         port_name = ctx.stream_port()
@@ -40,7 +45,7 @@ def _open_stream(ctx, boot):
         time.sleep(0.2)
     if not port_name:
         pytest.fail("no stream tty (CDC ACM did not enumerate?): see scripts/board-detect.sh")
-    return con, port_name
+    return con, port_name, banner, banner_mono
 
 
 def _stream_rate(ctx, rate: float) -> float:
@@ -55,7 +60,7 @@ def _stream_session(ctx, boot, clip_pcm, rate: float, seconds: float):
     import serial
     from kwshost.sender import FrameSender
 
-    con, port_name = _open_stream(ctx, boot)
+    con, port_name, _, _ = _open_stream(ctx, boot)
     rate = _stream_rate(ctx, rate)
     frames = int(seconds * 100 * rate)
     loops = (frames + len(clip_pcm) // FRAME - 1) // (len(clip_pcm) // FRAME)
@@ -149,7 +154,7 @@ def test_stream_alignment(ctx, boot, clip_pcm, expected):
     assert (seq_after + n_after - 1) % 2 == 0 and (n_restart - 1) % 2 == 1 and seq_odd_restart % 2 == 1
     assert seq_odd_restart < n_restart - 100
 
-    con, port_name = _open_stream(ctx, boot)
+    con, port_name, _, _ = _open_stream(ctx, boot)
     rate = _stream_rate(ctx, 1.0)
     period = 0.010 / rate
     segments = (
@@ -184,6 +189,80 @@ def test_stream_alignment(ctx, boot, clip_pcm, expected):
                 f"gaps={c.gap_windows} err={err}"
             )
     assert not failed, failed
+
+
+def test_timestamps_after_idle(ctx, boot, clip_pcm):
+    """t_res stays on the boot timeline across an idle longer than one 32-bit cycle wrap.
+
+    clk on the V line is cycles per second, so that counter wraps every 2**32/clk seconds
+    (about 29 s at 150 MHz, about 172 s at 25 MHz). The stream consumer blocks until the first
+    frame. After one wrap plus 5 s with nothing sent and no shell command, `kernel uptime`
+    (k_uptime_get(), counted in ticks, so not limited by the 32-bit cycle count) reads the
+    target's own clock. Every R line of the stream that follows has to sit between that uptime
+    and the uptime read after the stream: t_last and t_res are microseconds since boot, and
+    t_last <= t_res. The uptime before the stream must itself cover one wrap, or the idle did
+    not test anything.
+
+    On the board the cycle clock also matches the host: the first t_res is at least the idle,
+    and at most the host time since the banner plus 3 s (the banner is a few seconds after
+    boot). On QEMU, icount jumps an idle guest to the next timer deadline, so guest time runs
+    far ahead of the host stopwatch and only the uptime bounds apply. The QEMU self-test skips
+    this unless KWS_SELFTEST_SLOW=1.
+    """
+    import os
+    import re
+    import serial
+    from kwshost.results import parse_lines
+    from kwshost.sender import FrameSender
+
+    if ctx.qemu and os.environ.get("KWS_SELFTEST_SLOW") != "1":
+        pytest.skip("QEMU idle is one cycle-counter wrap (about 172 s); set KWS_SELFTEST_SLOW=1 to run")
+
+    uptime_re = re.compile(r"Uptime: (\d+) ms")
+
+    def uptime_us() -> int:
+        con.command("kernel uptime")
+        line = con.read_until(lambda l: uptime_re.search(l) is not None, 10)[-1]
+        return int(uptime_re.search(line).group(1)) * 1000
+
+    con, port_name, banner, banner_mono = _open_stream(ctx, boot)
+    clk = banner["clk"]
+    wrap_s = 2**32 / clk
+    idle_s = wrap_s + 5.0
+    con.note(f"clk={clk} wrap={wrap_s:.3f}s idle={idle_s:.3f}s, sending nothing")
+    time.sleep(idle_s)
+    up0 = uptime_us()
+    assert up0 > wrap_s * 1_000_000, f"uptime {up0} us after the idle is under one wrap ({wrap_s:.3f} s)"
+
+    nframes = 300
+    rate = _stream_rate(ctx, 1.0)
+    with serial.Serial(port_name, 1_000_000, timeout=0.1, write_timeout=5) as port:
+        sender = FrameSender(port, period_s=0.010 / rate, seq0=0)
+        st = sender.send_pcm(_pcm_for_seqs(clip_pcm, 0, nframes))
+    con.note(f"sent {st.frames} frames from seq 0 at {rate}x on {port_name}")
+    lines = con.collect(3.0)
+    elapsed_s = time.monotonic() - banner_mono
+    up1 = uptime_us()
+    rs = parse_lines(lines).r
+    assert rs, "no R line after the stream"
+    first = rs[0]
+    con.note(
+        f"uptime {up0} us before the stream, {up1} us after; first t_last={first['t_last']} "
+        f"t_res={first['t_res']}; host_elapsed {elapsed_s:.3f}s windows {len(rs)}"
+    )
+    late = [r for r in rs if r["t_last"] > r["t_res"]]
+    assert not late, late
+    out = [r for r in rs if not up0 <= r["t_last"] <= r["t_res"] <= up1]
+    assert not out, (
+        f"R lines outside the uptime span [{up0}, {up1}] us (idle {idle_s:.3f}s, "
+        f"host_elapsed {elapsed_s:.3f}s): {out[:3]}"
+    )
+    if not ctx.qemu:
+        assert first["t_res"] >= idle_s * 1_000_000, (first["t_res"], idle_s)
+        limit_us = (elapsed_s + 3.0) * 1_000_000
+        assert first["t_res"] <= limit_us, (
+            f"t_res {first['t_res']} us > host elapsed {elapsed_s:.3f}s + 3s ({limit_us:.0f} us)"
+        )
 
 
 @pytest.mark.board_only

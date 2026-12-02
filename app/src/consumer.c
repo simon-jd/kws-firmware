@@ -24,6 +24,8 @@
 
 BUILD_ASSERT((CONFIG_KWS_RING_SLOTS & (CONFIG_KWS_RING_SLOTS - 1)) == 0, "ring slots: power of two");
 BUILD_ASSERT(KWS_IN_ROWS == KWS_FE_COLUMNS && KWS_IN_COLS == KWS_FE_COEFFS, "model input != feature shape");
+BUILD_ASSERT(IS_ENABLED(CONFIG_TIMER_HAS_64BIT_CYCLE_COUNTER),
+	     "absolute timestamps need a 64-bit cycle counter");
 
 static struct kws_frame slots[CONFIG_KWS_RING_SLOTS];
 struct kws_ring kws_ring;
@@ -45,22 +47,9 @@ static atomic_t inject_ms = ATOMIC_INIT(CONFIG_KWS_INJECT_DELAY_MS);
 K_THREAD_STACK_DEFINE(consumer_stack, CONFIG_KWS_CONSUMER_STACK);
 static struct k_thread consumer_thread;
 
-/* 64-bit cycle time, extended from the 32-bit counter (called at least every frame, far below the wrap period). */
-static uint64_t cyc_hi;
-static uint32_t cyc_last;
-
-static uint64_t now64(void)
-{
-	uint32_t c = k_cycle_get_32();
-
-	if (c < cyc_last) {
-		cyc_hi += 1ULL << 32;
-	}
-	cyc_last = c;
-	return cyc_hi | c;
-}
-
-/* A 32-bit stamp taken at most one wrap ago, as 64-bit time. */
+/* Producer t_rx is the low 32 bits of the cycle counter. A frame sits in the ring for far less than
+ * one 32-bit wrap (2^32/clk: about 29 s at 150 MHz), so extend that stamp against a 64-bit now.
+ */
 static uint64_t extend(uint64_t now, uint32_t stamp)
 {
 	return now - (uint32_t)((uint32_t)now - stamp);
@@ -210,15 +199,15 @@ static void run_window(uint32_t seq, uint32_t t_rx)
 	if ((atomic_and(&ctl, ~CTL_FEATURES) & CTL_FEATURES) != 0) {
 		dump_features(window_index(seq));
 	}
-	t0 = now64();
+	t0 = k_cycle_get_64();
 	if (kws_infer_run(in_q, out_q) != 0) {
 		printk("KWS E infer failed seq=%u\n", seq);
 	}
-	t1 = now64();
+	t1 = k_cycle_get_64();
 	ms = kws_ctl_inject();
 	if (ms > 0U) {
 		k_msleep(ms); /* debug: a slow consumer, so the ring backs up */
-		t1 = now64();
+		t1 = k_cycle_get_64();
 	}
 	t_last = extend(t1, t_rx);
 
@@ -294,14 +283,12 @@ static void consumer(void *a, void *b, void *c)
 
 	for (;;) {
 		(void)k_sem_take(&kws_frame_sem, K_FOREVER);
-		(void)now64();
 		service_requests();
 
 		const struct kws_frame *f;
 
 		while ((f = kws_ring_consume_peek(&kws_ring)) != NULL) {
 			handle_frame(f);
-			(void)now64();
 			service_requests();
 		}
 	}
