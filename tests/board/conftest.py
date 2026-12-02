@@ -16,12 +16,11 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
-from kwsboard import ROOT, BoardTarget, QemuTarget, find_port, lsusb_nxp  # noqa: E402
+from kwsboard import ROOT, BoardTarget, QemuTarget, find_port, find_vcom, lsusb_nxp  # noqa: E402
 
 sys.path.insert(0, str(ROOT / "host"))
 
-VCOM_GLOB = "*MCU-Link*-if0[0-9]*"   # the MCU-Link VCOM; the CDC ACM stream is '*kws-firmware_stream*'
-CDC_GLOB = "*kws-firmware_stream*"
+CDC_GLOB = "*kws-firmware_stream*"  # CDC ACM stream. The MCU-Link VCOM is find_vcom() (scripts/lib/vcom.sh).
 
 
 def pytest_addoption(parser):
@@ -76,7 +75,7 @@ class Ctx:
             return
         port = o("--port")
         if port == "auto":
-            port = find_port(VCOM_GLOB)
+            port = find_vcom()
         if port is None:
             self.skip_reason = f"NXP device present ({usb}) but no MCU-Link VCOM tty: run scripts/board-detect.sh"
             self.target = None

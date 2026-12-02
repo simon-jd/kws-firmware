@@ -4,16 +4,17 @@
 #   bash scripts/smp.sh upgrade <build-dir>   upload <dir>/app/zephyr/zephyr.signed.bin (image 0 -> its secondary slot), mark it
 #                                             for test, reset; the new image must confirm itself (self-test)
 #   bash scripts/smp.sh reset
-# Port: $KWS_PORT or the first /dev/serial/by-id/*MCU-Link*-if0*. Log: build/logs/smp.log.
+# Port: $KWS_PORT, or the first MCU-Link VCOM from scripts/lib/vcom.sh (any letter case). Log: build/logs/smp.log.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/env.sh
+. scripts/lib/vcom.sh
 mkdir -p build/logs
 log=build/logs/smp.log
 
 port="${KWS_PORT:-}"
 if [ -z "$port" ]; then
-  port=$(ls /dev/serial/by-id/*MCU-Link*-if0[0-9]* 2>/dev/null | head -1 || true)
+  port=$(kws_vcom_port)
 fi
 [ -n "$port" ] || { echo "smp: no MCU-Link VCOM in /dev/serial/by-id (set KWS_PORT)" >&2; exit 2; }
 smp=(smpmgr --port "$port" --baudrate "${KWS_BAUD:-115200}" --timeout 10 --logfile "$log")

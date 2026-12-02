@@ -44,10 +44,30 @@ def lsusb_nxp() -> str:
         return ""
 
 
-def find_port(pattern: str) -> str | None:
-    """First /dev/serial/by-id entry matching a glob (see scripts/board-detect.sh)."""
-    hits = sorted(glob.glob(f"/dev/serial/by-id/{pattern}"))
+def find_port(pattern: str, by_id: str | os.PathLike = "/dev/serial/by-id") -> str | None:
+    """First entry under `by_id` matching a glob (the CDC ACM stream). Resolved path, or None.
+
+    `by_id` defaults to /dev/serial/by-id. The MCU-Link console is find_vcom(), not this glob.
+    """
+    hits = sorted(glob.glob(str(Path(by_id) / pattern)))
     return os.path.realpath(hits[0]) if hits else None
+
+
+def find_vcom(by_id: str | os.PathLike = "/dev/serial/by-id") -> str | None:
+    """Resolved MCU-Link VCOM in `by_id` (default /dev/serial/by-id), or None.
+
+    scripts/lib/vcom.sh is the only match: "mcu-link" in any letter case, then a USB
+    interface suffix (-if followed by digits). --port auto, smp.sh and board-detect.sh
+    therefore accept the same names.
+    """
+    helper = ROOT / "scripts" / "lib" / "vcom.sh"
+    r = subprocess.run(
+        ["bash", "-c", 'set -uo pipefail; . "$1"; kws_vcom_port "$2"', "kws_vcom_port", str(helper), str(by_id)],
+        capture_output=True, text=True, timeout=10, check=False)
+    if r.returncode != 0:
+        raise RuntimeError(f"kws_vcom_port: {r.stderr.strip()}")
+    line = r.stdout.strip()
+    return os.path.realpath(line) if line else None
 
 
 class Console:
