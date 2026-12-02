@@ -7,8 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from kwsboard import ROOT  # noqa: F401  (puts host/ on sys.path via conftest)
-from kwsboard import record
+from kwsboard import KWS_STATS_EVERY, ROOT, record  # noqa: F401  (ROOT: puts host/ on sys.path via conftest)
 from kwshost.compare import compare
 from kwshost.constants import SCORE_TOL, STRIDE_FRAMES
 from kwshost.results import latency_stats, parse_lines, percentile
@@ -58,6 +57,26 @@ def invariants_all(lines, transport: bool = False, recovered: bool = True) -> li
     """The same per-line rules as invariants, on every S line. Not the final-line rules."""
     path = "stream" if transport else "timer"
     return check_log(s_lines(lines), path, last_is_final=False, report_lost=recovered)
+
+
+def report_errors(lines, s: dict, requested: int = 0) -> list[str]:
+    """Every message the device posted since its last boot is on the console or counted in rep_lost.
+
+    `s` is the final S line (the last message posted). The inference thread posts one message per result (`run`
+    counts them), an S message after every KWS_STATS_EVERY-th result and one per `kws stats` (`requested`); the
+    report thread prints them, and a message that does not fit its queue is counted in rep_lost. The R and S lines
+    after the last V line plus rep_lost must make up exactly the messages posted, so no result goes missing
+    uncounted even when the report thread falls behind.
+    """
+    start = max((i for i, line in enumerate(lines) if record(line, "V") is not None), default=-1) + 1
+    log = parse_lines(lines[start:])
+    posted = s["run"] + s["run"] // KWS_STATS_EVERY + requested
+    printed = len(log.r) + len(log.s)
+    if printed + s["rep_lost"] == posted:
+        return []
+    return [f"{len(log.r)} R + {len(log.s)} S lines printed + rep_lost {s['rep_lost']} = {printed + s['rep_lost']}, "
+            f"but {posted} messages were posted (run {s['run']}, one S per {KWS_STATS_EVERY} results, "
+            f"{requested} requested)"]
 
 
 def labels(lines: list[str], expected: list[dict]) -> tuple[object, list[str]]:
