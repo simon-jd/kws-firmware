@@ -1,11 +1,12 @@
 """M2: real-time measurements on the fixed model, clip and clock (Task 11)."""
 from __future__ import annotations
 
+import re
 import time
 
 import pytest
 from checks import STRIDE, invariants, labels, timing
-from kwsboard import S_RE, kv
+from kwsboard import F_RE, S_RE, kv
 
 pytestmark = pytest.mark.m2
 
@@ -45,6 +46,115 @@ def test_features_match_host(ctx, boot, expected_features):
     diff = max(abs(a - b) for a, b in zip(got, ref))
     con.note(f"features w={w} max_abs_diff={diff}")
     assert diff <= FEATURE_TOL, f"window {w}: max |device - host| = {diff}"
+
+
+# 49 columns x 10 coefficients, the INT8 window `kws features` prints.
+FEATURE_VALUES = 49 * 10
+# A dump printed on the inference thread adds about 1.4 ms on the QEMU timer
+# image (icount) and about 130 ms on the board at 115200 Bd. The ten windows
+# before a dump span well under 0.2 ms on QEMU. 0.8 ms sits between that span
+# and the dump, so this fails while the print still runs on the inference thread.
+LAT_MARGIN_US = 800
+R_RE = re.compile(r"KWS R (.*)")
+
+
+def _r_of(line: str) -> dict | None:
+    m = R_RE.search(line)
+    return kv(m.group(1)) if m else None
+
+
+def _lat_us(r: dict) -> int:
+    """Last-frame-to-result time, t_res - t_last, in microseconds."""
+    return int(r["t_res"]) - int(r["t_last"])
+
+
+def _median(xs: list[int]) -> float:
+    xs = sorted(xs)
+    mid = len(xs) // 2
+    if len(xs) % 2:
+        return float(xs[mid])
+    return (xs[mid - 1] + xs[mid]) / 2
+
+
+def _f_dump(line: str) -> dict | None:
+    """The F record on this line, or None when the line is not a feature dump."""
+    m = F_RE.search(line)
+    if m is None:
+        return None
+    return {
+        "w": int(m.group(1)),
+        "vals": [int(x) for x in m.group(2).split()],
+        "tail": line[m.end() :].strip(),
+        "kws": line[m.start() :].count("KWS"),
+        "line": line,
+    }
+
+
+def test_features_dump_keeps_deadline(ctx, boot):
+    """`kws features` prints the next window without pushing that window past its deadline.
+
+    The F line names the window and comes out before that window's R line. Its 490
+    values are the whole line: no other KWS text in the middle. The window's miss
+    flag stays 0, and t_res - t_last stays within LAT_MARGIN_US of the median of
+    the 10 windows before it. A second request afterwards dumps a later window.
+    """
+    con = boot()
+    con.banner()
+    con.read_until(lambda l: "KWS R w=20 " in l, timeout=90)
+    con.command("kws features")
+    end = time.monotonic() + 30
+    dump = None
+    result = None
+    while time.monotonic() < end and (dump is None or result is None):
+        line = con.readline(end - time.monotonic())
+        if line is None:
+            continue
+        if dump is None:
+            dump = _f_dump(line)
+            continue
+        rr = _r_of(line)
+        if rr is not None and rr["w"] == dump["w"]:
+            result = rr
+    assert dump is not None, "no KWS F line after kws features"
+    assert dump["kws"] == 1 and dump["tail"] == "", (
+        f"KWS text interleaved in the F line: {dump['line'][:120]}"
+    )
+    assert len(dump["vals"]) == FEATURE_VALUES, f"{len(dump['vals'])} values, want {FEATURE_VALUES}"
+    assert result is not None, f"no KWS R line for dumped window {dump['w']}"
+
+    by_w = {}
+    for line in con.lines:
+        rr = _r_of(line)
+        if rr is not None:
+            by_w[rr["w"]] = rr
+    w = dump["w"]
+    missing = [k for k in range(w - 10, w) if k not in by_w]
+    assert not missing, f"windows before {w} missing: {missing}"
+    prev = [_lat_us(by_w[k]) for k in range(w - 10, w)]
+    dumped = _lat_us(result)
+    med = _median(prev)
+    spread = max(prev) - min(prev)
+    con.note(
+        f"qemu={int(ctx.qemu)} dump w={w} n={len(dump['vals'])} miss={result['miss']} "
+        f"lat={dumped} median10={med:.0f} spread={spread} delta={dumped - med:.0f}"
+    )
+    assert result["miss"] == 0, result
+    assert abs(dumped - med) <= LAT_MARGIN_US, (
+        f"w={w} lat={dumped} median10={med:.0f} spread={spread} "
+        f"delta={dumped - med:.0f} margin={LAT_MARGIN_US} miss={result['miss']} prev={prev}"
+    )
+
+    # The dump buffer is free again once its line is out: a second request dumps a later window.
+    con.command("kws features")
+    end = time.monotonic() + 30
+    again = None
+    while time.monotonic() < end and again is None:
+        line = con.readline(end - time.monotonic())
+        if line is not None:
+            again = _f_dump(line)
+    assert again is not None, "no KWS F line after a second kws features"
+    assert again["w"] > w, f"second dump w={again['w']}, first w={w}"
+    assert len(again["vals"]) == FEATURE_VALUES, f"{len(again['vals'])} values, want {FEATURE_VALUES}"
 
 
 @pytest.mark.parametrize("delay_ms", [50, 120, 250])

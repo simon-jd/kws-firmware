@@ -266,7 +266,7 @@ reference FFT on host), `ml/csrc/` host build of `features.c` (shared library fo
 - [x] Timer producer: `k_timer` every 10 ms in ISR context copies the next 160 samples of the clip (loops) into a ring
   slot. Consumer thread: frame → feature column every 2 frames → `kws_sched_decide` at stride → TFLM invoke →
   result to the report msgq. Report thread prints `R`/`S` lines. Shell: `kws stats`, `kws reset`, `kws inject <ms>`,
-  `kws features <win>` (dump INT8 features for comparison).
+  `kws features` (no argument: dump the next window's INT8 features; the report thread prints the line).
 - [x] Tests first: QEMU (`mps2/an521/cpu0`, FPU + CMSIS-DSP) twister pytest test runs the app for ≥ 30 s of clip and
   checks: labels per window equal `expected_results.csv` (allowing a documented tolerance if QEMU timing skips
   windows — `skip` must then be counted), accounting invariant, `kws inject 200` produces skips and `gap`/`drop`

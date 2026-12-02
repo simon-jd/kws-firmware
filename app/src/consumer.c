@@ -6,7 +6,8 @@
  * column on every odd seq into a 49-column feature ring -> release the slot. At each 100 ms boundary
  * kws_sched_decide() picks
  * RUN (INT8 DS-CNN on the newest 1 s window, inline: at most one inference in flight by construction) or SKIP
- * (backlog above KWS_SKIP_BACKLOG). Results and counter snapshots go to the report thread through a message queue.
+ * (backlog above KWS_SKIP_BACKLOG). Results, counter snapshots and a copied `kws features` window go to the
+ * report thread through a message queue. The report thread prints the KWS F line; this thread does not.
  *
  * Window numbering matches app/audio/expected_results.csv: window w ends at sample 16000 + 1600 w of the input
  * stream, i.e. its last frame has seq = 10 w + 99; for the 12 s clip compare with row w mod 120.
@@ -182,24 +183,22 @@ static uint32_t window_index(uint32_t seq)
 	return (seq + 1U) / KWS_STRIDE_FRAMES - KWS_WINDOW_FRAMES / KWS_STRIDE_FRAMES;
 }
 
-static void dump_features(uint32_t w)
-{
-	printk("KWS F w=%u", w);
-	for (uint32_t i = 0; i < ARRAY_SIZE(in_q); i++) {
-		printk(" %d", in_q[i]);
-	}
-	printk("\n");
-}
-
 static void run_window(uint32_t seq, uint32_t t_rx)
 {
 	struct kws_msg m = {.type = KWS_MSG_RESULT};
 	uint64_t t0, t1, t_last;
 	uint32_t ms;
+	atomic_val_t req;
 
 	build_input();
-	if ((atomic_and(&ctl, ~CTL_FEATURES) & CTL_FEATURES) != 0) {
-		dump_features(window_index(seq));
+	/* Copy before t0, same window as the result posted below. Printing stays on the
+	 * report thread. A request that arrives while that print still holds the buffer
+	 * waits for a later window instead of overwriting it.
+	 */
+	req = atomic_and(&ctl, ~(atomic_val_t)CTL_FEATURES);
+	if ((req & CTL_FEATURES) != 0 &&
+	    kws_features_dump_submit(window_index(seq), in_q, ARRAY_SIZE(in_q)) == -EBUSY) {
+		atomic_or(&ctl, CTL_FEATURES);
 	}
 	t0 = k_cycle_get_64();
 	if (kws_infer_run(in_q, out_q) != 0) {
