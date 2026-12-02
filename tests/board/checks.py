@@ -4,25 +4,35 @@ from __future__ import annotations
 from kwsboard import ROOT  # noqa: F401  (puts host/ on sys.path via conftest)
 from kwshost.compare import compare
 from kwshost.results import latency_stats, parse_lines
+from kwshost.seqcheck import check_accounting, check_log
 
 SCORE_TOL = 3
 STRIDE = 10
 
 
 def invariants(s: dict, transport: bool = False, recovered: bool = True) -> list[str]:
-    """Consumer-side accounting (see lib/kwscore/include/kws/sched.h); empty list when consistent.
+    """Per-line accounting for one S snapshot. The rules live in kwshost.seqcheck.
 
-    On the timer path every lost seq is a ring drop (lost <= drop; lost < drop only while dropped seqs are
-    still ahead of the consumer). On the stream path seqs can also be lost in transport (transport=True).
+    Identity, lost <= drop on the timer path, and rep_lost == 0 when recovered. The timer
+    lower bound is a final-line rule and is not applied here.
     """
-    err = []
-    if s["rx"] != s["proc"] + s["drop"] + s["lvl"]:
-        err.append(f"rx {s['rx']} != proc {s['proc']} + drop {s['drop']} + lvl {s['lvl']}")
-    if not transport and s["lost"] > s["drop"]:
-        err.append(f"lost {s['lost']} > drop {s['drop']}")
-    if recovered and s.get("rep_lost", 0) != 0:
-        err.append(f"report queue lost {s['rep_lost']} lines")
-    return err
+    return check_accounting(
+        s,
+        path="stream" if transport else "timer",
+        final=False,
+        report_lost=recovered,
+    )
+
+
+def s_lines(lines) -> list[dict]:
+    """Every KWS S line in a list of console lines."""
+    return parse_lines(lines).s
+
+
+def invariants_all(lines, transport: bool = False, recovered: bool = True) -> list[str]:
+    """The same per-line rules as invariants, on every S line. Not the final-line rules."""
+    path = "stream" if transport else "timer"
+    return check_log(s_lines(lines), path, last_is_final=False, report_lost=recovered)
 
 
 def labels(lines: list[str], expected: list[dict]) -> tuple[object, list[str]]:

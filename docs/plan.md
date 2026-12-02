@@ -91,6 +91,9 @@ front end within 0.5 point of INT8 with the Python front end. Training uses the 
    `drop_ring`: every offered frame has the next seq and frames keep coming, so the consumer has seen the frame
    after every hole. On the stream path `lost_seq` may stay below `drop_ring` with the ring empty, because the host
    decides the next seq: a drop just before the host stops, or just before a restart, is not counted as a hole.
+   Every S line is checked for that identity and, on the timer path, `lost <= drop`; the timer lower
+   bound (a drained ring has `lost >= drop`) and the stream transport bound (`lost <= drop` plus frames
+   the host sent but the device did not count) are final-line rules.
    Deadline of window *w* = receive time of its last frame + 100 ms; a result
    after that is a miss.
 4. **Upgrade self-test.** A test image is confirmed only after it has processed the known clip and produced the
@@ -248,7 +251,8 @@ update `.gitignore` (`external/`, `.west/`), `docs/versions.md`.
   drained, `check` rejects `lost` below `drop`: every offered frame has the next seq and frames keep coming, so the
   consumer has seen the frame after every hole. On the stream path that comparison is not applied, because the host
   decides the next seq and a drop just before the host stops, or just before a restart, leaves `lost` below `drop`
-  with the ring empty.
+  with the ring empty. Every S line in the log is checked; the timer lower bound and the stream
+  transport bound are final-line rules.
 - [x] Verify: `.venv/bin/pytest host/tests -q`; twister wire tests pass. Commit `h2: wire format and host tools`.
 
 ### Task 5: Model, features, INT8 quantisation, host accuracy check [host]
@@ -388,7 +392,8 @@ As built:
   a new segment) and `rx == proc + drop + level`; ring HWM recorded. On the timer path a drained ring must have
   `lost` at least `drop`, since every offered frame has the next seq and frames keep coming. On the stream path
   `lost` may stay below `drop` at level 0: the host decides the next seq, so a drop just before the host stops, or
-  just before a restart, is not a sequence hole.
+  just before a restart, is not a sequence hole. Every S line is checked, not only the final `kws stats`
+  reply; the timer lower bound and the stream transport bound are final-line rules.
 - [ ] Stress path 2 at 2× rate briefly to show where loss happens (transport vs ring), counted on both sides.
 - [ ] `docs/results/m1.md`. Commit `h2: milestone 1 input paths`.
 

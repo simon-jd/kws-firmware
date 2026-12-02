@@ -255,3 +255,27 @@ def test_check_auto_follows_the_last_v_line(tmp_path, capsys):
     assert rc == 0 and "path=stream" in out, out
     rc, out = _run(tmp_path, ["check"], _v_line("none") + _v_line("a1b2c3d4") + _TRAILING_DROP, capsys)
     assert rc == 1 and "path=timer" in out and "path=stream" not in out, out
+
+
+def test_check_fails_on_a_broken_mid_run_s_line(tmp_path, capsys):
+    # The last line is consistent. The line before it is not, and that is the one to name.
+    text = (
+        _v_line("none")
+        + "KWS S rx=412 proc=400 drop=0 lvl=0 lost=0 hwm=1 run=1 skip=0 miss=0\n"
+        + "KWS S rx=500 proc=500 drop=0 lvl=0 lost=0 hwm=1 run=1 skip=0 miss=0\n"
+    )
+    rc, out = _run(tmp_path, ["check"], text, capsys)
+    assert rc == 1 and "CHECK FAILED" in out, out
+    assert "ACCOUNTING ERROR: S line 0 (rx=412):" in out, out
+    assert "last S: rx=500 proc=500 drop=0 lvl=0 lost=0 path=stream" in out, out
+
+
+def test_check_timer_rejects_holes_that_are_not_ring_drops(tmp_path, capsys):
+    text = (
+        _v_line("a1b2c3d4")
+        + "KWS S rx=6000 proc=6000 drop=0 lvl=0 lost=50 hwm=1 run=1 skip=0 miss=0\n"
+    )
+    rc, out = _run(tmp_path, ["check"], text, capsys)
+    assert rc == 1 and "CHECK FAILED" in out, out
+    assert "path=timer" in out and "path=stream" not in out, out
+    assert "ACCOUNTING ERROR:" in out and "lost 50 > drop 0" in out, out

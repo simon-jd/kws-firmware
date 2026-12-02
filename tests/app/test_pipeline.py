@@ -10,6 +10,7 @@ from __future__ import annotations
 from conftest import R_RE
 
 from kwshost.compare import compare
+from kwshost.seqcheck import check_accounting
 
 SCORE_TOL = 3
 CLEAN_WINDOWS = 300  # 30 s of clip, 2.5 passes over the 12 s clip
@@ -21,11 +22,10 @@ def window_identity(s: dict[str, int]) -> int:
 
 
 def check_invariants(s: dict[str, int], slots: int) -> None:
-    assert s["rx"] == s["proc"] + s["drop"] + s["lvl"], s
-    assert s["lost"] <= s["drop"], s  # drop-newest: a drop becomes lost when the next frame is consumed
+    errs = check_accounting(s, "timer", final=False, slots=slots, report_lost=True)
+    assert not errs, errs
+    # Window identity holds only for one stream from seq 0 without `kws reset`.
     assert s["run"] + s["skip"] == window_identity(s), s
-    assert s["hwm"] <= slots and s["lvl"] <= s["hwm"], s
-    assert s["rep_lost"] == 0, s
 
 
 def assert_matches(lines, expected) -> None:

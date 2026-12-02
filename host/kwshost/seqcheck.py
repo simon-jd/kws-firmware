@@ -104,32 +104,107 @@ def check_windows(rs, stride: int) -> WindowReport:
     return r
 
 
-def check_accounting(s: dict, path: str = "timer", sent: int | None = None) -> list:
+def check_accounting(
+    s: dict,
+    path: str = "timer",
+    sent: int | None = None,
+    final: bool = True,
+    slots: int | None = None,
+    report_lost: bool = False,
+) -> list[str]:
     """Errors in one KWS S line. path is "timer" or "stream".
 
-    Both paths require rx == proc + drop + lvl. When sent is given, rx > sent is an error.
-    Transport loss (sent - rx) is not an error here; report it separately.
+    Every S line is a consistent snapshot (taken under irq_lock), so the rules that hold
+    at every instant are checked on every call:
 
-    On the timer path every offered frame has the next seq and frames keep coming, so once
-    the ring has drained (lvl == 0) the consumer has seen the frame after every hole.
-    lost < drop is then an error.
+    - both paths: rx == proc + drop + lvl
+    - timer path: lost <= drop. Every timer-path hole is a ring drop, and a `kws reset`
+      keeps a drop mark so this stays true after a reset
+    - slots given: hwm <= slots and lvl <= hwm
+    - report_lost: rep_lost == 0
 
-    On the stream path the host decides what comes next. Drops just before the host stops
-    have no later frame of the same stream to reveal the hole, and drops just before a
-    restart vanish because a restart counts no missing frames. lost < drop at lvl == 0 is
-    correct there, and this path does not apply that rule.
+    The timer lower bound is a final-line rule, gated by `final` (default true, so a
+    check of one line keeps its meaning). `check_log` passes final=False for every line
+    except the last.
+
+    - timer path, final, and lvl == 0: lost >= drop. Mid-run the consumer can drain the
+      ring before the frame after the last drop has arrived (one 10 ms period), and for
+      that moment lvl is 0 with lost one below drop. The stream path has no lower bound:
+      the host decides the next seq, and a drop just before the host stops, or just
+      before a restart, is not a sequence hole.
+    - sent given: rx <= sent on either path. On the stream path also
+      lost <= drop + max(sent - rx, 0). A hole is a ring drop or a frame lost in
+      transport. That bound is not gated by `final`; it is a final-line rule because
+      `sent` is the host's frame count for the whole run, and `check_log` passes it only
+      to the last line. Only a host that sent contiguous seqs may pass `sent`. Transport
+      loss inside the bound is not itself an error.
     """
     # dfirst/dlast are not checked here. On the stream path a restart between two drops makes the
     # range span two streams, so dlast - dfirst means nothing there.
     if path not in ("timer", "stream"):
         raise ValueError(f"unknown path {path!r}")
-    errs = []
-    if s["rx"] != s["proc"] + s["drop"] + s.get("lvl", 0):
-        errs.append(f"rx {s['rx']} != proc {s['proc']} + drop {s['drop']} + lvl {s.get('lvl', 0)}")
-    # While lvl > 0 the frame after a hole may still be queued. A drained timer ring has seen it.
+    errs: list[str] = []
+    lvl = s.get("lvl", 0)
+    drop = s["drop"]
+    lost = s.get("lost", drop)
+    if s["rx"] != s["proc"] + drop + lvl:
+        errs.append(f"rx {s['rx']} != proc {s['proc']} + drop {drop} + lvl {lvl}")
+    # Every timer-path hole is a ring drop, including while the ring still holds frames.
+    if path == "timer" and lost > drop:
+        errs.append(f"lost {lost} > drop {drop}: holes that are not ring drops")
+    # While lvl > 0 the frame after a hole may still be queued. A drained timer ring has seen it,
+    # but only once the run has settled: one period after the last drop, lvl can already be 0.
     # A stream drop at the end of a session, or just before a restart, never gets that frame.
-    if path == "timer" and s.get("lvl", 0) == 0 and s.get("lost", s["drop"]) < s["drop"]:
-        errs.append(f"lost {s['lost']} < drop {s['drop']}: ring drops must show up as sequence holes")
+    if final and path == "timer" and lvl == 0 and lost < drop:
+        errs.append(f"lost {lost} < drop {drop}: ring drops must show up as sequence holes")
     if sent is not None and s["rx"] > sent:
         errs.append(f"device rx {s['rx']} > host sent {sent}")
+    if sent is not None and path == "stream":
+        transport = max(sent - s["rx"], 0)
+        if lost > drop + transport:
+            errs.append(f"lost {lost} > drop {drop} + transport {transport}")
+    if slots is not None:
+        hwm = s["hwm"]
+        if hwm > slots:
+            errs.append(f"hwm {hwm} > slots {slots}")
+        if lvl > hwm:
+            errs.append(f"lvl {lvl} > hwm {hwm}")
+    if report_lost and s.get("rep_lost", 0) != 0:
+        errs.append(f"report queue lost {s['rep_lost']} lines")
+    return errs
+
+
+def check_log(
+    s_lines,
+    path: str,
+    sent: int | None = None,
+    last_is_final: bool = True,
+    slots: int | None = None,
+    report_lost: bool = False,
+) -> list[str]:
+    """Errors in every S line of one run, prefixed with the line's index and rx.
+
+    Each line is checked with final=False. The last line is checked with
+    final=last_is_final, and it is the only line that receives `sent`. Both the timer
+    lower bound (lvl == 0 implies lost >= drop) and the stream transport bound are
+    final-line rules: the lower bound waits until the frame after the last drop has
+    arrived, and `sent` is the host's frame count for the whole run. An empty list has
+    nothing to check.
+    """
+    errs: list[str] = []
+    n = len(s_lines)
+    if n == 0:
+        return errs
+    last = n - 1
+    for i, s in enumerate(s_lines):
+        line_errs = check_accounting(
+            s,
+            path=path,
+            sent=sent if i == last else None,
+            final=last_is_final if i == last else False,
+            slots=slots,
+            report_lost=report_lost,
+        )
+        for e in line_errs:
+            errs.append(f"S line {i} (rx={s['rx']}): {e}")
     return errs

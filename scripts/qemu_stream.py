@@ -26,8 +26,9 @@ sys.path.insert(0, str(ROOT / "host"))
 
 import serial  # noqa: E402
 
-from kwshost import frame  # noqa: E402
+from kwshost import frame, seqcheck  # noqa: E402
 from kwshost.compare import compare, load_expected  # noqa: E402
+from kwshost.results import parse_lines  # noqa: E402
 from kwshost.sender import FrameSender  # noqa: E402
 
 LOG = ROOT / "build/logs/qemu-stream.log"
@@ -103,17 +104,16 @@ def main() -> int:
     # session 1: windows 0..110 (seq 99..1199); session 2: windows 0..50 (seq 99..599)
     if c.windows + c.gap_windows < 111 + 51 - s["skip"]:
         errors.append(f"too few windows: {c.windows + c.gap_windows} (skip {s['skip']})")
-    if s["rx"] != sent or s["proc"] + s["drop"] + s["lvl"] != s["rx"]:
+    if s["rx"] != sent:
         errors.append(f"accounting: sent {sent} rx {s['rx']} proc {s['proc']} drop {s['drop']} lvl {s['lvl']}")
     if s["rx_bad"] < 1:
         errors.append("the broken frame was not counted as rx_bad")
     if s["rst"] != 1 or s["old"] != 0:
         errors.append(f"second session: rst={s['rst']} old={s['old']} (want 1, 0)")
-    # rx == sent is required above, so a hole that is not a ring drop is still an error.
-    # lost below drop is a drop with no later frame of this stream (the host stopped, or
-    # the next frame restarted the stream) and is not one.
-    if s["lost"] > s["drop"]:
-        errors.append(f"lost {s['lost']} > drop {s['drop']}: holes other than ring drops")
+    # Identity on every S line. sent is the whole run, so the stream transport bound
+    # (lost <= drop once rx == sent) is checked on the last line only.
+    for e in seqcheck.check_log(parse_lines(lines).s, "stream", sent=sent):
+        errors.append(e)
     for e in errors:
         print("FAIL", e)
     print("qemu stream check", "FAILED" if errors else "OK", f"({LOG})")

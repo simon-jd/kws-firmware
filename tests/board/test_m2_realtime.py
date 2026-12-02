@@ -5,7 +5,7 @@ import re
 import time
 
 import pytest
-from checks import STRIDE, invariants, labels, timing
+from checks import STRIDE, invariants, invariants_all, labels, timing
 from kwsboard import F_RE, S_RE, kv
 
 pytestmark = pytest.mark.m2
@@ -25,6 +25,7 @@ def test_inference_and_latency(ctx, boot, expected):
     con.note(f"S {s}")
     assert t["n"] >= n - s["skip"]
     assert not invariants(s), invariants(s)
+    assert not invariants_all(con.lines), invariants_all(con.lines)
     c, err = labels(lines, expected)
     assert not err, err
     if not ctx.qemu:
@@ -184,6 +185,7 @@ def test_slow_consumer(ctx, boot, delay_ms):
     overloaded = inf_us + delay_ms * 1000 > STRIDE * 10_000
     for s in (loaded, recovered):
         assert not invariants(s), invariants(s)
+    assert not invariants_all(con.lines), invariants_all(con.lines)
     if overloaded:
         assert loaded["skip"] + loaded["drop"] > 0, f"overloaded but nothing skipped or dropped: {loaded}"
     else:

@@ -161,3 +161,82 @@ def test_check_accounting_stream_keeps_identity_and_sent():
 def test_check_accounting_unknown_path():
     with pytest.raises(ValueError):
         check_accounting(_STREAM_TAIL, path="other")
+
+
+# A drained timer ring with lost below drop is only an error once the run has settled.
+# One period after the last drop, lvl can be 0 while the frame that reveals the hole
+# has not been consumed yet.
+def test_check_accounting_timer_lost_below_drop_is_final_only():
+    s = {"rx": 6000, "proc": 5960, "drop": 40, "lvl": 0, "lost": 0}
+    assert check_accounting(s) == [
+        "lost 0 < drop 40: ring drops must show up as sequence holes"
+    ]
+    assert check_accounting(s, final=False) == []
+
+
+def test_check_accounting_timer_lost_above_drop():
+    # A hole that is not a ring drop fails on every line, settled or not.
+    s = {"rx": 6000, "proc": 5960, "drop": 40, "lvl": 0, "lost": 55}
+    above = ["lost 55 > drop 40: holes that are not ring drops"]
+    assert check_accounting(s) == above
+    assert check_accounting(s, final=False) == above
+    holes = {"rx": 6000, "proc": 6000, "drop": 0, "lvl": 0, "lost": 50}
+    assert check_accounting(holes) == ["lost 50 > drop 0: holes that are not ring drops"]
+
+
+def test_check_accounting_stream_transport_bound():
+    # 10 frames never arrived (sent 1000, rx 990) and 50 were ring drops: lost 55 is both.
+    s = {"rx": 990, "proc": 940, "drop": 50, "lvl": 0, "lost": 55}
+    assert check_accounting(s, path="stream", sent=1000) == []
+    over = dict(s, lost=61)
+    assert check_accounting(over, path="stream", sent=1000) == [
+        "lost 61 > drop 50 + transport 10"
+    ]
+    assert check_accounting(over, path="stream") == []
+
+
+def test_check_accounting_slots_and_report_lost():
+    hwm = {"rx": 10, "proc": 10, "drop": 0, "lvl": 0, "lost": 0, "hwm": 33}
+    assert check_accounting(hwm, slots=32) == ["hwm 33 > slots 32"]
+    lvl = {"rx": 10, "proc": 5, "drop": 0, "lvl": 5, "lost": 0, "hwm": 4}
+    assert check_accounting(lvl, slots=32) == ["lvl 5 > hwm 4"]
+    rep = {"rx": 10, "proc": 10, "drop": 0, "lvl": 0, "lost": 0, "hwm": 1, "rep_lost": 1}
+    assert check_accounting(rep, report_lost=True) == ["report queue lost 1 lines"]
+    assert check_accounting(rep, report_lost=False) == []
+
+
+def test_check_log_names_the_first_broken_line():
+    from kwshost.seqcheck import check_log
+
+    bad = {"rx": 412, "proc": 400, "drop": 0, "lvl": 0, "lost": 0}
+    good = {"rx": 500, "proc": 500, "drop": 0, "lvl": 0, "lost": 0}
+    errs = check_log([bad, good], "timer")
+    assert errs == ["S line 0 (rx=412): rx 412 != proc 400 + drop 0 + lvl 0"]
+    assert check_log([], "timer") == []
+
+
+def test_check_log_lower_bound_is_final_only():
+    from kwshost.seqcheck import check_log
+
+    early = {"rx": 100, "proc": 100, "drop": 0, "lvl": 0, "lost": 0}
+    # lvl is 0 and lost is one drop behind: legal until the run settles.
+    mid = {"rx": 6000, "proc": 5960, "drop": 40, "lvl": 0, "lost": 0}
+    settled = {"rx": 6100, "proc": 6060, "drop": 40, "lvl": 0, "lost": 40}
+    assert check_log([early, mid, settled], "timer") == []
+    errs = check_log([early, mid], "timer")
+    assert errs == [
+        "S line 1 (rx=6000): lost 0 < drop 40: ring drops must show up as sequence holes"
+    ]
+    assert check_log([early, mid], "timer", last_is_final=False) == []
+
+
+def test_check_log_sent_applies_to_the_last_line_only():
+    from kwshost.seqcheck import check_log
+
+    # sent is the host's count for the whole run. An earlier line can have rx above it.
+    early = {"rx": 1000, "proc": 1000, "drop": 0, "lvl": 0, "lost": 0}
+    last = {"rx": 50, "proc": 50, "drop": 0, "lvl": 0, "lost": 0}
+    assert check_log([early, last], "timer", sent=100) == []
+    over = {"rx": 150, "proc": 150, "drop": 0, "lvl": 0, "lost": 0}
+    errs = check_log([early, over], "stream", sent=100)
+    assert errs == ["S line 1 (rx=150): device rx 150 > host sent 100"]

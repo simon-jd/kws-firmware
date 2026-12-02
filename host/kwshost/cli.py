@@ -101,7 +101,7 @@ def cmd_check(a) -> int:
                 path, path_note = "timer", "path=timer"
         else:
             path, path_note = a.path, f"path={a.path}"
-        errs = seqcheck.check_accounting(s, path=path, sent=a.sent)
+        errs = seqcheck.check_log(log.s, path, sent=a.sent)
         tl = f" transport_loss={a.sent - s['rx']}" if a.sent is not None else ""
         print(
             f"last S: rx={s['rx']} proc={s['proc']} drop={s['drop']} lvl={s.get('lvl')} "

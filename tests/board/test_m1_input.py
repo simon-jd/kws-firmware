@@ -4,7 +4,7 @@ from __future__ import annotations
 import time
 
 import pytest
-from checks import invariants, labels
+from checks import invariants, invariants_all, labels
 
 pytestmark = pytest.mark.m1
 
@@ -19,6 +19,7 @@ def test_timer_path(ctx, boot, expected):
     s = con.stats()
     con.note(f"S {s}")
     assert not invariants(s), invariants(s)
+    assert not invariants_all(con.lines), invariants_all(con.lines)
     assert s["lost"] == 0 and s["drop"] == 0, s
     assert s["hwm"] < v["slots"], (s, v)  # the ring never filled up
     c, err = labels(lines, expected)
@@ -81,6 +82,7 @@ def test_stream_path(ctx, boot, clip_pcm, expected):
     """Path 2: host stream at 100 frames/s: every frame arrives, is processed, labels match."""
     con, st, lines, s = _stream_session(ctx, boot, clip_pcm, 1.0, ctx.duration)
     assert not invariants(s, transport=True), invariants(s, transport=True)
+    assert not invariants_all(con.lines, transport=True), invariants_all(con.lines, transport=True)
     assert s["rx_bad"] == 0 and s["rx_ovr"] == 0, s
     assert s["rx"] == st.frames, f"transport loss {st.frames - s['rx']} frames"
     if not ctx.qemu:
@@ -176,6 +178,7 @@ def test_stream_alignment(ctx, boot, clip_pcm, expected):
     s = con.stats()
     con.note(f"S {s}")
     assert not invariants(s, transport=True), invariants(s, transport=True)
+    assert not invariants_all(con.lines, transport=True), invariants_all(con.lines, transport=True)
 
     names = ("odd-start", "after-hole", "after-restart", "odd-restart")
     parts = _partition_results(lines, seq_after)
@@ -276,4 +279,5 @@ def test_stream_2x(ctx, boot, clip_pcm):
     con.note(f"2x: sent {st.frames} transport_loss {transport} ring_drop {s['drop']} skip {s['skip']} "
              f"rx_bad {s['rx_bad']} rx_ovr {s['rx_ovr']}")
     assert not invariants(s, transport=True), invariants(s, transport=True)
+    assert not invariants_all(con.lines, transport=True), invariants_all(con.lines, transport=True)
     assert transport >= 0
