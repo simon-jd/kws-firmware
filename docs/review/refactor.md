@@ -51,11 +51,11 @@ fix commit, with the same outcome.
 | ID | Finding | Closed by | Proof |
 |---|---|---|---|
 | F07 | MFCC column phase followed the push count, not seq | `2bc0299` | `test_m1_input.py::test_stream_alignment` (odd start, a 101-frame hole, restarts) fails on the old consumer; the features ztests `test_align_odd_seq_ends_column` and `test_align_after_odd_uncovered_hole` fail on a `kws_fe_align` that ignores seq. The stream test passes on the board (`docs/results/m1.md`) |
-| F08 | `kws stats`/`reset` starved until the ring drained | `06dd31f`, `c5c874f` | `test_m2_realtime.py::test_stats_and_reset_under_overload` fails first (`kws stats` not answered within 2 s under overload); ztest `test_reset_drop_mark` pins the reset's drop mark, and `c5c874f` keeps it across a second reset (its sched ztest fails first) |
+| F08 | `kws stats`/`reset` starved until the ring drained | `06dd31f`, `c5c874f` | `test_m2_realtime.py::test_stats_and_reset_under_overload` fails first (`kws stats` not answered within 2 s under overload); ztest `test_reset_drop_mark` pins the reset's drop mark, and `c5c874f` keeps it across a second reset (the ztest fails when the old marking is put back) |
 | F09 | `kwshost check` flagged gap-run windows and restarts as misaligned | `fe2b141` | 7 tests in `host/tests/test_seqcheck.py` fail first. The device keeps its semantics (below) |
 | F10 | "`lost >= drop` at level 0" is false on the stream path | `3d61daf`, `8ba09d9`, `16b5c74` | 8 tests in `test_cli.py` and `test_seqcheck.py` fail first. A log with no input path takes only the rules both paths share, and `kwshost check` then reports `CHECK INCOMPLETE` |
 | F11 | The accounting invariant was coded four times and the rules diverged | `dedf5ef`, `d95ed17`, `1c5c55d`, `c6a123e` | 11 tests fail first (e.g. `test_board_checks.py::test_invariants_matches_seqcheck`); `d95ed17` applies the timer lower bound to settled lines (5 tests fail first); `1c5c55d` rejects an S line without `lvl` or `rep_lost`. One residual is open (below) |
-| F12 | Warm-up boundaries inside a gap counted as skipped windows | `4eb4c77`, `2a9e730` | Ztest `test_warmup_gap_not_skipped` fails first (`win_skip` 3) |
+| F12 | Warm-up boundaries inside a gap counted as skipped windows | `4eb4c77`, `2a9e730` | Ztest `test_warmup_gap_not_skipped` fails first on its `win_skip` assertion; `2a9e730` adds the start-phase case (it fails when the phase reset is removed) |
 | F13 | Stream timestamps lost 28.6 s cycle-counter wraps while idle | `b1ccb88` | `test_m1_input.py::test_timestamps_after_idle` fails first; it passes on the board after a 33.6 s idle (`docs/results/m1.md`) |
 | F14 | Banner `git=` frozen at the first build, never `-dirty` | `44c93b0` | `tests/app/test_banner.py::test_banner_git_is_the_tree` fails on the old build |
 | F15 | The first board run could test an unprogrammed audio partition | `689939d`, `cf2af29` | `host/tests/test_results.py::test_banner_clip_and_slots` and 5 tests in `test_board_flash.py` fail first. On the board an erased partition shows as `clip=d1ee8a12` and the banner test fails with its hint (`docs/results/m0.md`) |
@@ -99,8 +99,8 @@ fix commit, with the same outcome.
 | F48 | Polled printk busy-waits about 10 % of the CPU and skews M4's CPU busy | open (partly answered) | |
 | F49 | Build variants defined twice (`build.sh` and `sample.yaml`) | open | |
 
-Totals: Critical 5 fixed and F03 remeasured; Important 16 fixed, 2 test refactors, 1 documented; Minor 12 fixed,
-5 refactored, 4 documented, 3 open.
+Totals: Critical 5 fixed and F03 remeasured in this pass; Important 16 fixed, 2 test refactors, 1 documented;
+Minor 12 fixed, 5 refactored, 4 documented, 3 open.
 
 ## Left open, and why
 
@@ -155,11 +155,27 @@ What ran there: `bash scripts/ci.sh fast`, `twister`, `ml` and `board-selftest`,
 the eight targets (`qemu-m33`, `qemu-m33-stream`, `frdm`, `frdm-stream`, `frdm-stream-vcom`, `frdm-mcuboot`,
 `frdm-mcuboot-next`, `frdm-mcuboot-fault`), each pristine.
 
-Results: the run is recorded in the next commit, with the footprint.
+Results (2026-12-02, tree of `h2: refactor summary`, every step passed on its first run; the logs are in the build
+host's evidence archive):
+
+| Step | Result |
+|---|---|
+| `ci.sh fast` | host tests 305 passed; `lib/kwscore` ztests 12 of 12 configurations, 74 of 74 cases |
+| `ci.sh twister` | 16 of 20 configurations passed and 4 built only (the FRDM-MCXN947 scenarios); 82 of 82 cases |
+| `ci.sh ml` | 47 passed, 1 skipped (`test_model.py`: it needs `build/ml/dscnn_int8.tflite`, a training output that is not committed) |
+| `ci.sh board-selftest` (QEMU) | 16 passed, 6 skipped: 5 need the real board, 1 is the idle-wrap test that runs only with `KWS_SELFTEST_SLOW=1` |
+| `build.sh`, 8 targets | all built |
+
+The worktree had no changes after the run and was then removed.
 
 Numbers the refactor could have changed:
 - `docs/results/footprint.md` and design risk 1 (F03, plan step P39): remeasured from the pristine `frdm-mcuboot`
-  build of that worktree with `bash scripts/footprint.sh` and `python scripts/footprint_summary.py`.
+  build of that worktree with `bash scripts/footprint.sh`, `python scripts/footprint_summary.py` and the linker's
+  memory regions (commit `h2: refactor results: footprint and design risk 1 from a pristine build`). The app is
+  355,996 B, 46.2 % of the 769,898 B the slot leaves (the old table said 197,808 B and 25.7 %); static RAM 82,888 B
+  of 320 K (74.7 % headroom); CMSIS-DSP 83,340 B and CMSIS-NN 57,610 B, which the stale build did not have. Design
+  risk 1 becomes about 500 K with the Neutron runtime and a stand-in Neutron model, two thirds of the slot instead
+  of "under half": it still fits, and the layout stays.
 - `docs/results/model.md`: not re-run. Its inputs did not change: the committed model (`app/model/`), the dataset
   (its sha256 values in `docs/versions.md`), the Python front end (`ml/kws/features.py` gained only an entry point)
   and the C front end as the host build runs it (`ml/csrc/fe_host.c` unchanged; `features.c` gained only
@@ -181,4 +197,5 @@ the same range and is not part of the refactor: `759b5b8`, `62baef9`, `3eedc8b` 
 
 This pass (Step 3 and this summary): the plan's Task 12 `act=` values, the plan's `uv run` lines under the lock
 test, the `lost_seq` and `missing` comments in `sched.h`, the stream producer's restart comment, the report-queue
-wait in the plan's overload policy, the footprint remeasurement and this page.
+wait in the plan's overload policy, the footprint remeasurement and this page (two commits: this page, then its
+Step 3 results and this range).
