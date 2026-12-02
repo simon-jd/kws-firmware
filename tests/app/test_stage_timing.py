@@ -10,41 +10,51 @@ SLACK_US per field for that floor and that gap.
 """
 from __future__ import annotations
 
+import re
 import time
 
 from twister_harness.exceptions import TwisterHarnessTimeoutException
 
-from kwshost.results import MalformedLine, parse_line
+from kwshost.results import parse_line
 
 # Per field, for flooring and the snapshot gap. Three summed fields, so the
 # t_fe + t_inf + t_rep side may sit SLACK_US * 3 above t_busy.
 SLACK_US = 4
 FIELDS = ("t_up", "t_busy", "t_fe", "t_inf", "t_rep")
 # Upper bounds on this image (timer input, QEMU, kws inject 0), as shares:
-# - t_busy - t_fe - t_inf - t_rep against t_up. The rest is the shell, the
-#   scheduler and the timer interrupts that land outside the consumer: about
+# - t_busy - t_fe - t_inf - t_rep against t_up. The rest is the consumer
+#   outside the two stages (ring and sequence bookkeeping, run decisions, the
+#   feature-dump copy, arg-max, posting results and stats, shell requests),
+#   the shell, the scheduler and the interrupts that land in them: about
 #   0.06 %. Front-end work (build_input, say) counted nowhere would add about
 #   0.6 %.
 # - t_rep against t_fe. QEMU's UART takes a byte at once, so printing costs
 #   about 0.2 % of the front end; the two fields swapped would be about 500x.
 REST_SHARE = 0.003
 REP_FE_SHARE = 0.05
+# `kws inject 50` adds at least 50 ms of sleep to inf_us. A window counts as
+# injected when its inf_us is this far above the largest inject-0 inf_us.
+INJECT_SEEN_US = 40_000
+
+# Start of an R or S record anywhere on a line.
+_RS = re.compile(r"KWS [RS] ")
 
 
 def _record(line: str) -> tuple[str, dict] | None:
     """('R' or 'S', fields) for a KWS R or S line, else None.
 
-    A malformed R or S line fails the test: the checks count every R line and
-    read every S line. Other KWS lines (V, F, E, ...) are skipped.
+    The shell echoes a command a byte at a time while results print, so a
+    record can follow echo text with no separator ("kws stKWS R w=75 ..."),
+    which the shared parser does not take for a record. Parse from the
+    record's own start instead, so that no R or S line the device printed is
+    passed over. A malformed R or S line fails the test. Other KWS lines
+    (V, F, E, ...) are skipped.
     """
-    try:
-        parsed = parse_line(line)
-    except MalformedLine as err:
-        if err.typ in ("R", "S"):
-            raise
+    m = _RS.search(line)
+    if m is None:
         return None
-    if parsed is None or parsed[0] not in ("R", "S"):
-        return None
+    parsed = parse_line(line[m.start():])  # a malformed record raises MalformedLine
+    assert parsed is not None and parsed[0] in ("R", "S"), line
     return parsed
 
 
@@ -114,8 +124,39 @@ def _check_ordered(samples: list[dict]) -> None:
         assert s["t_rep"] <= REP_FE_SHARE * s["t_fe"], s
 
 
-def _r_before(events, index: int) -> list[dict]:
-    return [ev for kind, ev in events[:index] if kind == "R"]
+def _last_w(events, index: int) -> int:
+    """Window number of the last R line before events[index]."""
+    for kind, ev in reversed(events[:index]):
+        if kind == "R":
+            return ev["w"]
+    raise AssertionError(f"no R line before event {index}")
+
+
+def _windows(events, index: int, after_w: int, upto_w: int) -> list[dict]:
+    """R records before events[index] with after_w < w <= upto_w, by window number."""
+    by_w: dict[int, dict] = {}
+    for kind, ev in events[:index]:
+        if kind == "R" and after_w < ev["w"] <= upto_w:
+            assert ev["w"] not in by_w, ("two R lines for one window", by_w[ev["w"]], ev)
+            by_w[ev["w"]] = ev
+    return [by_w[w] for w in sorted(by_w)]
+
+
+def _since_reset(events, index: int, s: dict) -> list[dict]:
+    """R records of the s["run"] windows run between the reset and S line events[index].
+
+    With kws inject 0 every window runs (skip 0), so these are the run window
+    numbers that end at the last R line before the S line. The report thread
+    prints in posting order, so that R line is the last window the snapshot
+    counts. Each of the run windows must have been read: a missing one fails
+    here instead of moving the sum onto an older window.
+    """
+    assert s["skip"] == 0, ("a window was skipped at inject 0", s)
+    last = _last_w(events, index)
+    got = _windows(events, index, last - s["run"], last)
+    missing = sorted(set(range(last - s["run"] + 1, last + 1)) - {r["w"] for r in got})
+    assert not missing, ("no R line read for windows", missing, s)
+    return got
 
 
 def _index_of(events, sample: dict) -> int:
@@ -217,8 +258,7 @@ def test_stage_timing(console):
         for index, (kind, s) in enumerate(log.events):
             if kind != "S" or id(s) not in periodic_ids:
                 continue
-            lines = _r_before(log.events, index)[-s["run"]:]
-            assert len(lines) == s["run"], (s["run"], len(lines), s)
+            lines = _since_reset(log.events, index, s)
             inf_sum = sum(r["inf_us"] for r in lines)
             assert abs(s["t_inf"] - inf_sum) <= s["run"], (s["t_inf"], inf_sum, s)
 
@@ -235,8 +275,7 @@ def test_stage_timing(console):
         _check_ordered(with_reply)
         reply = with_reply[-1]
         reply_at = _index_of(log.events, reply)
-        reply_lines = _r_before(log.events, reply_at)[-reply["run"]:]
-        assert len(reply_lines) == reply["run"], reply
+        reply_lines = _since_reset(log.events, reply_at, reply)
         reply_inf = sum(r["inf_us"] for r in reply_lines)
         assert abs(reply["t_inf"] - reply_inf) <= reply["run"], (reply["t_inf"], reply_inf, reply)
 
@@ -252,9 +291,20 @@ def test_stage_timing(console):
             read(lambda line: any(kind == "S" for kind, _ev in log.events[n_at_after:]), 30)
         after = log.samples()[-1]
         after_at = _index_of(log.events, after)
-        between = [ev for kind, ev in log.events[before_at + 1:after_at] if kind == "R"]
+        # The windows run between the two snapshots, by window number: the
+        # ones after the last R line before `before`, up to the last R line
+        # before `after`. inject 50 may skip windows, so their numbers need
+        # not be consecutive, but there is one R line per run.
+        between = _windows(
+            log.events, after_at, _last_w(log.events, before_at), _last_w(log.events, after_at)
+        )
         assert between, "inject 50 produced no result"
-        assert any(r["inf_us"] >= 50_000 for r in between), between[-3:]
+        assert len(between) == after["run"] - before["run"], (len(between), before, after)
+        inject0_max = max(r["inf_us"] for r in reply_lines)
+        assert any(r["inf_us"] >= inject0_max + INJECT_SEEN_US for r in between), (
+            inject0_max,
+            between[-3:],
+        )
         inf_sum = sum(r["inf_us"] for r in between)
         dt_busy = after["t_busy"] - before["t_busy"]
         dt_up = after["t_up"] - before["t_up"]

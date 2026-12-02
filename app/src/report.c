@@ -135,10 +135,13 @@ static void print(const struct kws_msg *m)
 		 * t_rep  report-thread execution time in print(), every message
 		 *        type, including feature dumps
 		 * None of the three overlaps another, so
-		 * t_busy - t_fe - t_inf - t_rep is the rest: the other threads
-		 * (shell, stream input while the consumer waits), the scheduler
-		 * and interrupts that land in them. The timer producer is an
-		 * interrupt, so it falls mostly in idle or in t_fe/t_inf.
+		 * t_busy - t_fe - t_inf - t_rep is the rest: the consumer outside
+		 * those stages (ring and sequence bookkeeping, run decisions, the
+		 * feature-dump copy, arg-max, posting results and stats, shell
+		 * requests), the other threads (shell, stream input while the
+		 * consumer waits, the report thread outside print()), the
+		 * scheduler and interrupts that land in them. The timer producer
+		 * is an interrupt, so it falls mostly in idle or in t_fe/t_inf.
 		 */
 		printk("KWS S rx=%u proc=%u drop=%u lvl=%u lost=%u hwm=%u run=%u skip=%u miss=%u ram_arena=%u "
 		       "stack_min=%u rx_bad=%u rx_ovr=%u old=%u rst=%u rep_lost=%u dfirst=%u dlast=%u "

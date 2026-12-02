@@ -142,13 +142,15 @@ config KWS_STAGE_TIMING
 	  thread it interrupted: busy when that is not the idle thread, idle when
 	  it is. t_fe and t_inf are wall time in the consumer, like inf_us:
 	  interrupts and the higher-priority stream thread that preempt it are
-	  included. t_busy - t_fe - t_inf - t_rep is the rest: the other threads
-	  (shell, the stream input thread while the consumer waits, the report
-	  thread outside printing), the scheduler, and interrupts that land in
-	  them. With timer input the producer is a timer interrupt, so it falls
-	  mostly in idle or in t_fe and t_inf, not in the rest. With this
-	  option off the five fields are printed as 0 and no accounting code
-	  runs.
+	  included. t_busy - t_fe - t_inf - t_rep is the rest: the consumer
+	  outside those two stages (ring and sequence bookkeeping, run
+	  decisions, the feature-dump copy, arg-max, posting results and stats,
+	  shell requests), the other threads (shell, the stream input thread
+	  while the consumer waits, the report thread outside printing), the
+	  scheduler, and interrupts that land in them. With timer input the
+	  producer is a timer interrupt, so it falls mostly in idle or in t_fe
+	  and t_inf, not in the rest. With this option off the five fields are
+	  printed as 0 and no accounting code runs.
 
 endmenu
 
