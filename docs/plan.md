@@ -447,7 +447,7 @@ As run (details and logs in `docs/results/m1.md`):
   - `recovery_ms` (device µs, R lines): from the `t_res` of the first R line after `inject 0` whose `inf_us` is back
     within the pre-inject p50 + 20 % (the first window run without the injected delay) to the `t_res` of the first
     R line from which 10 R lines in a row have `miss=0`. `miss=0` is a result within the 100 ms deadline (one
-    stride) of its window's last frame, so less than one stride of frames was queued behind that window; the ten
+    stride) of its window's last frame, so at most one stride of frames was queued behind that window; the ten
     windows stand for "no more misses". Latency still above the pre-inject level does not count.
   - `host_recovery_s` (host clock): from sending `kws inject 0` to the arrival of the first S line with `lvl` ≤ one
     stride and no new miss or drop since the S line before it (frames received in between). It starts before the

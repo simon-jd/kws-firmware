@@ -168,7 +168,7 @@ def overload_recovery(r_records, inject0_index, baseline) -> OverloadRecovery | 
       of the R lines from before `kws inject <ms>`.
     - t_recovered: the t_res of the first R line at or after t_effect from which the
       next 10 R lines (that line included) all have miss=0. miss=0 is a result within
-      KWS_DEADLINE_US (one stride) of its window's last frame, so less than one stride
+      KWS_DEADLINE_US (one stride) of its window's last frame, so at most one stride
       of frames had queued behind it: the backlog condition holds with it. Ten windows
       stand for "no more", since the run is finite. Latency still above the
       pre-inject level does not delay t_recovered.
