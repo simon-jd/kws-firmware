@@ -497,10 +497,11 @@ As built:
   `board_only` and, unless `KWS_SELFTEST_SLOW=1`, the idle-wrap timestamp test. On QEMU the
   device features must equal the host's within 1 LSB (`FEATURE_TOL`), and at inject 50/120/250 ms the test checks
   the policy: an overload skips or drops, a delay that is not an overload drops nothing, and the backlog drains. (On
-  the board 50 and 120 ms gave skips only and 250 ms ring drops, `docs/results/m2.md`.) QEMU streams at 0.5x: at 1x the emulated per-byte UART interrupts run out of host CPU (bytes
-  overflow). QEMU's pty backend polls about once a second for a reader and does not read the stream pty until the
-  host side has opened it, so the harness opens the stream pty when QEMU boots, keeps it open, and waits 1.5 s
-  before the first write (`QemuTarget.wait_stream_connected`); otherwise a second of frames arrives at once.
+  the board 50 and 120 ms gave skips only and 250 ms ring drops, `docs/results/m2.md`.) QEMU streams at 0.5x: at 1x the
+  emulated per-byte UART interrupts run out of host CPU (bytes overflow). QEMU's pty backend polls about once a second
+  for a reader and does not read the stream pty until the host side has opened it, so the harness opens the stream pty
+  when QEMU boots, keeps it open, and waits 1.5 s before the first write (`QemuTarget.wait_stream_connected`); otherwise
+  a second of frames arrives at once.
 - The VCOM fallback stream shares the console tty: with `--stream-transport vcom` the m1 stream tests write the
   frames through the console port of the `frdm-stream-vcom` image (no shell, so no shell commands; the final S line
   comes from the periodic ones, `docs/results/m1.md`). By hand: `python -m kwshost send --port <console tty> --baud
