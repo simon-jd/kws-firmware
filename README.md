@@ -2,14 +2,29 @@
 
 Continuous keyword spotting firmware for the NXP FRDM-MCXN947 (Cortex-M33, Zephyr). 10 ms audio frames, replayed by
 a timer from a clip in flash or streamed from a host over USB CDC ACM or the debug UART, go through a fixed-slot
-ring into an MFCC front end; every 100 ms an INT8 DS-CNN (TFLM + CMSIS-NN) runs on the newest 1 s window or the
-window is skipped by a written overload policy. Every frame is accounted for, and an MCUboot upgrade is confirmed
-only after the new image passes an inference self-test.
+ring into an MFCC front end. Every 100 ms an INT8 DS-CNN (TFLM + CMSIS-NN) runs on the newest 1 s window unless
+the scheduler skips it to clear a backlog.
 
-State: everything here builds, and runs on QEMU (`mps2/an521/cpu0`) and the host; the FRDM-MCXN947 images build.
-The on-board milestones (`docs/plan.md` Tasks 9–13) are in progress; a milestone's board results go to
-`docs/results/m<N>.md` once it has run on the board. There is no NPU build (see below). `STATUS.md` has the current
-state.
+## On the FRDM-MCXN947
+
+- **M0 · Boot from flash.** After programming, two probe resets brought back the signed KWS image in slot 0
+  without another download. A physical power-cycle check is still pending. [Boot logs and procedure](docs/results/m0.md)
+- **M1 · Continuous input.** In separate 10-minute runs, timer replay from flash and real-time streaming over
+  the MCU-Link virtual serial port (VCOM) both recorded zero ring drops and zero skipped windows. The timer run met
+  every deadline and the VCOM run missed two. USB CDC ACM streaming still needs a board test. [Input tests and logs](docs/results/m1.md)
+- **M2 · CPU inference and overload.** Across 1,000 timer-fed windows at 150 MHz, median inference took 57.806 ms.
+  All 1,000 results met the 100 ms deadline measured from the last frame. In a separate run, adding 250 ms per
+  inference filled the ring. The first two windows without the added delay (325 and 326) still missed the deadline.
+  Starting with window 327, every remaining result in the log met it. The final sequence-gap count matched all 424
+  dropped frames. [Timing and overload tests](docs/results/m2.md)
+
+The MCU-Link stopped enumerating during M3 upgrade testing. The installed image is unknown. On reconnect, run the
+attach-only check before any reset or flash. Save the VCOM log with any available version banner, estimated image
+start time and VCOM enumeration time. Then verify the signed baseline.
+Faulty-image rollback and recovery from an interrupted upgrade remain open. [Board status](STATUS.md) · [Results and recovery steps](docs/review/h2.md)
+
+The hands-on debugging exercise is pending. Its guide shows how to locate the first missing frame and replay the
+same clip to compare the counters after a fix. [Debugging guide](docs/review/debug-episode-guide.md)
 
 ## Designed here
 
@@ -23,9 +38,9 @@ state.
 - **Accounting**: received, processed, dropped, ring level and high-water mark, lost seqs, windows run, skipped and
   past their 100 ms deadline. `rx == proc + drop + lvl` is checked on every stats line, with the bounds each input
   path allows (`host/kwshost/seqcheck.py`).
-- **Upgrade self-test**: a test image confirms itself only when the labels of its first 30 windows of the known clip
-  match the expected ones (at most 2 mismatches); a failing image reboots and MCUboot reverts (`kws/selftest.h`,
-  `app/src/selftest.c`).
+- **Upgrade self-test**: a test image requests confirmation after checking 30 gap-free windows of the known clip
+  with at most 2 label mismatches. On failure it leaves the image unconfirmed and requests a reboot for MCUboot
+  to revert it (`kws/selftest.h`, `app/src/selftest.c`).
 - **One sequenced wire format** (COBS + CRC-16) for the stream path, mirrored in C and Python and pinned by the
   same golden vectors (`kws/frame_wire.h`, `host/kwshost/frame.py`).
 - **Model and front end**: the MFCC front end in C (`lib/kwscore/src/features.c`), checked against the Python one;
@@ -33,7 +48,7 @@ state.
 - **Test tooling**: host tools (`host/kwshost/`: sender, checks, reports) and the board harness (`tests/board/`),
   which also runs against QEMU (`scripts/ci.sh board-selftest`).
 
-The decisions behind these are in `docs/plan.md` ("Design decisions" and "Interfaces").
+The design decisions, interfaces and device output formats are in the [firmware plan](docs/plan.md).
 
 ## Reused
 
@@ -42,23 +57,33 @@ The decisions behind these are in `docs/plan.md` ("Design decisions" and "Interf
   `docs/versions.md`.
 - The DS-CNN-S architecture (MLPerf Tiny keyword spotting) and the Google Speech Commands v0.02 dataset; training and
   INT8 conversion with TensorFlow and LiteRT.
-- Upstream samples (`tflm_neutron`, MCUboot, CDC ACM), built only as references to size the memory layout
-  (`scripts/build-refs.sh`); they are not part of the firmware.
+- `scripts/build-refs.sh` builds the upstream samples separately. On the board, MCUboot started its signed sample
+  app, the Neutron sample classified its own test image as `ship`, and the CDC ACM sample waited for a host
+  connection. [Sample runs](docs/results/m0.md)
 
 ## NPU
 
-The CPU vs Neutron NPU comparison (Task 13) needs the model converted with NXP's `neutron-converter` (eIQ Toolkit,
-a download behind an NXP login), which is not installed here. There is no NPU build of the firmware yet; until there
-is, milestone 4 covers the CPU side only: CPU busy time and per-stage timing from the stats line.
+M4 still needs a board run to measure CPU busy time and per-stage timing under its test procedure. Comparing
+the same KWS model and clip on CPU and Neutron also requires NXP's `neutron-converter` (eIQ Toolkit, NXP login).
+The converter is missing on the build host, so the KWS firmware has no NPU image or measured speedup. [Milestone plan](docs/plan.md)
 
 ## Build and test
 
-```
+```bash
 bash scripts/setup-tools.sh          # once: west workspace, Zephyr SDK, host Python environment
 bash scripts/ci.sh fast              # host tests + lib/kwscore ztests on QEMU
 bash scripts/ci.sh all               # every twister scenario (the app on QEMU too), host and ML tests, board harness on QEMU
-bash scripts/build.sh <target>       # targets listed at the top of scripts/build.sh
-bash scripts/board-test.sh <name> [pytest args]  # board milestones (docs/plan.md Task 8)
+bash scripts/build.sh qemu-m33       # build the application for mps2/an521/cpu0
 ```
 
-Plan, interfaces and device output lines: `docs/plan.md`. Results: `docs/results/`.
+To check the recorded M1 VCOM run on the host, include the 90 frames sent after the initial 60,000 to obtain the
+final counter reading. The checker reports `transport_loss=0` and `CHECK OK`.
+
+```bash
+(cd host && ../.venv/bin/python -m kwshost check \
+  --log ../docs/results/m1/2026-12-02T162744Z-test_stream_path.log --sent 60090)
+```
+
+For a board run, choose the image for the input path. Each milestone page gives the build and
+`scripts/board-test.sh` commands used to collect its logs. [Build targets](scripts/build.sh) ·
+[Signed boot](docs/results/m0.md) · [Timer and VCOM](docs/results/m1.md) · [CPU measurements](docs/results/m2.md)
