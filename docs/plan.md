@@ -526,10 +526,12 @@ As built:
 As run (details and logs in `docs/results/m0.md`):
 - The tflm_neutron sample prints no time: `scripts/invoke_cycles.py` reads the DWT cycle counter at the entry and
   return of `MicroInterpreter::Invoke()` through the debugger (5.62 ms on the NPU at 150 MHz).
-- Started from flash with resets only (pyocd's default reset and nRESET); no true unplug yet. After one by hand,
+- Started from flash with resets only (pyocd's default reset and nRESET). After an unplug by hand,
   `board-test.sh ... --attach` checks the running image without flashing or resetting, and passes only if the image
-  started when the probe's VCOM enumerated on the host (a reset fails it).
-- CDC ACM box open: no CDC device enumerates on the host (most likely the high-speed USB1 connector is not cabled).
+  started when the probe's VCOM enumerated on the host (a reset fails it). The one unplug so far (2026-12-03) did not
+  pass: another image was running.
+- CDC ACM box open: the high-speed USB1 connector was not cabled until 2026-12-03; since then the `frdm-stream`
+  image enumerates as CDC ACM, and a throughput run waits for a udev rule that gives the host user access.
   The VCOM fallback carries 91,451 B/s at 921600 Bd with no loss, and up to 193,857 B/s at 2,000,000 Bd; 3,000,000 Bd
   overflows the firmware's byte ring. With the M0 firmware the inference thread did not run while bytes arrived at
   line rate; fixed in M1 (the stream ISR wakes the decoder thread only on a frame delimiter or a half-full byte ring,
@@ -550,7 +552,7 @@ As run (details and logs in `docs/results/m0.md`):
 
 As run (details and logs in `docs/results/m1.md`):
 - Path 2 went over the MCU-Link VCOM at 921600 Bd (`frdm-stream-vcom`, no shell), because the USB1 connector for CDC
-  ACM is not cabled: `board-test.sh m1 -m m1 --stream-transport vcom`. With no `kws stats`, the harness takes the
+  ACM was not cabled then: `board-test.sh m1 -m m1 --stream-transport vcom`. With no `kws stats`, the harness takes the
   final S line from the periodic ones (it continues the stream with exactly the frames that bring the next one).
 - The first harness run failed path 2: the stream UART ISR woke the decoder thread for every byte, which on the VCOM's
   LPUART (one interrupt per byte) took most of the CPU (1x: 1,614 deadline misses, 8 ring drops, 864 report lines

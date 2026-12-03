@@ -1,0 +1,49 @@
+# pytest output of board-test.sh m0-power -m m0 --attach (session 2026-12-03T195747Z, checkout 55b78b666753); the host checkout path is shortened to .
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: .
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 21 items / 17 deselected / 4 selected
+
+tests/board/test_m0_boot.py sssF                                         [100%]
+
+=================================== FAILURES ===================================
+_____________________ test_running_image_after_power_cycle _____________________
+
+ctx = <conftest.Ctx object at 0x757c201623f0>
+log_path = PosixPath('./docs/results/m0/2026-12-03T195747Z-test_running_image_after_power_cycle.log')
+
+    @pytest.mark.board_only
+    @pytest.mark.attach
+    def test_running_image_after_power_cycle(ctx, log_path):
+        """Cold start: after the board was unplugged and plugged back in by hand, attach with no flash and no reset
+        (`--attach`). The image that runs came from flash alone; the newest frame number says how long it has run, and
+        that start must match the time the probe's VCOM enumerated on the host (a reset leaves the probe enumerated)."""
+        con = ctx.target.attach(log_path)
+        try:
+            con.note("attach: no flash, no reset (run after unplugging and replugging the board)")
+            line = con.read_until(lambda l: R_SEQ.search(l) is not None, timeout=10)[-1]
+            seq = int(R_SEQ.search(line).group(1))
+            up = timer_uptime_s(seq)
+            started = datetime.now(timezone.utc) - timedelta(seconds=up)
+            con.note(f"frame {seq}: the timer path has run {up:.0f} s, so it started about {started:%Y-%m-%dT%H:%M:%SZ}")
+            enumerated, probe = enumerated_at(ctx.target.port)
+            con.note(f"probe {probe or '?'}: its VCOM enumerated at "
+                     f"{f'{enumerated:%Y-%m-%dT%H:%M:%SZ}' if enumerated else 'unknown'} (udev)")
+            v = con.version()
+>           assert v["fw"] == VERSION, v
+E           AssertionError: {'fw': '0.1.1', 'git': '41cd2bbbb566', 'slot': 0, 'img': 'confirmed', ...}
+E           assert '0.1.1' == '0.1.0'
+E             
+E             - 0.1.0
+E             ?     ^
+E             + 0.1.1
+E             ?     ^
+
+tests/board/test_m0_boot.py:86: AssertionError
+=========================== short test summary info ============================
+SKIPPED [1] tests/board/test_m0_boot.py:25: --attach: only the power-cycle check runs (no flash, no reset)
+SKIPPED [1] tests/board/test_m0_boot.py:42: --attach: only the power-cycle check runs (no flash, no reset)
+SKIPPED [1] tests/board/test_m0_boot.py:54: --attach: only the power-cycle check runs (no flash, no reset)
+================= 1 failed, 3 skipped, 17 deselected in 10.22s =================
