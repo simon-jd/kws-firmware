@@ -1,0 +1,14 @@
+{
+ "input_scale": 0.5112193822860718,
+ "input_zero_point": 43,
+ "output_scale": 0.00390625,
+ "output_zero_point": -128,
+ "bytes": 47800,
+ "ops": [
+  "AVERAGE_POOL_2D",
+  "CONV_2D",
+  "DEPTHWISE_CONV_2D",
+  "FULLY_CONNECTED",
+  "SOFTMAX"
+ ]
+}

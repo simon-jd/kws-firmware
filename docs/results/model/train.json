@@ -1,0 +1,13 @@
+{
+ "epochs": 40,
+ "batch": 128,
+ "lr": 0.002,
+ "aug": 2,
+ "params": 24332,
+ "best_val_acc": 0.9495835900306702,
+ "test_acc_float": 0.947648286819458,
+ "train_s": 105,
+ "gpu": [
+  "/physical_device:GPU:0"
+ ]
+}
