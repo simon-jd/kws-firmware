@@ -1,0 +1,43 @@
+{
+ "seed": 20261125,
+ "labels": [
+  "_silence_",
+  "_unknown_",
+  "yes",
+  "no",
+  "up",
+  "down",
+  "left",
+  "right",
+  "on",
+  "off",
+  "stop",
+  "go"
+ ],
+ "train": {
+  "keyword_clips": 30769,
+  "unknown_kept": 3076,
+  "unknown_available": 54074,
+  "silence": 3076
+ },
+ "val": {
+  "keyword_clips": 3703,
+  "unknown_kept": 370,
+  "unknown_available": 6278,
+  "silence": 370
+ },
+ "test": {
+  "_silence_": 408,
+  "_unknown_": 408,
+  "yes": 419,
+  "no": 405,
+  "up": 425,
+  "down": 406,
+  "left": 412,
+  "right": 396,
+  "on": 396,
+  "off": 402,
+  "stop": 411,
+  "go": 402
+ }
+}

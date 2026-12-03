@@ -35,6 +35,8 @@ Confusion matrix (INT8, C front end; rows = truth, columns = prediction):
 | stop | 0 | 3 | 1 | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 404 | 1 |
 | go | 0 | 4 | 0 | 13 | 3 | 4 | 1 | 0 | 0 | 1 | 1 | 375 |
 
+The numbers above come from the records in `docs/results/model/` (train.json, quant.json, eval.json, data-meta.json) written by the same run.
+
 Reproduce:
 ```
 uv run --locked --directory ml python -m kws.data fetch
