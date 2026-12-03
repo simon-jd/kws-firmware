@@ -4,8 +4,8 @@ QEMU's pty backend (`-chardev pty`, the stream UART on QEMU) reads the host side
 the slave open, and it looks once a second. Frames the host writes before that wait in the tty, then reach the
 guest in one burst at emulation speed, far faster than any UART: the UART ISR reads them in one long run, the
 stream thread does not get to drain the 4 KB byte buffer, and the excess counts as rx_ovr (with a bad frame where
-the gap is). Measured on the stream image: written right after the open, the guest saw the bytes about 975 ms
-later; with the slave open 1.5 s before the write, after 5-9 ms.
+the gap is). Bytes written right after the open can therefore wait up to one poll period, about a second, before
+the guest sees them.
 
 So QemuTarget.boot opens the slave as soon as QEMU names it and keeps it open until close(), and Ctx.open_stream
 waits until one QEMU poll period (plus margin) has passed since that open. These tests fake QEMU with a real pty
