@@ -474,8 +474,10 @@ As built:
 - `scripts/flash.sh [-r runner] [--clip] <dir> | --clip-only [dir] | --reset`. The clip goes to the audio partition
   at the address in that build's zephyr.dts (`--clip-only` defaults to `build/app-frdm-mcuboot`), with
   pyocd/LinkServer, because `west flash` does not program it. Fails fast with no probe.
-- `scripts/board-detect.sh`: exit 0 ready, 2 absent, 3 blocked; prints the udev rule when blocked. The pyocd
-  MCXN947 pack (NXP.MCXN947_DFP 26.09.00) is installed.
+- `scripts/board-detect.sh`: exit 0 ready, 2 absent, 3 blocked. When blocked it prints the udev rule if a USB node
+  of the FRDM-MCXN947 MCU-Link is not accessible; otherwise it names the cause: USB enumeration failed, `pyocd list`
+  failed or timed out, the probe is not ready or reported an error, or the selected VCOM belongs to another MCU-Link
+  or cannot be matched to the probe. The pyocd MCXN947 pack (NXP.MCXN947_DFP 26.09.00) is installed.
 - Tests: m0 banner/first results/reset, power-cycle check (`--attach`); m1 timer path, stream path, restart and
   garbage, alignment, timestamps after an idle, 2x stress; m2 timing + labels, features vs
   `app/audio/expected_features.csv` (new: `ml/kws/ref_features.py`, all 120 windows), a `kws features` dump within
