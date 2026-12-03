@@ -43,16 +43,16 @@ west build -d build/ref-neutron -t rom_report > build/logs/ref-neutron-rom.log 2
 `size_report` prints the absolute paths of the build host. They are replaced, and nothing else in the files is
 changed:
 
-1. In the text, the checkout that was built (a git worktree) becomes `<checkout>`, the west workspace that holds
-   `external/`, `.venv/` and `.tools/` becomes `<workspace>`, and any other path under the home directory starts
-   with `<home>`.
+1. In the text, the checkout that was built (a git worktree) becomes `<checkout>`, the directory that `external/`
+   and `.venv/` resolve to (the west workspace of the main checkout) becomes `<workspace>`, and any other path under
+   the home directory would start with `<home>` (none occurs in these files).
 2. In the trees, `size_report` splits such a prefix into one node per path component (`home`, the account name,
    `Desktop` and two more directory names). Each such run of five single-child nodes is folded into one node,
    `<checkout>` or `<workspace>`, written on the line of the first component with the same size, percentage,
    address and section columns. The children keep their lines and their indentation, so they sit four levels
    deeper than the folded node. One run is folded in each tree: `/` → `<checkout>` in both `6fc098b` reports
-   (it holds `app/` and `lib/kwscore/`), `/` → `<workspace>` in the Neutron report (its `external/` resolves
-   through the workspace).
+   (in the ROM report it holds `app/` and `lib/kwscore/`, in the RAM report only `app/`), `/` → `<workspace>` in
+   the Neutron report (its `external/` resolves through the workspace).
 
 Sizes and percentages are copied, not recomputed. SHA-256 of the files before the replacement, for comparison with the
 build host's archive:
