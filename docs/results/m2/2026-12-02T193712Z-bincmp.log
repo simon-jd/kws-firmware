@@ -1,0 +1,35 @@
+# frdm-mcuboot app image (bash scripts/build.sh frdm-mcuboot) built at two commits, one after the other, in the
+# same detached checkout path (so no path string differs): 3cc1d38e6d42 (the image measured in docs/results/m2.md)
+# and d178f50ee852 (whose only firmware change over 3cc1d38e6d42 is the KWS_SKIP_BACKLOG compile-time check and its
+# Kconfig help). Built 2026-12-02T19:37Z.
+# Linker blocks are copied verbatim from each build log (source line numbers given); the rest is computed from the
+# two zephyr.bin and .config files kept with those logs. The build logs, images and .config files stay in the build
+# host's evidence archive; their SHA-256 is listed so the copies there can be matched.
+
+== 3cc1d38e6d42: build-frdm-mcuboot.log lines 940-944 (app link)
+Memory region         Used Size  Region Size  %age Used
+       *default*:   805389256 B 18446744073709551615 B      0.00%
+           FLASH:      356000 B     769898 B     46.24%
+             RAM:       82888 B       320 KB     25.30%
+           SRAMX:           0 B        96 KB      0.00%
+build-frdm-mcuboot.log: 136536 B sha256 d7031083f2f2c7ac346321a2910cf8fdf4c666c3ab7bf9d7fb087e2bfdf78108
+zephyr.bin: 356000 B sha256 0f219b589a725e4267131effa6bb5f14f693e3067a66127880e5c0f12203d09d
+.config: 47302 B sha256 67fbae03e72d64e8ff4c104289fa8c546679bf873538f2ab36dfcc9bfc8c6135
+
+== d178f50ee852: build-frdm-mcuboot.log lines 707-711 (app link)
+Memory region         Used Size  Region Size  %age Used
+       *default*:   805389256 B 18446744073709551615 B      0.00%
+           FLASH:      356000 B     769898 B     46.24%
+             RAM:       82888 B       320 KB     25.30%
+           SRAMX:           0 B        96 KB      0.00%
+build-frdm-mcuboot.log: 136647 B sha256 f923eda5343c20719a7100bdba33dbb7d73d0fa9032927e7619b05de02420183
+zephyr.bin: 356000 B sha256 800339670e4c946e9126f2e7d34d5c2488313ff4a2f5f7d27b87ea404ab9c560
+.config: 47302 B sha256 67fbae03e72d64e8ff4c104289fa8c546679bf873538f2ab36dfcc9bfc8c6135
+
+== comparison
+zephyr.bin sizes: 356000 B and 356000 B
+differing bytes: 20
+  offsets 324473..324483: b'08x\x003cc1d38e6d42\x000.' vs b'08x\x00d178f50ee852\x000.'
+  offsets 329663..329673: b'rse\x003cc1d38e6d42\n\x000' vs b'rse\x00d178f50ee852\n\x000'
+identical after replacing 3cc1d38e6d42 with d178f50ee852: True
+.config identical: True

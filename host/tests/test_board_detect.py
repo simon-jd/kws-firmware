@@ -687,7 +687,7 @@ def test_accessible_stream_port_stays_ready(tmp_path):
     assert "NOT accessible" not in r.stdout and "udev" not in r.stdout
 
 
-@pytest.mark.parametrize("access", ["r", ""], ids=["read-only", "no-access"])
+@pytest.mark.parametrize("access", ["r", "w", ""], ids=["read-only", "write-only", "no-access"])
 def test_inaccessible_stream_port_is_blocked(tmp_path, access):
     r = _detect(tmp_path, stream_name=STREAM_NAME, stream_access=access)
     assert r.returncode == 3, r.stdout
