@@ -1,6 +1,7 @@
 # frdm-mcuboot app image (bash scripts/build.sh frdm-mcuboot) built at two commits, one after the other, in the
 # same detached checkout path (so no path string differs): 3cc1d38e6d42 (the image measured in docs/results/m2.md)
-# and d178f50ee852 (adds only the KWS_SKIP_BACKLOG compile-time check and its Kconfig help). Built 2026-12-02T19:37Z.
+# and d178f50ee852 (whose only firmware change over 3cc1d38e6d42 is the KWS_SKIP_BACKLOG compile-time check and its
+# Kconfig help). Built 2026-12-02T19:37Z.
 # Linker blocks are copied verbatim from each build log (source line numbers given); the rest is computed from the
 # two zephyr.bin and .config files kept with those logs. The build logs, images and .config files stay in the build
 # host's evidence archive; their SHA-256 is listed so the copies there can be matched.
