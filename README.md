@@ -14,10 +14,10 @@ the MLPerf Tiny DS-CNN-S architecture. [Designed here](#designed-here) · [Reuse
 ## On the FRDM-MCXN947
 
 - **M0 · Boot from flash.** After programming, two probe resets brought back the signed KWS image in slot 0
-  without another download. A physical power-cycle check is still pending. [Boot logs and procedure](docs/results/m0.md)
+  without another download. A physical power-cycle check is still pending (the first replug, on 2026-12-03, found another image running). [Boot logs and procedure](docs/results/m0.md)
 - **M1 · Continuous input.** In separate 10-minute runs, timer replay from flash and real-time streaming over
   the MCU-Link virtual serial port (VCOM) both recorded zero ring drops and zero skipped windows. The timer run met
-  every deadline and the VCOM run missed two. USB CDC ACM streaming still needs a board test. [Input tests and logs](docs/results/m1.md)
+  every deadline and the VCOM run missed two. The USB CDC ACM port enumerates; streaming over it still needs a board test. [Input tests and logs](docs/results/m1.md)
 - **M2 · CPU inference and overload.** Across 1,000 timer-fed windows at 150 MHz, median inference took 57.806 ms.
   All 1,000 results met the 100 ms deadline measured from the last frame. In a separate run, adding 250 ms per
   inference filled the ring. The first two windows without the added delay (325 and 326) still missed the deadline.
