@@ -3,8 +3,9 @@
 The byte counts, KiB conversions and sums on that page come from the raw reports
 in docs/results/footprint/. docs/results/footprint/README.md says what each file
 is and how one path prefix in each size_report tree was folded. This module also
-reads the M2 footprint log, the M0 reference-build log, the M0 and M1 board logs
-(the ``ram_arena=`` field of every ``KWS S`` line) and ``app/audio/clip.bin``.
+reads the M2 footprint log, ``docs/results/m2.md`` (the third-path image size), the M0
+reference-build log, the M0 and M1 board logs (the ``ram_arena=`` field of every
+``KWS S`` line) and ``app/audio/clip.bin``.
 
 ``check_page`` compares each listed figure with the value taken from those files.
 It returns one error string per figure that does not match the page exactly once,
@@ -22,6 +23,7 @@ ROOT = Path(__file__).resolve().parents[2]
 PAGE = ROOT / "docs" / "results" / "footprint.md"
 FOOT = ROOT / "docs" / "results" / "footprint"
 M2_LOG = ROOT / "docs" / "results" / "m2" / "2026-12-02T182005Z-footprint.log"
+M2_PAGE = ROOT / "docs" / "results" / "m2.md"
 SAMPLES_LOG = ROOT / "docs" / "results" / "m0" / "2026-12-02T081332Z-samples.log"
 CLIP = ROOT / "app" / "audio" / "clip.bin"
 
@@ -243,14 +245,27 @@ def _arena_used() -> int:
     return used
 
 
-def load_raw(rom_text: str | None = None) -> dict:
+def _m2_third_path_bin(text: str) -> int:
+    """Bytes in ``gives two 356,000 B `zephyr.bin` files`` from ``docs/results/m2.md``."""
+    found = re.findall(r"gives two (" + INT + r") B `zephyr\.bin` files", text)
+    if len(found) != 1:
+        raise AssertionError(f"m2.md third-path zephyr.bin: {len(found)} matches, expected 1")
+    return int(found[0].replace(",", ""))
+
+
+def load_raw(rom_text: str | None = None, m2_page_text: str | None = None) -> dict:
     """Read the committed logs and compute every figure the page is checked against.
 
     ``rom_text`` replaces the 6fc098b rom tree (the negative test passes a copy
-    with one size changed). Nothing is written.
+    with one size changed). ``m2_page_text`` replaces ``docs/results/m2.md``
+    (the negative test passes a copy with the third-path image size changed).
+    Nothing is written.
     """
     if rom_text is None:
         rom_text = (FOOT / "6fc098b-frdm-mcuboot-rom.log").read_text()
+    if m2_page_text is None:
+        m2_page_text = M2_PAGE.read_text()
+    m2_third_path_bin = _m2_third_path_bin(m2_page_text)
     rom = parse_size_report(rom_text)
     ram = parse_size_report((FOOT / "6fc098b-frdm-mcuboot-ram.log").read_text())
     neutron = parse_size_report((FOOT / "ref-neutron-rom.log").read_text())
@@ -484,6 +499,7 @@ def load_raw(rom_text: str | None = None) -> dict:
         "frdm_ram": frdm_ram,
         "stream_ram": stream_ram,
         "m2_flash": m2_flash,
+        "m2_third_path_bin": m2_third_path_bin,
         "m2_rom_root": _need(m2_rom, ("Root",)),
         "image_delta": image_delta,
         "m2_no_paths": no_paths,
@@ -550,6 +566,11 @@ def entries(raw: dict) -> list:
         ),
         ("app_ram_headroom", r"\*\*(" + DEC + r") % headroom\*\*", _headroom(raw["app_ram"], raw["ram_region"])),
         ("arena_used_bytes", r"\| TFLM arena \| " + c + r" B used of", _commas(raw["arena_used"])),
+        (
+            "arena_used_sentence",
+            r"\(`ram_arena=`\):\s+" + c + r"\s+B\s+on",
+            _commas(raw["arena_used"]),
+        ),
         ("arena_configured_bytes", r"B used of " + c + r" B configured", _commas(raw["arena_cfg"])),
         ("arena_used_pct", r"(\d+) % of the configured arena", _pct_int(raw["arena_used"], raw["arena_cfg"])),
         ("arena_margin_kib", r"≈ (" + DEC + r") K margin", _kib(raw["arena_cfg"] - raw["arena_used"])),
@@ -633,7 +654,15 @@ def entries(raw: dict) -> list:
         ),
         ("ram_drivers_rest", r"\| Drivers and the rest \| " + c + r" \|", _commas(raw["drivers_rest"])),
         ("budget_ring_kib", r"Budget check against plan.md: ring (" + DEC + r") K", _kib(raw["slots"])),
+        ("budget_fring_kib", r"feature\s+ring\s+≈\s+(\d+)\s+K", _kib_int(raw["fring"])),
         ("budget_stacks_kib", r"stacks\s+(" + DEC + r") K", _kib(raw["stack_bytes"])),
+        ("budget_consumer_kib", r"\(consumer\s+(\d+)\s+K", _kib_int(raw["consumer_stack"])),
+        ("budget_main_kib", r"main\s+(\d+)\s+K", _kib_int(raw["main_stack"])),
+        ("budget_report_kib", r"report\s+(\d+)\s+K", _kib_int(raw["report_stack"])),
+        ("budget_irq_kib", r"interrupt\s+(\d+)\s+K", _kib_int(raw["irq_stack"])),
+        ("budget_shell_kib", r"shell\s+(\d+)\s+K", _kib_int(raw["shell_stack"])),
+        ("budget_smp_kib", r"SMP\s+work\s+queue\s+(\d+)\s+K", _kib_int(raw["smp_stack"])),
+        ("budget_work_q_kib", r"system\s+workqueue\s+(\d+)\s+K", _kib_int(raw["work_q_stack"])),
         ("usb_ram_bytes", r"uses " + c + r" B of RAM", _commas(raw["stream_ram"])),
         ("timer_ram_bytes", r"against " + c + r" B for the same app", _commas(raw["frdm_ram"])),
         ("usb_ram_added_kib", r"add ≈ (\d+) K", _kib_int(raw["stream_ram"] - raw["frdm_ram"])),
@@ -642,6 +671,11 @@ def entries(raw: dict) -> list:
         ("m2_rom_report", r"rom_report " + c + r" B", _commas(raw["m2_rom_root"])),
         ("m2_image_smaller", r"image (\d+) B smaller", str(raw["image_delta"])),
         ("m2_hidden_smaller", r"the (\d+) B are in the\s+hidden part", str(raw["image_delta"])),
+        (
+            "m2_third_path_bin",
+            r"links to\s+" + c + r"\s+B\s+\(`docs/results/m2\.md`\)",
+            _commas(raw["m2_third_path_bin"]),
+        ),
         # Task 7 reference builds.
         (
             "task7_neutron_flash",
@@ -795,6 +829,8 @@ def test_footprint_page_matches_reports(raw, page_text):
     assert len(raw["rom_rows"]) == 11
     assert sum(raw["rom_rows"]) == raw["rom_root"]
     assert len(raw["ram_rows"]) == 12
+    # drivers_rest is Root minus the eleven rows, so this holds by construction; the
+    # "Drivers and the rest" figure (entry ram_drivers_rest) guards the RAM table sum.
     assert sum(raw["ram_rows"]) == raw["ram_root"]
     assert len(entries(raw)) >= 70
     assert check_page(page_text, raw) == []
@@ -807,6 +843,10 @@ _MUTATED = (
     "app_image_bytes",
     "neutron_upper_bytes",
     "task7_neutron_flash",
+    "arena_used_sentence",
+    "budget_smp_kib",
+    "budget_fring_kib",
+    "m2_third_path_bin",
 )
 
 
@@ -830,6 +870,16 @@ def test_changed_rom_tree_is_reported(page_text):
     errors = check_page(page_text, changed)
     assert len(errors) == 1, errors
     assert errors[0].startswith("rom_tflite_micro:")
+
+
+def test_changed_m2_page_is_reported(page_text):
+    original = M2_PAGE.read_text()
+    sentence = "gives two 356,000 B `zephyr.bin` files"
+    assert original.count(sentence) == 1
+    changed = load_raw(m2_page_text=original.replace(sentence, sentence.replace("356,000", "356,001"), 1))
+    errors = check_page(page_text, changed)
+    assert len(errors) == 1, errors
+    assert errors[0].startswith("m2_third_path_bin:")
 
 
 def test_parse_size_report_folded_node_and_long_name():
