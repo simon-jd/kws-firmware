@@ -1,0 +1,18 @@
+# 2026-12-03T19:57:47Z before the attach (no flash, no reset yet): lsusb, the VCOM's udev properties and the kernel's USB lines for port 1-3 since 19:50Z (kernel times are the host's local time, UTC-8: 11:53:20 = 19:53:20Z; host name removed)
+Bus 001 Device 014: ID 1fc9:0143 NXP Semiconductors MCU-LINK FRDM-MCXN947 (r0E7) CMSIS-DAP V3.128
+DEVPATH=/devices/pci0000:00/0000:00:14.0/usb1/1-3/1-3:1.2/tty/ttyACM0
+USEC_INITIALIZED=2205072719995
+ID_SERIAL_SHORT=K2PZMCWNYNPM2
+ID_USB_SERIAL_SHORT=K2PZMCWNYNPM2
+Dec 03 11:53:20 kernel: usb 1-3: new high-speed USB device number 14 using xhci_hcd
+Dec 03 11:53:20 kernel: usb 1-3: config 1 interface 2 altsetting 0 endpoint 0x85 has an invalid bInterval 255, changing to 11
+Dec 03 11:53:20 kernel: usb 1-3: New USB device found, idVendor=1fc9, idProduct=0143, bcdDevice= 3.13
+Dec 03 11:53:20 kernel: usb 1-3: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+Dec 03 11:53:20 kernel: usb 1-3: Product: MCU-LINK FRDM-MCXN947 (r0E7) CMSIS-DAP V3.128
+Dec 03 11:53:20 kernel: usb 1-3: Manufacturer: NXP Semiconductors
+Dec 03 11:53:20 kernel: usb 1-3: SerialNumber: K2PZMCWNYNPM2
+Dec 03 11:53:20 kernel: cdc_acm 1-3:1.2: ttyACM0: USB ACM device
+total 0
+drwxr-xr-x  2 root root 60 Dec  3 11:53 .
+drwxr-xr-x  4 root root 80 Dec  3 11:53 ..
+lrwxrwxrwx+ 1 root root 13 Dec  3 11:53 usb-NXP_Semiconductors_MCU-LINK_FRDM-MCXN947__r0E7__CMSIS-DAP_V3.128_K2PZMCWNYNPM2-if02 -> ../../ttyACM0
