@@ -11,8 +11,11 @@ Measured 2026-12-02 at the end of the refactor, firmware 0.1.0 built from commit
 `git=6fc098b01301`, the tree of `h2: refactor summary`), from a pristine build in a fresh git worktree. The full
 reports and build logs of that build are kept in the build host's evidence archive. The committed
 `docs/results/m2/2026-12-02T182005Z-footprint.log` (firmware `3cc1d38`, the image measured in M2, built the same
-way) repeats the top-level figures: the same RAM total and ram_report top level, the same module totals, and an
-image 12 B smaller (linker FLASH 355,984 B, rom_report 355,972 B; the 12 B are in the hidden part). The previous
+way, in a different checkout path) repeats the top-level figures: the same RAM total and ram_report top level, the
+same module totals, and an image 12 B smaller (linker FLASH 355,984 B, rom_report 355,972 B; the 12 B are in the
+hidden part). The image size also moves by a few bytes with the checkout path: the same commit `3cc1d38` built in a
+third path links to 356,000 B (`docs/results/m2.md`), so a difference of this size does not by itself show a firmware
+change. The previous
 numbers here (app 197,808 B) came from a stale build directory that had been configured without the board conf: no
 FPU, no CMSIS-DSP, no CMSIS-NN kernels (refactor review F02, F03). They are replaced.
 The known clip lives in the `audio` partition on this board, so it is **not** part of the image.
@@ -85,11 +88,14 @@ The upstream samples at the pinned versions, as rebuilt for the board in M0 (`ba
 | `samples/subsys/usb/cdc_acm` (device_next) | 71,712 B | 19,232 B | USB device stack + CDC ACM class |
 
 Neutron sample ROM (`west build -d build/ref-neutron -t rom_report`): its model `g_model` 95,152 B, TFLM 18,414 B, the
-rest of `external` (Neutron driver + MCUXpresso glue) 11,916 B (11.6 K), and 45,569 B (44.5 K) without debug paths
-(Neutron firmware blob, libc). So the Neutron runtime costs ≈ 56 K (57,485 B) on top of TFLM.
+rest of `external/modules` 11,916 B (11.6 K: CMSIS-NN softmax 6,444 B, MCUXpresso drivers 4,804 B, Neutron TFLM glue
+668 B), and 45,569 B (44.5 K) without debug paths (Neutron firmware kernels, libc and compiler runtime). So the Neutron
+runtime costs at most ≈ 56 K (57,485 B) on top of TFLM. That is an upper bound: it also counts libc, runtime, driver
+and CMSIS-NN code that our image partly has already (14,450 B without debug paths in
+`docs/results/m2/2026-12-02T182005Z-footprint.log`).
 
 **Design risk 1 (does model + Neutron runtime + MCUboot fit the layout?):** our app is 347.7 K (355,996 B, 46 % of the
-769,898 B the slot leaves for the image). Adding ≈ 56 K of Neutron runtime and a Neutron-converted model (not
+769,898 B the slot leaves for the image). Adding at most ≈ 56 K of Neutron runtime and a Neutron-converted model (not
 converted yet, Task 13; the sample's 92.9 K model is used as a stand-in, about twice our 46.7 K (47,800 B) INT8 model,
 and our CPU model is still counted) gives ≈ 500 K, about two thirds of the slot. MCUboot is 50.3 K (our build) / 59 K
 (sample) in an 80 K partition. RAM: the sample uses 161 K (mostly its tensor arena); ours is 80.9 K, and 91.6 K with

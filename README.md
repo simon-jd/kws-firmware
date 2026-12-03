@@ -8,7 +8,8 @@ window can still run; the older ones are counted as skipped too.
 
 This project implements the frame ring and its overload accounting, the window scheduler, the stream wire format,
 the upgrade self-test, the MFCC front end and the trained INT8 model. It reuses Zephyr (kernel, drivers, USB stack,
-shell, mcumgr), MCUboot and TensorFlow Lite Micro with CMSIS-NN. [Designed here](#designed-here) · [Reused](#reused)
+shell, mcumgr), MCUboot, TensorFlow Lite Micro with CMSIS-NN, CMSIS-DSP for the front end's FFT, NXP `hal_nxp` and
+the MLPerf Tiny DS-CNN-S architecture. [Designed here](#designed-here) · [Reused](#reused)
 
 ## On the FRDM-MCXN947
 
