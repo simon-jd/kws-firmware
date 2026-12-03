@@ -1,0 +1,2 @@
+# Raw board and pytest output: some lines end in spaces; keep the bytes as the tools wrote them.
+*.log -whitespace
