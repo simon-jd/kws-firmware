@@ -1,0 +1,1232 @@
+-- west build: running target rom_report
+[0/1] cd <checkout>/build/ref-neutron && <workspace>/.venv/bin/python <checkout>/external/zephyr/scripts/footprint/size_report -k <checkout>/build/ref-neutron/zephyr/zephyr.elf -z <checkout>/external/zephyr -o <checkout>/build/ref-neutron --workspace=<checkout> -d 99 --json rom.json rom
+Path                                                                                             Size       %  Address    Section    
+==========================================================================================================================================
+Root                                                                                           216980 100.00%  - 
+├── (hidden)                                                                                    14008   6.46%  - 
+├── (no paths)                                                                                  45569  21.00%  - 
+│   ├── Abs                                                                                       268   0.12%  0x1000b60d text
+│   ├── Activation                                                                                672   0.31%  0x1000b719 text
+│   ├── Add                                                                                      1240   0.57%  0x1000b9b9 text
+│   ├── BatchMatMul                                                                               628   0.29%  0x1000be91 text
+│   ├── BatchNorm                                                                                 996   0.46%  0x1000c105 text
+│   ├── CSWTCH.39                                                                                  16   0.01%  0x10019968 rodata
+│   ├── CSWTCH.472                                                                                 20   0.01%  0x100192e8 rodata
+│   ├── CSWTCH.48                                                                                   5   0.00%  0x10019978 rodata
+│   ├── CSWTCH.50                                                                                  96   0.04%  0x10018cf8 rodata
+│   ├── CallKernel                                                                                 24   0.01%  0x1000b5f5 text
+│   ├── Concat                                                                                    268   0.12%  0x1000c4e9 text
+│   ├── Conv1DDepthwise                                                                          1008   0.46%  0x1000c5f5 text
+│   ├── Conv1DStandard                                                                            920   0.42%  0x1000c9e5 text
+│   ├── Conv2DAtrous                                                                              652   0.30%  0x1000cd7d text
+│   ├── Conv2DDepthwiseV1                                                                        2504   1.15%  0x1000d009 text
+│   ├── Conv2DDepthwiseV2                                                                         836   0.39%  0x1000d9d1 text
+│   ├── Conv2DPointwise                                                                          1040   0.48%  0x1000dd15 text
+│   ├── Conv2DStandardV1                                                                         2340   1.08%  0x1000e125 text
+│   ├── Conv2DStandardV2                                                                         1132   0.52%  0x1000ea49 text
+│   ├── Conv2DStandardV3                                                                         3352   1.54%  0x1000eeb5 text
+│   ├── DOUBLE_POW5_INV_SPLIT2                                                                    240   0.11%  0x10018918 rodata
+│   ├── DOUBLE_POW5_SPLIT2                                                                        208   0.10%  0x10018848 rodata
+│   ├── DOUBLE_POW5_TABLE                                                                         208   0.10%  0x10018778 rodata
+│   ├── DbgConsole_Printf                                                                           8   0.00%  0x1000ae41 text
+│   ├── EXEC                                                                                       16   0.01%  0x1000b5cd text
+│   ├── FullyConnected                                                                            976   0.45%  0x1000fbcd text
+│   ├── Gather                                                                                    316   0.15%  0x1000ff9d text
+│   ├── GlobalAvgPool                                                                             284   0.13%  0x100100d9 text
+│   ├── GlobalMaxPool                                                                            1024   0.47%  0x100101f5 text
+│   ├── MaxPool                                                                                  1258   0.58%  0x100105f5 text
+│   ├── Maximum                                                                                   404   0.19%  0x10010ae1 text
+│   ├── MemCpy                                                                                    980   0.45%  0x10010c75 text
+│   ├── Mul                                                                                       280   0.13%  0x10011049 text
+│   ├── MulByPixel                                                                                336   0.15%  0x10011161 text
+│   ├── NeutronMicroInstrPost                                                                      16   0.01%  0x1000b1f1 text
+│   ├── NeutronMicroInstrPre                                                                       20   0.01%  0x1000b1dd text
+│   ├── NeutronTraceInit                                                                            4   0.00%  0x1000b1d9 text
+│   ├── POW5_INV_OFFSETS                                                                           88   0.04%  0x100199d4 rodata
+│   ├── POW5_OFFSETS                                                                               84   0.04%  0x10019980 rodata
+│   ├── Pad                                                                                       364   0.17%  0x100112b1 text
+│   ├── PadHW                                                                                    1526   0.70%  0x1001141d text
+│   ├── Sequence                                                                                  100   0.05%  0x10011a15 text
+│   ├── Slice                                                                                    1176   0.54%  0x10011a79 text
+│   ├── StridedSliceConcat                                                                        396   0.18%  0x10011f11 text
+│   ├── TransposeConv2D                                                                          1152   0.53%  0x1001209d text
+│   ├── Upsample2DNearestNeighbor                                                                 284   0.13%  0x1001251d text
+│   ├── Upsample2DV1                                                                             1096   0.51%  0x10012639 text
+│   ├── _ZN6tflite10ParseSliceEPKNS_8OperatorEPNS_13ErrorReporterEPNS_20BuiltinDataAllocatorEPPv    4   0.00%  0x10017261 text
+│   ├── _ZN6tflite12_GLOBAL__N_1L19kZeroLengthIntArrayE                                             4   0.00%  0x1001919c rodata
+│   ├── _ZN6tflite12_GLOBAL__N_1L24kOfflineMemAllocMetadataE                                       24   0.01%  0x1001d7e9 rodata
+│   ├── _ZN6tflite15ParseDequantizeEPKNS_8OperatorEPNS_13ErrorReporterEPNS_20BuiltinDataAllocatorEPPv 4   0.00%  0x1001725d text
+│   ├── _ZN6tflite33FlatBufferVectorToTfLiteTypeArrayEPKN11flatbuffers6VectorIfjEE                  2   0.00%  0x10016387 text
+│   ├── _ZSt15get_new_handlerv                                                                     12   0.01%  0x10012a81 text
+│   ├── _ZTVN6tflite12_GLOBAL__N_125MicroBuiltinDataAllocatorE                                     24   0.01%  0x10019184 rodata
+│   ├── _ZTVN6tflite14MicroAllocatorE                                                              76   0.04%  0x10019138 rodata
+│   ├── _ZTVN6tflite18MicroErrorReporterE                                                          20   0.01%  0x100191fc rodata
+│   ├── _ZTVN6tflite19GreedyMemoryPlannerE                                                         48   0.02%  0x10019240 rodata
+│   ├── _ZTVN6tflite19LinearMemoryPlannerE                                                         48   0.02%  0x10019210 rodata
+│   ├── _ZTVN6tflite21MicroInterpreterGraphE                                                       68   0.03%  0x100190f4 rodata
+│   ├── _ZTVN6tflite22MicroMutableOpResolverILj5EEE                                                28   0.01%  0x10018a08 rodata
+│   ├── _ZTVN6tflite23MicroInterpreterContextE                                                     80   0.04%  0x100190a4 rodata
+│   ├── _ZTVN6tflite26SingleArenaBufferAllocatorE                                                  92   0.04%  0x100191a0 rodata
+│   ├── _ZThn4_N6tflite26SingleArenaBufferAllocator24AllocatePersistentBufferEjj                    8   0.00%  0x10016e1f text
+│   ├── _ZThn4_N6tflite26SingleArenaBufferAllocatorD0Ev                                             8   0.00%  0x10016dc1 text
+│   ├── _ZThn4_N6tflite26SingleArenaBufferAllocatorD1Ev                                             4   0.00%  0x10016e41 text
+│   ├── _ZThn4_NK6tflite26SingleArenaBufferAllocator22GetPersistentUsedBytesEv                      8   0.00%  0x10016dab text
+│   ├── _ZZN6tflite12_GLOBAL__N_121InitializeLutForInt16EP13TfLiteContextPK12TfLiteTensorPS3_PNS_13SoftmaxParamsEENUlfE0_4_FUNEf 14   0.01%  0x10017385 text
+│   ├── _ZZN6tflite12_GLOBAL__N_121InitializeLutForInt16EP13TfLiteContextPK12TfLiteTensorPS3_PNS_13SoftmaxParamsEENUlfE_4_FUNEf 4   0.00%  0x10017393 text
+│   ├── _ZdaPv                                                                                      4   0.00%  0x10017a69 text
+│   ├── _ZdlPv                                                                                      4   0.00%  0x10017a8f text
+│   ├── _ZdlPvj                                                                                     4   0.00%  0x10017a65 text
+│   ├── _Znaj                                                                                       4   0.00%  0x10017a8b text
+│   ├── _Znwj                                                                                      34   0.02%  0x10017a93 text
+│   ├── __aeabi_cdcmpeq                                                                            16   0.01%  0x10000bf1 text
+│   ├── __aeabi_cdrcmple                                                                           32   0.01%  0x10000be1 text
+│   ├── __aeabi_d2iz                                                                               78   0.04%  0x10000c65 text
+│   ├── __aeabi_d2lz                                                                               46   0.02%  0x10000e69 text
+│   ├── __aeabi_d2uiz                                                                              64   0.03%  0x10000e05 text
+│   ├── __aeabi_d2ulz                                                                              60   0.03%  0x10000dc5 text
+│   ├── __aeabi_dadd                                                                              630   0.29%  0x100003c5 text
+│   ├── __aeabi_dcmpeq                                                                             18   0.01%  0x10000c01 text
+│   ├── __aeabi_dcmpge                                                                             18   0.01%  0x10000c3d text
+│   ├── __aeabi_dcmpgt                                                                             18   0.01%  0x10000c51 text
+│   ├── __aeabi_dcmple                                                                             18   0.01%  0x10000c29 text
+│   ├── __aeabi_dcmplt                                                                             18   0.01%  0x10000c15 text
+│   ├── __aeabi_f2d                                                                                66   0.03%  0x10000681 text
+│   ├── __aeabi_idiv0                                                                               2   0.00%  0x10000e01 text
+│   ├── __aeabi_l2d                                                                                90   0.04%  0x100006d5 text
+│   ├── __aeabi_ui2d                                                                               30   0.01%  0x1000063d text
+│   ├── __aeabi_ul2d                                                                              106   0.05%  0x100006c5 text
+│   ├── __cxa_guard_acquire                                                                        24   0.01%  0x10017a6d text
+│   ├── __cxa_guard_release                                                                         6   0.00%  0x10017a85 text
+│   ├── __divdf3                                                                                  464   0.21%  0x10000985 text
+│   ├── __double_computeInvPow5                                                                   248   0.11%  0x10013b71 text
+│   ├── __double_computePow5                                                                      228   0.11%  0x10013a8d text
+│   ├── __dtoa_engine                                                                            1150   0.53%  0x100135b5 text
+│   ├── __dtox_engine                                                                             270   0.12%  0x10017d17 text
+│   ├── __eqdf2                                                                                   122   0.06%  0x10000b65 text
+│   ├── __file_str_put                                                                             16   0.01%  0x10017e25 text
+│   ├── __fixunssfdi                                                                               64   0.03%  0x10000d85 text
+│   ├── __floatsidf                                                                                34   0.02%  0x1000065d text
+│   ├── __gedf2                                                                                   138   0.06%  0x10000b55 text
+│   ├── __ledf2                                                                                   130   0.06%  0x10000b5d text
+│   ├── __log10Pow2                                                                                12   0.01%  0x10013a35 text
+│   ├── __log10Pow5                                                                                12   0.01%  0x10013a41 text
+│   ├── __math_oflowf                                                                              28   0.01%  0x10013fe5 text
+│   ├── __math_uflowf                                                                              28   0.01%  0x10013fc9 text
+│   ├── __muldf3                                                                                  596   0.27%  0x10000731 text
+│   ├── __pow5Factor                                                                               48   0.02%  0x10013a5d text
+│   ├── __pow5bits                                                                                 16   0.01%  0x10013a4d text
+│   ├── __shiftright128                                                                            62   0.03%  0x10017cd9 text
+│   ├── __subdf3                                                                                  634   0.29%  0x100003c1 text
+│   ├── __truncdfsf2                                                                              158   0.07%  0x10000cb5 text
+│   ├── __udivmoddi4                                                                              698   0.32%  0x10000e97 text
+│   ├── __ultoa_invert                                                                             76   0.04%  0x10017af1 text
+│   ├── __umul128                                                                                  46   0.02%  0x10017cab text
+│   ├── __wfe                                                                                       4   0.00%  0x1000b15d text
+│   ├── category_str                                                                               16   0.01%  0x300176c0 datas
+│   ├── cleanCache                                                                                  2   0.00%  0x1000b291 text
+│   ├── components_str                                                                             16   0.01%  0x10019958 rodata
+│   ├── div10                                                                                      40   0.02%  0x1001358d text
+│   ├── driverAlloc                                                                                 4   0.00%  0x1000ad05 text
+│   ├── driverFree                                                                                  2   0.00%  0x1000ad09 text
+│   ├── driver_category_str                                                                        40   0.02%  0x300176d0 datas
+│   ├── driver_level_msg                                                                           56   0.03%  0x1000ae55 text
+│   ├── driver_perror                                                                              44   0.02%  0x1000ae8d text
+│   ├── expf                                                                                      412   0.19%  0x10013e2d text
+│   ├── firmware_category_str                                                                      24   0.01%  0x300176f8 datas
+│   ├── floor                                                                                     188   0.09%  0x10013c69 text
+│   ├── frexp                                                                                     124   0.06%  0x10013db1 text
+│   ├── getNeutronErrorCategory                                                                    24   0.01%  0x1000b10d text
+│   ├── getNeutronErrorComponent                                                                   16   0.01%  0x1000b0fd text
+│   ├── getNeutronRegisters                                                                        12   0.01%  0x1000b151 text
+│   ├── getTime                                                                                     4   0.00%  0x1000b1d5 text
+│   ├── halF                                                                                        8   0.00%  0x10019a3c rodata
+│   ├── invalidateCache                                                                             2   0.00%  0x1000b295 text
+│   ├── library_category_str                                                                        8   0.00%  0x30017710 datas
+│   ├── ln2HI                                                                                       8   0.00%  0x10019a34 rodata
+│   ├── ln2LO                                                                                       8   0.00%  0x10019a2c rodata
+│   ├── log_const_cbprintf_package                                                                  8   0.00%  0x100186f8 log_const_area
+│   ├── log_const_clock_control                                                                     8   0.00%  0x10018700 log_const_area
+│   ├── log_const_log                                                                               8   0.00%  0x10018708 log_const_area
+│   ├── log_const_log_mgmt                                                                          8   0.00%  0x10018710 log_const_area
+│   ├── log_const_log_uart                                                                          8   0.00%  0x10018718 log_const_area
+│   ├── log_const_mcux_wuu                                                                          8   0.00%  0x10018720 log_const_area
+│   ├── log_const_mfd_nxp_lp_flexcomm                                                               8   0.00%  0x10018728 log_const_area
+│   ├── log_const_mpu                                                                               8   0.00%  0x10018730 log_const_area
+│   ├── log_const_os                                                                                8   0.00%  0x10018738 log_const_area
+│   ├── log_const_os_heap                                                                           8   0.00%  0x10018740 log_const_area
+│   ├── log_const_pinctrl_nxp_port                                                                  8   0.00%  0x10018748 log_const_area
+│   ├── log_const_sys_getopt                                                                        8   0.00%  0x10018750 log_const_area
+│   ├── log_const_uart_mcux_lpuart                                                                  8   0.00%  0x10018758 log_const_area
+│   ├── loginit                                                                                    12   0.01%  0x1000ae49 text
+│   ├── mulShiftAll64                                                                             366   0.17%  0x10017b3d text
+│   ├── neutronDeinit                                                                               4   0.00%  0x1000ab49 text
+│   ├── neutronFwInit                                                                              10   0.00%  0x1000b1c9 text
+│   ├── neutronFwInterpreter                                                                      818   0.38%  0x1000b299 text
+│   ├── neutronFwSetupRun                                                                           2   0.00%  0x1000b201 text
+│   ├── neutronGetModelContextSize                                                                  4   0.00%  0x1000ab4d text
+│   ├── neutronInit                                                                                 4   0.00%  0x1000ab45 text
+│   ├── neutronKernels                                                                            388   0.18%  0x30000000 datas
+│   ├── neutronModelPrepare                                                                       340   0.16%  0x1000ab51 text
+│   ├── neutronModelUnprepare                                                                      52   0.02%  0x1000aca5 text
+│   ├── neutronPrivateFwInit                                                                       44   0.02%  0x1000b125 text
+│   ├── neutronRunBlocking                                                                         44   0.02%  0x1000acd9 text
+│   ├── neutron_done                                                                               84   0.04%  0x1000b175 text
+│   ├── neutron_exec                                                                               18   0.01%  0x1000b161 text
+│   ├── privateNeutronDeinit                                                                        4   0.00%  0x1000ad1d text
+│   ├── privateNeutronEventTraceDump                                                              236   0.11%  0x1000aeb9 text
+│   ├── privateNeutronEventTraceTable                                                             344   0.16%  0x1000afa5 text
+│   ├── privateNeutronInit                                                                         16   0.01%  0x1000ad0d text
+│   ├── privateNeutronModelPrepare                                                                  4   0.00%  0x1000ad21 text
+│   ├── privateNeutronModelUnprepare                                                                4   0.00%  0x1000ad25 text
+│   ├── privateNeutronRunBlocking                                                                 280   0.13%  0x1000ad29 text
+│   ├── relocateData                                                                               24   0.01%  0x1000b5dd text
+│   ├── roundl                                                                                    140   0.06%  0x10013d25 text
+│   ├── skip_to_arg                                                                               284   0.13%  0x10012b29 text
+│   ├── snprintf                                                                                   84   0.04%  0x10012a8d text
+│   ├── sprintf                                                                                    72   0.03%  0x10012ae1 text
+│   ├── strcmp                                                                                     20   0.01%  0x10000e45 text
+│   ├── strlen                                                                                     16   0.01%  0x10000e59 text
+│   ├── strncmp                                                                                    36   0.02%  0x10017ab5 text
+│   ├── strnlen                                                                                    24   0.01%  0x10017ad9 text
+│   ├── traceEvent                                                                                 80   0.04%  0x1000b205 text
+│   ├── traceInit                                                                                  16   0.01%  0x1000b281 text
+│   ├── traceTimestamp                                                                             44   0.02%  0x1000b255 text
+│   └── vfprintf                                                                                 2376   1.10%  0x10012c45 text
+├── /                                                                                          155517  71.67%  - 
+│   └── <workspace>                                                                            155517  71.67%  - 
+│                       ├── .tools                                                                116   0.05%  - 
+│                       │   └── zephyr-sdk-1.0.1                                                  116   0.05%  - 
+│                       │       └── gnu                                                           116   0.05%  - 
+│                       │           └── arm-zephyr-eabi                                           116   0.05%  - 
+│                       │               └── arm-zephyr-eabi                                       116   0.05%  - 
+│                       │                   └── sys-include                                       116   0.05%  - 
+│                       │                       └── stdlib.h                                      116   0.05%  - 
+│                       │                           ├── abort                                      24   0.01%  0x10003ac9 text
+│                       │                           ├── free                                       28   0.01%  0x10003b89 text
+│                       │                           └── malloc                                     64   0.03%  0x10003b49 text
+│                       └── external                                                           155401  71.62%  - 
+│                           ├── modules                                                         11916   5.49%  - 
+│                           │   ├── hal                                                          5472   2.52%  - 
+│                           │   │   └── nxp                                                      5472   2.52%  - 
+│                           │   │       └── mcux                                                 5472   2.52%  - 
+│                           │   │           ├── mcux-sdk-ng                                      4804   2.21%  - 
+│                           │   │           │   ├── devices                                      2976   1.37%  - 
+│                           │   │           │   │   └── MCX                                      2976   1.37%  - 
+│                           │   │           │   │       └── MCXN                                 2976   1.37%  - 
+│                           │   │           │   │           └── MCXN947                          2976   1.37%  - 
+│                           │   │           │   │               ├── drivers                      2726   1.26%  - 
+│                           │   │           │   │               │   ├── fsl_clock.c              2610   1.20%  - 
+│                           │   │           │   │               │   │   ├── CLOCK_AttachClk        92   0.04%  0x10008f65 text
+│                           │   │           │   │               │   │   ├── CLOCK_GetClk16KFreq    36   0.02%  0x10008d05 text
+│                           │   │           │   │               │   │   ├── CLOCK_GetClk48MFreq    28   0.01%  0x10008ce9 text
+│                           │   │           │   │               │   │   ├── CLOCK_GetCoreSysClkFreq 36   0.02%  0x10017737 text
+│                           │   │           │   │               │   │   ├── CLOCK_GetExtClkFreq    28   0.01%  0x10008d29 text
+│                           │   │           │   │               │   │   ├── CLOCK_GetFreq         304   0.14%  0x100094a1 text
+│                           │   │           │   │               │   │   ├── CLOCK_GetFro12MFreq    28   0.01%  0x10008ccd text
+│                           │   │           │   │               │   │   ├── CLOCK_GetFroHfFreq     44   0.02%  0x10008d45 text
+│                           │   │           │   │               │   │   ├── CLOCK_GetLPFlexCommClkFreq 92   0.04%  0x10009219 text
+│                           │   │           │   │               │   │   ├── CLOCK_GetLposcFreq     24   0.01%  0x10008d99 text
+│                           │   │           │   │               │   │   ├── CLOCK_GetMainClkFreq   88   0.04%  0x100093fd text
+│                           │   │           │   │               │   │   ├── CLOCK_GetOsc32KFreq    40   0.02%  0x10008d71 text
+│                           │   │           │   │               │   │   ├── CLOCK_GetPLL0InClockRate 64   0.03%  0x10008fcd text
+│                           │   │           │   │               │   │   ├── CLOCK_GetPLL1InClockRate 44   0.02%  0x1000910d text
+│                           │   │           │   │               │   │   ├── CLOCK_GetPll0OutFreq  256   0.12%  0x1000900d text
+│                           │   │           │   │               │   │   ├── CLOCK_GetPll1OutFreq  224   0.10%  0x10009139 text
+│                           │   │           │   │               │   │   ├── CLOCK_GetPllClkDivFreq 60   0.03%  0x100176a3 text
+│                           │   │           │   │               │   │   ├── CLOCK_GetSystickClkFreq 76   0.04%  0x10009455 text
+│                           │   │           │   │               │   │   ├── CLOCK_GetUsdhcClkFreq  88   0.04%  0x100176df text
+│                           │   │           │   │               │   │   ├── CLOCK_SetClkDiv        94   0.04%  0x10017635 text
+│                           │   │           │   │               │   │   ├── CLOCK_SetPLL0Freq     196   0.09%  0x10009275 text
+│                           │   │           │   │               │   │   ├── CLOCK_SetPLL1Freq     196   0.09%  0x10009339 text
+│                           │   │           │   │               │   │   ├── CLOCK_SetPll0MonitorMode 24   0.01%  0x10008f4d text
+│                           │   │           │   │               │   │   ├── CLOCK_SetupClk16KClocking 72   0.03%  0x10008f05 text
+│                           │   │           │   │               │   │   ├── CLOCK_SetupClockCtrl   16   0.01%  0x10017693 text
+│                           │   │           │   │               │   │   ├── CLOCK_SetupExtClocking 236   0.11%  0x10008e19 text
+│                           │   │           │   │               │   │   ├── CLOCK_SetupFROHFClocking 104   0.05%  0x10008db1 text
+│                           │   │           │   │               │   │   ├── CLOCK_SetupSaiMclk     12   0.01%  0x10008fc1 text
+│                           │   │           │   │               │   │   ├── s_Ext_Clk_Freq          4   0.00%  0x300176ac datas
+│                           │   │           │   │               │   │   └── s_Xtal32_Freq           4   0.00%  0x300176a8 datas
+│                           │   │           │   │               │   └── fsl_reset.c               116   0.05%  - 
+│                           │   │           │   │               │       ├── RESET_ClearPeripheralReset 48   0.02%  0x10017789 text
+│                           │   │           │   │               │       ├── RESET_PeripheralReset  22   0.01%  0x100177b9 text
+│                           │   │           │   │               │       └── RESET_SetPeripheralReset 46   0.02%  0x1001775b text
+│                           │   │           │   │               └── system_MCXN947_cm33_core0.c   250   0.12%  - 
+│                           │   │           │   │                   ├── SystemCoreClock             4   0.00%  0x300176a4 datas
+│                           │   │           │   │                   ├── SystemInit                244   0.11%  0x10008bd9 text
+│                           │   │           │   │                   └── SystemInitHook              2   0.00%  0x10017633 text
+│                           │   │           │   └── drivers                                      1828   0.84%  - 
+│                           │   │           │       ├── lpflexcomm                               1282   0.59%  - 
+│                           │   │           │       │   ├── fsl_lpflexcomm.c                      372   0.17%  - 
+│                           │   │           │       │   │   ├── LP_FLEXCOMM_GetInstance            32   0.01%  0x100087cd text
+│                           │   │           │       │   │   ├── LP_FLEXCOMM_GetInterruptStatus     16   0.01%  0x100087bd text
+│                           │   │           │       │   │   ├── LP_FLEXCOMM_Init                  184   0.08%  0x100087ed text
+│                           │   │           │       │   │   ├── s_lpflexcommBase                   40   0.02%  0x10019298 rodata
+│                           │   │           │       │   │   ├── s_lpflexcommBaseAddrs              40   0.02%  0x100192c0 rodata
+│                           │   │           │       │   │   ├── s_lpflexcommClocks                 20   0.01%  0x10019a44 rodata
+│                           │   │           │       │   │   └── s_lpflexcommResets                 40   0.02%  0x10019270 rodata
+│                           │   │           │       │   └── lpuart                                910   0.42%  - 
+│                           │   │           │       │       └── fsl_lpuart.c                      910   0.42%  - 
+│                           │   │           │       │           ├── LPUART_ClearStatusFlags        68   0.03%  0x10008b95 text
+│                           │   │           │       │           ├── LPUART_DisableInterrupts       96   0.04%  0x10008b01 text
+│                           │   │           │       │           ├── LPUART_EnableInterrupts        88   0.04%  0x10008aa9 text
+│                           │   │           │       │           ├── LPUART_GetDefaultConfig        22   0.01%  0x100175d9 text
+│                           │   │           │       │           ├── LPUART_GetEnabledInterrupts    68   0.03%  0x100175ef text
+│                           │   │           │       │           ├── LPUART_GetStatusFlags          52   0.02%  0x10008b61 text
+│                           │   │           │       │           └── LPUART_Init                   516   0.24%  0x100088a5 text
+│                           │   │           │       ├── mcx_spc                                   302   0.14%  - 
+│                           │   │           │       │   └── fsl_spc.c                             302   0.14%  - 
+│                           │   │           │       │       ├── SPC_SetActiveModeCoreLDORegulatorConfig 80   0.04%  0x10017441 text
+│                           │   │           │       │       ├── SPC_SetActiveModeCoreLDORegulatorDriveStrength 54   0.02%  0x1001740b text
+│                           │   │           │       │       ├── SPC_SetActiveModeCoreLDORegulatorVoltageLevel 48   0.02%  0x100173db text
+│                           │   │           │       │       ├── SPC_SetActiveModeDCDCRegulatorConfig 48   0.02%  0x100174b5 text
+│                           │   │           │       │       ├── SPC_SetActiveModeDCDCRegulatorDriveStrength 36   0.02%  0x10017491 text
+│                           │   │           │       │       └── SPC_SetSRAMOperateVoltage          36   0.02%  0x100173b7 text
+│                           │   │           │       └── wuu                                       244   0.11%  - 
+│                           │   │           │           └── fsl_wuu.c                             244   0.11%  - 
+│                           │   │           │               ├── WUU_ClearExternalWakeupPinsConfig  64   0.03%  0x10017557 text
+│                           │   │           │               ├── WUU_ClearInternalWakeUpModulesConfig 34   0.02%  0x100175b7 text
+│                           │   │           │               ├── WUU_SetExternalWakeUpPinsConfig   114   0.05%  0x100174e5 text
+│                           │   │           │               └── WUU_SetInternalWakeUpModulesConfig 32   0.01%  0x10017597 text
+│                           │   │           └── middleware                                        668   0.31%  - 
+│                           │   │               └── neutron                                       668   0.31%  - 
+│                           │   │                   └── tflite-micro                              668   0.31%  - 
+│                           │   │                       └── tensorflow                            668   0.31%  - 
+│                           │   │                           └── lite                              668   0.31%  - 
+│                           │   │                               └── micro                         668   0.31%  - 
+│                           │   │                                   └── kernels                   668   0.31%  - 
+│                           │   │                                       └── neutron               668   0.31%  - 
+│                           │   │                                           └── neutron.cpp       668   0.31%  - 
+│                           │   │                                               ├── _ZN6tflite12_GLOBAL__N_14EvalEP13TfLiteContextP10TfLiteNode 164   0.08%  0x100095d1 text
+│                           │   │                                               ├── _ZN6tflite12_GLOBAL__N_14FreeEP13TfLiteContextPv 60   0.03%  0x100097dd text
+│                           │   │                                               ├── _ZN6tflite12_GLOBAL__N_14InitEP13TfLiteContextPKcj 48   0.02%  0x100097ad text
+│                           │   │                                               ├── _ZN6tflite12_GLOBAL__N_17PrepareEP13TfLiteContextP10TfLiteNode 312   0.14%  0x10009675 text
+│                           │   │                                               ├── _ZN6tflite22Register_NEUTRON_GRAPHEv 76   0.04%  0x10009819 text
+│                           │   │                                               └── _ZN6tflite23GetString_NEUTRON_GRAPHEv 8   0.00%  0x10009865 text
+│                           │   └── lib                                                          6444   2.97%  - 
+│                           │       └── cmsis-nn                                                 6444   2.97%  - 
+│                           │           └── Source                                               6444   2.97%  - 
+│                           │               └── SoftmaxFunctions                                 6444   2.97%  - 
+│                           │                   ├── arm_nn_softmax_common_s8.c                   5960   2.75%  - 
+│                           │                   │   └── arm_nn_softmax_common_s8                 5960   2.75%  0x10006e91 text
+│                           │                   ├── arm_softmax_s16.c                             428   0.20%  - 
+│                           │                   │   └── arm_softmax_s16                           428   0.20%  0x10008611 text
+│                           │                   ├── arm_softmax_s8.c                               28   0.01%  - 
+│                           │                   │   └── arm_softmax_s8                             28   0.01%  0x100085d9 text
+│                           │                   └── arm_softmax_s8_s16.c                           28   0.01%  - 
+│                           │                       └── arm_softmax_s8_s16                         28   0.01%  0x100085f5 text
+│                           ├── optional                                                        18414   8.49%  - 
+│                           │   └── modules                                                     18414   8.49%  - 
+│                           │       └── lib                                                     18414   8.49%  - 
+│                           │           └── tflite-micro                                        18414   8.49%  - 
+│                           │               ├── tensorflow                                      18328   8.45%  - 
+│                           │               │   ├── compiler                                      100   0.05%  - 
+│                           │               │   │   └── mlir                                      100   0.05%  - 
+│                           │               │   │       └── lite                                  100   0.05%  - 
+│                           │               │   │           ├── core                               56   0.03%  - 
+│                           │               │   │           │   └── api                            56   0.03%  - 
+│                           │               │   │           │       └── error_reporter.cc          56   0.03%  - 
+│                           │               │   │           │           ├── _ZN6tflite13ErrorReporter11ReportErrorEPvPKcz 28   0.01%  0x10015da1 text
+│                           │               │   │           │           └── _ZN6tflite13ErrorReporter6ReportEPKcz 28   0.01%  0x10015d85 text
+│                           │               │   │           └── schema                             44   0.02%  - 
+│                           │               │   │               └── schema_utils.cc                44   0.02%  - 
+│                           │               │   │                   └── _ZN6tflite14GetBuiltinCodeEPKNS_12OperatorCodeE 44   0.02%  0x10015dbd text
+│                           │               │   └── lite                                        18228   8.40%  - 
+│                           │               │       ├── core                                      536   0.25%  - 
+│                           │               │       │   ├── api                                   506   0.23%  - 
+│                           │               │       │   │   └── flatbuffer_conversions.cc         506   0.23%  - 
+│                           │               │       │   │       ├── _ZN6tflite12ParseReshapeEPKNS_8OperatorEPNS_13ErrorReporterEPNS_20BuiltinDataAllocatorEPPv 152   0.07%  0x10005c7d text
+│                           │               │       │   │       ├── _ZN6tflite12ParseSoftmaxEPKNS_8OperatorEPNS_13ErrorReporterEPNS_20BuiltinDataAllocatorEPPv 124   0.06%  0x10005c01 text
+│                           │               │       │   │       ├── _ZN6tflite12_GLOBAL__N_124SafeBuiltinDataAllocator18BuiltinDataDeleterclEPv.isra.0 6   0.00%  0x10017257 text
+│                           │               │       │   │       ├── _ZN6tflite12_GLOBAL__N_1L26FlatBufferIntVectorToArrayIiEE12TfLiteStatusiPKN11flatbuffers6VectorIT_jEEPS5_PNS_13ErrorReporterEPKc 68   0.03%  0x10005b21 text
+│                           │               │       │   │       └── _ZN6tflite17ConvertTensorTypeENS_10TensorTypeEP10TfLiteTypePNS_13ErrorReporterE 156   0.07%  0x10005b65 text
+│                           │               │       │   └── c                                      30   0.01%  - 
+│                           │               │       │       └── common.cc                          30   0.01%  - 
+│                           │               │       │           ├── TfLiteIntArrayGetSizeInBytes    6   0.00%  0x10015de9 text
+│                           │               │       │           └── TfLiteTypeGetName              24   0.01%  0x10004581 text
+│                           │               │       ├── kernels                                   936   0.43%  - 
+│                           │               │       │   └── internal                              936   0.43%  - 
+│                           │               │       │       ├── common.h                          348   0.16%  - 
+│                           │               │       │       │   └── _ZN6tflite6detail16LUTPopulateInt16IfPFffEEEvT_iS4_iT0_PKvPs.isra.0 348   0.16%  0x10006d35 text
+│                           │               │       │       ├── cppmath.h                          32   0.01%  - 
+│                           │               │       │       │   └── _ZN6tflite11TfLiteRoundIfEET_S1_ 32   0.01%  0x10017397 text
+│                           │               │       │       ├── quantization_util.cc              446   0.21%  - 
+│                           │               │       │       │   ├── _ZN6tflite18QuantizeMultiplierEdPiS0_ 144   0.07%  0x10005a4d text
+│                           │               │       │       │   ├── _ZN6tflite20CalculateInputRadiusEiii 130   0.06%  0x100171b7 text
+│                           │               │       │       │   ├── _ZN6tflite24PreprocessSoftmaxScalingEddiPiS0_ 104   0.05%  0x10001151 text
+│                           │               │       │       │   └── _ZN6tflite32QuantizeMultiplierGreaterThanOneEdPiS0_ 68   0.03%  0x10005add text
+│                           │               │       │       ├── runtime_shape.h                    80   0.04%  - 
+│                           │               │       │       │   ├── _ZN6tflite12RuntimeShapeC2EiRKS0_i 54   0.02%  0x10017287 text
+│                           │               │       │       │   └── _ZNK6tflite12RuntimeShape8FlatSizeEv 26   0.01%  0x10015d6b text
+│                           │               │       │       └── tensor_ctypes.cc                   30   0.01%  - 
+│                           │               │       │           └── _ZN6tflite14GetTensorShapeEPK12TfLiteTensor 30   0.01%  0x10017239 text
+│                           │               │       ├── micro                                   15734   7.25%  - 
+│                           │               │       │   ├── arena_allocator                       578   0.27%  - 
+│                           │               │       │   │   └── single_arena_buffer_allocator.cc  578   0.27%  - 
+│                           │               │       │   │       ├── _ZN6tflite26SingleArenaBufferAllocator12AllocateTempEjj 60   0.03%  0x100056e5 text
+│                           │               │       │   │       ├── _ZN6tflite26SingleArenaBufferAllocator12ResizeBufferEPhjj 88   0.04%  0x1000568d text
+│                           │               │       │   │       ├── _ZN6tflite26SingleArenaBufferAllocator14DeallocateTempEPh 14   0.01%  0x10016d81 text
+│                           │               │       │   │       ├── _ZN6tflite26SingleArenaBufferAllocator20IsAllTempDeallocatedEv 36   0.02%  0x10005721 text
+│                           │               │       │   │       ├── _ZN6tflite26SingleArenaBufferAllocator20ResetTempAllocationsEv 36   0.02%  0x10005745 text
+│                           │               │       │   │       ├── _ZN6tflite26SingleArenaBufferAllocator23AllocateResizableBufferEjj 48   0.02%  0x10016dc9 text
+│                           │               │       │   │       ├── _ZN6tflite26SingleArenaBufferAllocator24AllocatePersistentBufferEjj 48   0.02%  0x10005769 text
+│                           │               │       │   │       ├── _ZN6tflite26SingleArenaBufferAllocator25DeallocateResizableBufferEPh 18   0.01%  0x10016d6f text
+│                           │               │       │   │       ├── _ZN6tflite26SingleArenaBufferAllocator33ReserveNonPersistentOverlayMemoryEjj 38   0.02%  0x10016df9 text
+│                           │               │       │   │       ├── _ZN6tflite26SingleArenaBufferAllocator6CreateEPhj 76   0.04%  0x100057b9 text
+│                           │               │       │   │       ├── _ZN6tflite26SingleArenaBufferAllocatorC1EPhj 14   0.01%  0x10016e45 text
+│                           │               │       │   │       ├── _ZN6tflite26SingleArenaBufferAllocatorC2EPhS1_ 32   0.01%  0x10005799 text
+│                           │               │       │   │       ├── _ZN6tflite26SingleArenaBufferAllocatorD0Ev 14   0.01%  0x10016db3 text
+│                           │               │       │   │       ├── _ZN6tflite26SingleArenaBufferAllocatorD2Ev 2   0.00%  0x10016d6d text
+│                           │               │       │   │       ├── _ZNK6tflite26SingleArenaBufferAllocator18GetAvailableMemoryEj 26   0.01%  0x10016e27 text
+│                           │               │       │   │       ├── _ZNK6tflite26SingleArenaBufferAllocator22GetPersistentUsedBytesEv 8   0.00%  0x10016da3 text
+│                           │               │       │   │       ├── _ZNK6tflite26SingleArenaBufferAllocator23GetOverlayMemoryAddressEv 4   0.00%  0x10016d8f text
+│                           │               │       │   │       └── _ZNK6tflite26SingleArenaBufferAllocator25GetNonPersistentUsedBytesEv 16   0.01%  0x10016d93 text
+│                           │               │       │   ├── debug_log.cc                           16   0.01%  - 
+│                           │               │       │   │   └── DebugLog                           16   0.01%  0x10004599 text
+│                           │               │       │   ├── flatbuffer_utils.cc                    68   0.03%  - 
+│                           │               │       │   │   ├── _ZN6tflite20NumSubgraphOperatorsEPKNS_5ModelEi 40   0.02%  0x1001635d text
+│                           │               │       │   │   ├── _ZN6tflite20NumSubgraphOperatorsEPKNS_8SubGraphE 26   0.01%  0x10016343 text
+│                           │               │       │   │   └── _ZN6tflite33FlatBufferVectorToTfLiteTypeArrayEPKN11flatbuffers6VectorIijEE 2   0.00%  0x10016385 text
+│                           │               │       │   ├── kernels                              5304   2.44%  - 
+│                           │               │       │   │   ├── cmsis_nn                          842   0.39%  - 
+│                           │               │       │   │   │   └── softmax.cc                    842   0.39%  - 
+│                           │               │       │   │   │       ├── _ZN6tflite12_GLOBAL__N_111SoftmaxEvalEP13TfLiteContextP10TfLiteNode 388   0.18%  0x10006b89 text
+│                           │               │       │   │   │       ├── _ZN6tflite12_GLOBAL__N_14InitEP13TfLiteContextPKcj 6   0.00%  0x1001737f text
+│                           │               │       │   │   │       ├── _ZN6tflite12_GLOBAL__N_17PrepareEP13TfLiteContextP10TfLiteNode 408   0.19%  0x100069f1 text
+│                           │               │       │   │   │       └── _ZN6tflite16Register_SOFTMAXEv 40   0.02%  0x10006d0d text
+│                           │               │       │   │   ├── dequantize.cc                     350   0.16%  - 
+│                           │               │       │   │   │   ├── _ZN6tflite14DequantizeEvalEP13TfLiteContextP10TfLiteNode 304   0.14%  0x10005d15 text
+│                           │               │       │   │   │   ├── _ZN6tflite14DequantizeInitEP13TfLiteContextPKcj 6   0.00%  0x100172bd text
+│                           │               │       │   │   │   └── _ZN6tflite19Register_DEQUANTIZEEv 40   0.02%  0x10005e45 text
+│                           │               │       │   │   ├── dequantize_common.cc              272   0.13%  - 
+│                           │               │       │   │   │   └── _ZN6tflite17DequantizePrepareEP13TfLiteContextP10TfLiteNode 272   0.13%  0x10005e6d text
+│                           │               │       │   │   ├── kernel_util.cc                    246   0.11%  - 
+│                           │               │       │   │   │   ├── _ZN6tflite5micro10RegisterOpEPFPvP13TfLiteContextPKcjEPF12TfLiteStatusS3_P10TfLiteNodeESC_PFvS3_S1_ESE_ 24   0.01%  0x100172c3 text
+│                           │               │       │   │   │   ├── _ZN6tflite5micro12GetEvalInputEPK13TfLiteContextPK10TfLiteNodei 4   0.00%  0x10017307 text
+│                           │               │       │   │   │   ├── _ZN6tflite5micro13GetEvalOutputEPK13TfLiteContextPK10TfLiteNodei 12   0.01%  0x1001730b text
+│                           │               │       │   │   │   ├── _ZN6tflite5micro14GetTensorShapeEPK16TfLiteEvalTensor 34   0.02%  0x10017317 text
+│                           │               │       │   │   │   ├── _ZN6tflite5micro19GetMutableEvalInputEPK13TfLiteContextPK10TfLiteNodei 44   0.02%  0x100172db text
+│                           │               │       │   │   │   └── _ZN6tflite5micro32CreateWritableTensorDimsWithCopyEP13TfLiteContextP12TfLiteTensorP16TfLiteEvalTensor 128   0.06%  0x10005f7d text
+│                           │               │       │   │   ├── reshape.cc                        102   0.05%  - 
+│                           │               │       │   │   │   ├── _ZN6tflite12_GLOBAL__N_120EvalReshapeReferenceEP13TfLiteContextP10TfLiteNode 70   0.03%  0x10017339 text
+│                           │               │       │   │   │   └── _ZN6tflite16Register_RESHAPEEv 32   0.01%  0x10005ffd text
+│                           │               │       │   │   ├── reshape_common.cc                 536   0.25%  - 
+│                           │               │       │   │   │   ├── _ZN6tflite12_GLOBAL__N_113ReshapeOutputEP13TfLiteContextP10TfLiteNode 380   0.18%  0x1000601d text
+│                           │               │       │   │   │   └── _ZN6tflite23PrepareReshapeReferenceEP13TfLiteContextP10TfLiteNode 156   0.07%  0x10006199 text
+│                           │               │       │   │   ├── slice.cc                         1980   0.91%  - 
+│                           │               │       │   │   │   ├── _ZN6tflite12_GLOBAL__N_112SlicePrepareEP13TfLiteContextP10TfLiteNode 196   0.09%  0x10006235 text
+│                           │               │       │   │   │   ├── _ZN6tflite12_GLOBAL__N_19SliceEvalEP13TfLiteContextP10TfLiteNode 1752   0.81%  0x100062f9 text
+│                           │               │       │   │   │   └── _ZN6tflite14Register_SLICEEv   32   0.01%  0x100069d1 text
+│                           │               │       │   │   └── softmax_common.cc                 976   0.45%  - 
+│                           │               │       │   │       └── _ZN6tflite22CalculateSoftmaxParamsEP13TfLiteContextPK12TfLiteTensorPS2_PK19TfLiteSoftmaxParamsPNS_13SoftmaxParamsE 976   0.45%  0x100011b9 text
+│                           │               │       │   ├── memory_helpers.cc                     306   0.14%  - 
+│                           │               │       │   │   ├── _ZN6tflite11AlignSizeUpEjj         14   0.01%  0x10015e03 text
+│                           │               │       │   │   ├── _ZN6tflite14AlignPointerUpEPhj     12   0.01%  0x10015def text
+│                           │               │       │   │   ├── _ZN6tflite16AlignPointerDownEPhj    8   0.00%  0x10015dfb text
+│                           │               │       │   │   ├── _ZN6tflite16TfLiteTypeSizeOfE10TfLiteTypePj 118   0.05%  0x100045a9 text
+│                           │               │       │   │   ├── _ZN6tflite22BytesRequiredForTensorERKNS_6TensorEPjS3_ 102   0.05%  0x10015e11 text
+│                           │               │       │   │   └── _ZN6tflite26TfLiteEvalTensorByteLengthEPK16TfLiteEvalTensorPj 52   0.02%  0x10015e77 text
+│                           │               │       │   ├── memory_planner                       1338   0.62%  - 
+│                           │               │       │   │   ├── greedy_memory_planner.cc         1170   0.54%  - 
+│                           │               │       │   │   │   ├── _ZN6tflite12_GLOBAL__N_119GetOrdinalCharacterEi 38   0.02%  0x10016edd text
+│                           │               │       │   │   │   ├── _ZN6tflite18ReverseSortInPlaceEPiS0_i 58   0.03%  0x10016f67 text
+│                           │               │       │   │   │   ├── _ZN6tflite19GreedyMemoryPlanner14GetBufferCountEv 4   0.00%  0x10016f55 text
+│                           │               │       │   │   │   ├── _ZN6tflite19GreedyMemoryPlanner15PrintMemoryPlanEv 312   0.14%  0x100058e1 text
+│                           │               │       │   │   │   ├── _ZN6tflite19GreedyMemoryPlanner18GetOffsetForBufferEiPi 52   0.02%  0x10005a19 text
+│                           │               │       │   │   │   ├── _ZN6tflite19GreedyMemoryPlanner20GetMaximumMemorySizeEv 58   0.03%  0x1001717d text
+│                           │               │       │   │   │   ├── _ZN6tflite19GreedyMemoryPlanner24CalculateOffsetsIfNeededEv 386   0.18%  0x10016ffb text
+│                           │               │       │   │   │   ├── _ZN6tflite19GreedyMemoryPlanner30NextSimultaneouslyActiveBufferEPKNS0_9ListEntryEii 58   0.03%  0x10016fc1 text
+│                           │               │       │   │   │   ├── _ZN6tflite19GreedyMemoryPlanner4InitEPhi 52   0.02%  0x10016f03 text
+│                           │               │       │   │   │   ├── _ZN6tflite19GreedyMemoryPlanner9AddBufferEiii 64   0.03%  0x10005895 text
+│                           │               │       │   │   │   ├── _ZN6tflite19GreedyMemoryPlanner9AddBufferEiiii 28   0.01%  0x10016f39 text
+│                           │               │       │   │   │   ├── _ZN6tflite19GreedyMemoryPlannerC1Ev 12   0.01%  0x100058d5 text
+│                           │               │       │   │   │   ├── _ZN6tflite19GreedyMemoryPlannerD0Ev 14   0.01%  0x10016f59 text
+│                           │               │       │   │   │   ├── _ZN6tflite19GreedyMemoryPlannerD1Ev 2   0.00%  0x10016f37 text
+│                           │               │       │   │   │   └── _ZNK6tflite19GreedyMemoryPlanner22DoesEntryOverlapInTimeEPKNS0_9ListEntryEii 32   0.01%  0x10016fa1 text
+│                           │               │       │   │   ├── greedy_memory_planner.h             4   0.00%  - 
+│                           │               │       │   │   │   └── _ZNK6tflite19GreedyMemoryPlanner21preserves_all_tensorsEv 4   0.00%  0x10016ed9 text
+│                           │               │       │   │   ├── linear_memory_planner.cc          150   0.07%  - 
+│                           │               │       │   │   │   ├── _ZN6tflite19LinearMemoryPlanner14GetBufferCountEv 8   0.00%  0x10016ec1 text
+│                           │               │       │   │   │   ├── _ZN6tflite19LinearMemoryPlanner18GetOffsetForBufferEiPi 44   0.02%  0x10005855 text
+│                           │               │       │   │   │   ├── _ZN6tflite19LinearMemoryPlanner20GetMaximumMemorySizeEv 8   0.00%  0x10016eb9 text
+│                           │               │       │   │   │   ├── _ZN6tflite19LinearMemoryPlanner9AddBufferEiii 52   0.02%  0x10005821 text
+│                           │               │       │   │   │   ├── _ZN6tflite19LinearMemoryPlannerC1Ev 20   0.01%  0x10005881 text
+│                           │               │       │   │   │   ├── _ZN6tflite19LinearMemoryPlannerD0Ev 16   0.01%  0x10016ec9 text
+│                           │               │       │   │   │   └── _ZN6tflite19LinearMemoryPlannerD1Ev 2   0.00%  0x10016eb7 text
+│                           │               │       │   │   ├── linear_memory_planner.h             4   0.00%  - 
+│                           │               │       │   │   │   └── _ZNK6tflite19LinearMemoryPlanner21preserves_all_tensorsEv 4   0.00%  0x10016eb3 text
+│                           │               │       │   │   └── micro_memory_planner.h             10   0.00%  - 
+│                           │               │       │   │       ├── _ZN6tflite18MicroMemoryPlanner15PrintMemoryPlanEv 2   0.00%  0x10016eb1 text
+│                           │               │       │   │       ├── _ZN6tflite18MicroMemoryPlanner4InitEPhi 4   0.00%  0x10016ead text
+│                           │               │       │   │       └── _ZN6tflite18MicroMemoryPlanner9AddBufferEiiii 4   0.00%  0x10016ea9 text
+│                           │               │       │   ├── micro_allocation_info.cc             1488   0.69%  - 
+│                           │               │       │   │   ├── _ZN6tflite21AllocationInfoBuilder16ValidateSubgraphEPKNS_8SubGraphEP16TfLiteEvalTensor 132   0.06%  0x10004785 text
+│                           │               │       │   │   ├── _ZN6tflite21AllocationInfoBuilder18FreeAllocationInfoEv 28   0.01%  0x10015f1d text
+│                           │               │       │   │   ├── _ZN6tflite21AllocationInfoBuilder20CreateAllocationInfoEi 140   0.06%  0x10004621 text
+│                           │               │       │   │   ├── _ZN6tflite21AllocationInfoBuilder23MarkAllocationLifetimesEiPNS_8internal20ScratchBufferRequestEPNS_19ScratchBufferHandleEPNS_19SubgraphAllocationsE 442   0.20%  0x10016081 text
+│                           │               │       │   │   ├── _ZN6tflite21AllocationInfoBuilder24GetOfflinePlannedOffsetsEPPKi 216   0.10%  0x100046ad text
+│                           │               │       │   │   ├── _ZN6tflite21AllocationInfoBuilder24InitializeAllocationInfoEPKiPNS_19SubgraphAllocationsE 292   0.13%  0x10015f5d text
+│                           │               │       │   │   └── _ZN6tflite21AllocationInfoBuilder32MarkSubgraphLifetimesIfNecessaryEPKNS_8OperatorEPNS_8internal20ScratchBufferRequestEPNS_19ScratchBufferHandleEPNS_19SubgraphAllocationsE 238   0.11%  0x1001623b text
+│                           │               │       │   ├── micro_allocator.cc                   2434   1.12%  - 
+│                           │               │       │   │   ├── _ZN6tflite12_GLOBAL__N_125MicroBuiltinDataAllocator10DeallocateEPv 2   0.00%  0x10016825 text
+│                           │               │       │   │   ├── _ZN6tflite12_GLOBAL__N_125MicroBuiltinDataAllocator8AllocateEjj 8   0.00%  0x1001681d text
+│                           │               │       │   │   ├── _ZN6tflite12_GLOBAL__N_125MicroBuiltinDataAllocatorD0Ev 14   0.01%  0x100168a9 text
+│                           │               │       │   │   ├── _ZN6tflite12_GLOBAL__N_125MicroBuiltinDataAllocatorD1Ev 2   0.00%  0x10016899 text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator17AllocateVariablesEPKNS_8SubGraphEP16TfLiteEvalTensorPKi 116   0.05%  0x100050f9 text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator18AllocateTempBufferEjj 8   0.00%  0x1001686d text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator20DeallocateTempBufferEPh 8   0.00%  0x10016875 text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator20IsAllTempDeallocatedEv 8   0.00%  0x10016885 text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator20ResetTempAllocationsEv 8   0.00%  0x1001687d text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator20StartModelAllocationEPKNS_5ModelE 136   0.06%  0x100054e5 text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator21FinishModelAllocationEPKNS_5ModelEPNS_19SubgraphAllocationsEPPNS_19ScratchBufferHandleE 72   0.03%  0x1000549d text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator21InitScratchBufferDataEv 30   0.01%  0x100169f9 text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator22CommitStaticMemoryPlanEPKNS_5ModelEPNS_19SubgraphAllocationsEPNS_19ScratchBufferHandleE 442   0.20%  0x10016a65 text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator23GetBuiltinDataAllocatorEv 4   0.00%  0x10016c1f text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator24AllocatePersistentBufferEj 10   0.00%  0x10016829 text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator24AllocateTempTfLiteTensorEPKNS_5ModelEPKNS_19SubgraphAllocationsEii 120   0.06%  0x10005081 text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator24GetScratchBufferRequestsEv 8   0.00%  0x10016a17 text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator25AllocateTfLiteEvalTensorsEPKNS_5ModelEPNS_19SubgraphAllocationsE 188   0.09%  0x100053b1 text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator26DeallocateTempTfLiteTensorEP12TfLiteTensor 58   0.03%  0x10016833 text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator27RequestScratchBufferInArenaEjiPi 92   0.04%  0x1000556d text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator28AllocateNodeAndRegistrationsEPKNS_5ModelEPNS_19SubgraphAllocationsE 92   0.04%  0x1000516d text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator28AllocateScratchBufferHandlesEPPNS_19ScratchBufferHandleEj 28   0.01%  0x100168b7 text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator28FinishPrepareNodeAllocationsEi 70   0.03%  0x10016a1f text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator30AllocatePersistentTfLiteTensorEPKNS_5ModelEPKNS_19SubgraphAllocationsEii 108   0.05%  0x10005015 text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator34PopulateTfLiteTensorFromFlatbufferEPKNS_5ModelEP12TfLiteTensoriib 94   0.04%  0x1001693f text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator38AllocatePersistentTfLiteTensorInternalEv 12   0.01%  0x1001688d text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator6CreateEPNS_26SingleArenaBufferAllocatorEPNS_18MicroMemoryPlannerE 48   0.02%  0x1000546d text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocator6CreateEPhjNS_17MemoryPlannerTypeE 92   0.04%  0x1001699d text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocatorD0Ev     14   0.01%  0x1001689b text
+│                           │               │       │   │   ├── _ZN6tflite14MicroAllocatorD2Ev      2   0.00%  0x10016827 text
+│                           │               │       │   │   ├── _ZN6tflite8internal25GetFlatbufferTensorBufferERKNS_6TensorEPKN11flatbuffers6VectorINS4_6OffsetINS_6BufferEEEjEE 52   0.02%  0x1001690b text
+│                           │               │       │   │   ├── _ZN6tflite8internal36InitializeTfLiteTensorFromFlatbufferEPNS_26IPersistentBufferAllocatorEPNS_29INonPersistentBufferAllocatorEbRKNS_6TensorEPKN11flatbuffers6VectorINS8_6OffsetINS_6BufferEEEjEEP12TfLiteTensor 408   0.19%  0x100051c9 text
+│                           │               │       │   │   └── _ZN6tflite8internal40InitializeTfLiteEvalTensorFromFlatbufferERKNS_6TensorEPKN11flatbuffers6VectorINS4_6OffsetINS_6BufferEEEjEEP16TfLiteEvalTensor 80   0.04%  0x10005361 text
+│                           │               │       │   ├── micro_context.cc                      264   0.12%  - 
+│                           │               │       │   │   ├── _ZN6tflite12MicroContext22SetDecompressionMemoryEPKNS0_21AlternateMemoryRegionEj 42   0.02%  0x10016c77 text
+│                           │               │       │   │   ├── _ZN6tflite12MicroContext23AllocateTempInputTensorEPK10TfLiteNodei 42   0.02%  0x10016cbd text
+│                           │               │       │   │   ├── _ZN6tflite12MicroContext24AllocateTempOutputTensorEPK10TfLiteNodei 42   0.02%  0x10016ce7 text
+│                           │               │       │   │   ├── _ZN6tflite12MicroContext27AllocateDecompressionMemoryEjj 84   0.04%  0x10016c23 text
+│                           │               │       │   │   ├── _ZN6tflite12MicroContext35ResetDecompressionMemoryAllocationsEv 28   0.01%  0x10016ca1 text
+│                           │               │       │   │   └── _ZN6tflite25MicroContextReportOpErrorEP13TfLiteContextPKcz 26   0.01%  0x10016d11 text
+│                           │               │       │   ├── micro_context.h                        48   0.02%  - 
+│                           │               │       │   │   ├── _ZN6tflite21MicroContextGetTensorEPK13TfLiteContexti 8   0.00%  0x100163a1 text
+│                           │               │       │   │   ├── _ZN6tflite25MicroContextGetEvalTensorEPK13TfLiteContexti 8   0.00%  0x100163a9 text
+│                           │               │       │   │   ├── _ZN6tflite28MicroContextGetScratchBufferEP13TfLiteContexti 8   0.00%  0x10016399 text
+│                           │               │       │   │   ├── _ZN6tflite30MicroContextGetExternalContextEP13TfLiteContext25TfLiteExternalContextType 8   0.00%  0x100163b1 text
+│                           │               │       │   │   ├── _ZN6tflite36MicroContextAllocatePersistentBufferEP13TfLiteContextj 8   0.00%  0x10016389 text
+│                           │               │       │   │   └── _ZN6tflite39MicroContextRequestScratchBufferInArenaEP13TfLiteContextjPi 8   0.00%  0x10016391 text
+│                           │               │       │   ├── micro_interpreter.cc                 1398   0.64%  - 
+│                           │               │       │   │   ├── _ZN6tflite16MicroInterpreter15AllocateTensorsEv 492   0.23%  0x10004ac9 text
+│                           │               │       │   │   ├── _ZN6tflite16MicroInterpreter44PrepareNodeAndRegistrationDataFromFlatbufferEv 504   0.23%  0x100048d1 text
+│                           │               │       │   │   ├── _ZN6tflite16MicroInterpreter4InitEPNS_22MicroProfilerInterfaceE 88   0.04%  0x10004821 text
+│                           │               │       │   │   ├── _ZN6tflite16MicroInterpreter5ResetEv 26   0.01%  0x10016475 text
+│                           │               │       │   │   ├── _ZN6tflite16MicroInterpreter5inputEj 44   0.02%  0x10004879 text
+│                           │               │       │   │   ├── _ZN6tflite16MicroInterpreter6InvokeEv 56   0.03%  0x10004cb5 text
+│                           │               │       │   │   ├── _ZN6tflite16MicroInterpreter6outputEj 44   0.02%  0x100048a5 text
+│                           │               │       │   │   ├── _ZN6tflite16MicroInterpreterC1EPKNS_5ModelERKNS_15MicroOpResolverEPhjPNS_22MicroResourceVariablesEPNS_22MicroProfilerInterfaceEb 106   0.05%  0x100163b9 text
+│                           │               │       │   │   └── _ZN6tflite16MicroInterpreterD1Ev   38   0.02%  0x1001644f text
+│                           │               │       │   ├── micro_interpreter.h                    44   0.02%  - 
+│                           │               │       │   │   ├── _ZNK6tflite16MicroInterpreter11inputs_sizeEv.isra.0 22   0.01%  0x10016423 text
+│                           │               │       │   │   └── _ZNK6tflite16MicroInterpreter12outputs_sizeEv.isra.0 22   0.01%  0x10016439 text
+│                           │               │       │   ├── micro_interpreter_context.cc          224   0.10%  - 
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContext13GetEvalTensorEi 20   0.01%  0x100164dd text
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContext16GetScratchBufferEi 8   0.00%  0x100164a1 text
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContext18AllocateTempBufferEjj 8   0.00%  0x100164cd text
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContext19SetInterpreterStateENS0_16InterpreterStateE 4   0.00%  0x1001652f text
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContext20DeallocateTempBufferEPh 8   0.00%  0x100164d5 text
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContext20SetAlternateProfilerEPNS_22MicroProfilerInterfaceE 6   0.00%  0x100164f1 text
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContext20set_external_contextEPv 32   0.01%  0x10004ced text
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContext22SetDecompressionMemoryEPKNS_12MicroContext21AlternateMemoryRegionEj 12   0.01%  0x100164fb text
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContext23SetScratchBufferHandlesEPNS_19ScratchBufferHandleE 4   0.00%  0x1001652b text
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContext24AllocatePersistentBufferEj 8   0.00%  0x10016499 text
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContext24AllocateTempTfLiteTensorEi 28   0.01%  0x100164a9 text
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContext26DeallocateTempTfLiteTensorEP12TfLiteTensor 8   0.00%  0x100164c5 text
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContext27AllocateDecompressionMemoryEjj 4   0.00%  0x10016507 text
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContext27RequestScratchBufferInArenaEjPi 18   0.01%  0x10016519 text
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContextC1EPNS_14MicroAllocatorEPKNS_5ModelEPNS_21MicroInterpreterGraphE 36   0.02%  0x10004d0d text
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContextD0Ev 14   0.01%  0x1001650b text
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContextD2Ev 2   0.00%  0x10016497 text
+│                           │               │       │   │   └── _ZNK6tflite23MicroInterpreterContext20GetAlternateProfilerEv 4   0.00%  0x100164f7 text
+│                           │               │       │   ├── micro_interpreter_context.h             8   0.00%  - 
+│                           │               │       │   │   ├── _ZN6tflite23MicroInterpreterContext16external_contextEv 4   0.00%  0x1001648f text
+│                           │               │       │   │   └── _ZN6tflite23MicroInterpreterContext5graphEv 4   0.00%  0x10016493 text
+│                           │               │       │   ├── micro_interpreter_graph.cc           1462   0.67%  - 
+│                           │               │       │   │   ├── _ZN6tflite12_GLOBAL__N_122OpNameFromRegistrationEPK16TFLMRegistration 32   0.01%  0x10004d31 text
+│                           │               │       │   │   ├── _ZN6tflite21MicroInterpreterGraph12NumSubgraphsEv 12   0.01%  0x10016669 text
+│                           │               │       │   │   ├── _ZN6tflite21MicroInterpreterGraph13FreeSubgraphsEv 92   0.04%  0x1001660d text
+│                           │               │       │   │   ├── _ZN6tflite21MicroInterpreterGraph13InitSubgraphsEv 106   0.05%  0x10016547 text
+│                           │               │       │   │   ├── _ZN6tflite21MicroInterpreterGraph14InvokeSubgraphEi 188   0.09%  0x10004e99 text
+│                           │               │       │   │   ├── _ZN6tflite21MicroInterpreterGraph14ResetSubgraphsEv 92   0.04%  0x100165b1 text
+│                           │               │       │   │   ├── _ZN6tflite21MicroInterpreterGraph15ResetTensorDataEPKNS_6TensorEP16TfLiteEvalTensor 90   0.04%  0x10016689 text
+│                           │               │       │   │   ├── _ZN6tflite21MicroInterpreterGraph16GetSubgraphInputEii 54   0.02%  0x1001676f text
+│                           │               │       │   │   ├── _ZN6tflite21MicroInterpreterGraph16PrepareSubgraphsEv 328   0.15%  0x10004d51 text
+│                           │               │       │   │   ├── _ZN6tflite21MicroInterpreterGraph17GetSubgraphOutputEii 54   0.02%  0x100167a5 text
+│                           │               │       │   │   ├── _ZN6tflite21MicroInterpreterGraph17NumSubgraphInputsEi 32   0.01%  0x100167db text
+│                           │               │       │   │   ├── _ZN6tflite21MicroInterpreterGraph18NumSubgraphOutputsEi 34   0.02%  0x100167fb text
+│                           │               │       │   │   ├── _ZN6tflite21MicroInterpreterGraph19ResetVariableTensorEii 144   0.07%  0x10004f85 text
+│                           │               │       │   │   ├── _ZN6tflite21MicroInterpreterGraph20ResetVariableTensorsEv 136   0.06%  0x100166e3 text
+│                           │               │       │   │   ├── _ZN6tflite21MicroInterpreterGraph22SetSubgraphAllocationsEPNS_19SubgraphAllocationsE 4   0.00%  0x1001676b text
+│                           │               │       │   │   ├── _ZN6tflite21MicroInterpreterGraphC1EP13TfLiteContextPKNS_5ModelEPNS_14MicroAllocatorEPNS_22MicroResourceVariablesE 48   0.02%  0x10004f55 text
+│                           │               │       │   │   ├── _ZN6tflite21MicroInterpreterGraphD0Ev 14   0.01%  0x10016539 text
+│                           │               │       │   │   └── _ZN6tflite21MicroInterpreterGraphD2Ev 2   0.00%  0x10016537 text
+│                           │               │       │   ├── micro_interpreter_graph.h               4   0.00%  - 
+│                           │               │       │   │   └── _ZN6tflite21MicroInterpreterGraph20GetResourceVariablesEv 4   0.00%  0x10016533 text
+│                           │               │       │   ├── micro_log.cc                           74   0.03%  - 
+│                           │               │       │   │   ├── _Z11MicroPrintfPKcz                26   0.01%  0x10016d2b text
+│                           │               │       │   │   ├── _Z12VMicroPrintfPKcSt9__va_list    20   0.01%  0x100055e5 text
+│                           │               │       │   │   └── _ZN12_GLOBAL__N_19VDebugLogEPKcz.constprop.0 28   0.01%  0x100055c9 text
+│                           │               │       │   ├── micro_mutable_op_resolver.h           328   0.15%  - 
+│                           │               │       │   │   ├── _ZN6tflite22MicroMutableOpResolverILj5EE10AddBuiltinENS_15BuiltinOperatorERK16TFLMRegistrationPF12TfLiteStatusPKNS_8OperatorEPNS_13ErrorReporterEPNS_20BuiltinDataAllocatorEPPvE.isra.0 168   0.08%  0x100015b5 text
+│                           │               │       │   │   ├── _ZN6tflite22MicroMutableOpResolverILj5EED0Ev 14   0.01%  0x1001402d text
+│                           │               │       │   │   ├── _ZN6tflite22MicroMutableOpResolverILj5EED2Ev 2   0.00%  0x10014003 text
+│                           │               │       │   │   ├── _ZNK6tflite22MicroMutableOpResolverILj5EE15GetOpDataParserENS_15BuiltinOperatorE 40   0.02%  0x10014005 text
+│                           │               │       │   │   ├── _ZNK6tflite22MicroMutableOpResolverILj5EE6FindOpENS_15BuiltinOperatorE 46   0.02%  0x10014075 text
+│                           │               │       │   │   └── _ZNK6tflite22MicroMutableOpResolverILj5EE6FindOpEPKc 58   0.03%  0x1001403b text
+│                           │               │       │   ├── micro_op_resolver.cc                  148   0.07%  - 
+│                           │               │       │   │   └── _ZN6tflite25GetRegistrationFromOpCodeEPKNS_12OperatorCodeERKNS_15MicroOpResolverEPPK16TFLMRegistration 148   0.07%  0x100055f9 text
+│                           │               │       │   ├── micro_profiler.h                       20   0.01%  - 
+│                           │               │       │   │   └── _ZN6tflite19ScopedMicroProfilerD1Ev 20   0.01%  0x10016675 text
+│                           │               │       │   ├── micro_resource_variable.cc             40   0.02%  - 
+│                           │               │       │   │   └── _ZN6tflite22MicroResourceVariables8ResetAllEv 40   0.02%  0x10016d45 text
+│                           │               │       │   ├── micro_utils.cc                         26   0.01%  - 
+│                           │               │       │   │   └── _ZN6tflite12ElementCountERK14TfLiteIntArray 26   0.01%  0x10016329 text
+│                           │               │       │   └── tflite_bridge                         114   0.05%  - 
+│                           │               │       │       ├── flatbuffer_conversions_bridge.cc   56   0.03%  - 
+│                           │               │       │       │   ├── _ZN6tflite17ConvertTensorTypeENS_10TensorTypeEP10TfLiteType 24   0.01%  0x10016e53 text
+│                           │               │       │       │   └── _ZN6tflite24CallBuiltinParseFunctionEPF12TfLiteStatusPKNS_8OperatorEPNS_13ErrorReporterEPNS_20BuiltinDataAllocatorEPPvES3_S7_S9_ 32   0.01%  0x10016e6b text
+│                           │               │       │       ├── micro_error_reporter.cc            42   0.02%  - 
+│                           │               │       │       │   ├── _ZN6tflite18MicroErrorReporter6ReportEPKcSt9__va_list 14   0.01%  0x10016e8d text
+│                           │               │       │       │   └── _ZN6tflite21GetMicroErrorReporterEv 28   0.01%  0x10005805 text
+│                           │               │       │       └── micro_error_reporter.h             16   0.01%  - 
+│                           │               │       │           ├── _ZN6tflite18MicroErrorReporterD0Ev 14   0.01%  0x10016e9b text
+│                           │               │       │           └── _ZN6tflite18MicroErrorReporterD2Ev 2   0.00%  0x10016e8b text
+│                           │               │       └── schema                                   1022   0.47%  - 
+│                           │               │           └── schema_generated.h                   1022   0.47%  - 
+│                           │               │               ├── _ZN6tflite23EnumNameBuiltinOperatorENS_15BuiltinOperatorE 24   0.01%  0x10004809 text
+│                           │               │               ├── _ZNK6tflite22QuantizationParameters10zero_pointEv 20   0.01%  0x100168e7 text
+│                           │               │               ├── _ZNK6tflite22QuantizationParameters5scaleEv 20   0.01%  0x100168d3 text
+│                           │               │               ├── _ZNK6tflite5Model9subgraphsEv      20   0.01%  0x10015f09 text
+│                           │               │               ├── _ZNK6tflite6Tensor11is_variableEv  22   0.01%  0x10015ebb text
+│                           │               │               ├── _ZNK6tflite6Tensor4typeEv          16   0.01%  0x100168fb text
+│                           │               │               ├── _ZNK6tflite8Operator15builtin_optionsEv 20   0.01%  0x10015ee1 text
+│                           │               │               ├── _ZNK6tflite8Operator20builtin_options_typeEv 16   0.01%  0x10015ed1 text
+│                           │               │               ├── _ZNK6tflite8SubGraph7tensorsEv     20   0.01%  0x10015ef5 text
+│                           │               │               └── _ZZN6tflite24EnumNamesBuiltinOperatorEvE5names 844   0.39%  0x10018d58 rodata
+│                           │               └── third_party_static                                 86   0.04%  - 
+│                           │                   └── flatbuffers                                    86   0.04%  - 
+│                           │                       └── include                                    86   0.04%  - 
+│                           │                           └── flatbuffers                            86   0.04%  - 
+│                           │                               └── table.h                            86   0.04%  - 
+│                           │                                   ├── _ZN11flatbuffers5Table10GetPointerIPKNS_6VectorIijEEjEET_t 18   0.01%  0x10015f4b text
+│                           │                                   ├── _ZNK11flatbuffers5Table22GetOptionalFieldOffsetEt 16   0.01%  0x10015eab text
+│                           │                                   ├── _ZNK11flatbuffers5Table8GetFieldIfEET_tS2_ 34   0.02%  0x10017265 text
+│                           │                                   └── _ZNK11flatbuffers5Table8GetFieldIiEET_tS2_ 18   0.01%  0x10015f39 text
+│                           └── zephyr                                                         125071  57.64%  - 
+│                               ├── arch                                                         4088   1.88%  - 
+│                               │   ├── arm                                                      4000   1.84%  - 
+│                               │   │   └── core                                                 4000   1.84%  - 
+│                               │   │       ├── __aeabi_atexit.c                                   10   0.00%  - 
+│                               │   │       │   └── __aeabi_atexit                                 10   0.00%  0x10015123 text
+│                               │   │       ├── cortex_m                                         2350   1.08%  - 
+│                               │   │       │   ├── cmse                                           18   0.01%  - 
+│                               │   │       │   │   └── arm_core_cmse.c                            18   0.01%  - 
+│                               │   │       │   │       └── arm_cmse_mpu_region_get                18   0.01%  0x1001516d text
+│                               │   │       │   ├── cpu_idle.c                                     38   0.02%  - 
+│                               │   │       │   │   ├── arch_cpu_idle                              26   0.01%  0x10015153 text
+│                               │   │       │   │   └── z_arm_cpu_idle_init                        12   0.01%  0x100034d5 text
+│                               │   │       │   ├── exc_exit.c                                     28   0.01%  - 
+│                               │   │       │   │   └── z_arm_exc_exit                             28   0.01%  0x100034e1 text
+│                               │   │       │   ├── fault.c                                      1704   0.79%  - 
+│                               │   │       │   │   ├── bus_fault.isra.0                          240   0.11%  0x10002dd5 text
+│                               │   │       │   │   ├── mem_manage_fault.isra.0                   232   0.11%  0x10002ced text
+│                               │   │       │   │   ├── secure_fault.isra.0                       344   0.16%  0x10002ec5 text
+│                               │   │       │   │   ├── usage_fault.isra.0                        220   0.10%  0x10002c11 text
+│                               │   │       │   │   ├── z_arm_fault                               636   0.29%  0x1000301d text
+│                               │   │       │   │   └── z_arm_fault_init                           32   0.01%  0x10003299 text
+│                               │   │       │   ├── irq_init.c                                     24   0.01%  - 
+│                               │   │       │   │   └── z_arm_interrupt_init                       24   0.01%  0x100035c5 text
+│                               │   │       │   ├── irq_manage.c                                  120   0.06%  - 
+│                               │   │       │   │   ├── arm_irq_disable                            40   0.02%  0x10003345 text
+│                               │   │       │   │   ├── arm_irq_enable                             28   0.01%  0x10003329 text
+│                               │   │       │   │   ├── arm_irq_priority_set                       44   0.02%  0x1000336d text
+│                               │   │       │   │   └── z_irq_spurious                              8   0.00%  0x10015135 text
+│                               │   │       │   ├── isr_wrapper.c                                  36   0.02%  - 
+│                               │   │       │   │   └── _isr_wrapper                               36   0.02%  0x100035dd text
+│                               │   │       │   ├── prep_c.c                                      104   0.05%  - 
+│                               │   │       │   │   ├── relocate_vector_table                      28   0.01%  0x10003399 text
+│                               │   │       │   │   └── z_prep_c                                   76   0.04%  0x100033b5 text
+│                               │   │       │   ├── thread.c                                      234   0.11%  - 
+│                               │   │       │   │   ├── arch_coprocessors_disable                   4   0.00%  0x10015145 text
+│                               │   │       │   │   ├── arch_float_disable                         64   0.03%  0x1000343d text
+│                               │   │       │   │   ├── arch_irq_unlock_outlined                   10   0.00%  0x10015149 text
+│                               │   │       │   │   ├── arch_new_thread                            60   0.03%  0x10003401 text
+│                               │   │       │   │   ├── arch_switch_to_main_thread                 88   0.04%  0x1000347d text
+│                               │   │       │   │   └── configure_builtin_stack_guard               8   0.00%  0x1001513d text
+│                               │   │       │   └── thread_abort.c                                 44   0.02%  - 
+│                               │   │       │       └── z_impl_k_thread_abort                      44   0.02%  0x100034fd text
+│                               │   │       ├── fatal.c                                           344   0.16%  - 
+│                               │   │       │   ├── z_arm_fatal_error                             336   0.15%  0x10002a79 text
+│                               │   │       │   └── z_do_kernel_oops                                8   0.00%  0x1001510d text
+│                               │   │       ├── mpu                                              1218   0.56%  - 
+│                               │   │       │   ├── arm_core_mpu.c                                 72   0.03%  - 
+│                               │   │       │   │   ├── static_regions                             12   0.01%  0x10018ae0 rodata
+│                               │   │       │   │   └── z_arm_configure_static_mpu_regions         60   0.03%  0x1000360d text
+│                               │   │       │   ├── arm_mpu.c                                     710   0.33%  - 
+│                               │   │       │   │   ├── arm_core_mpu_configure_static_mpu_regions  20   0.01%  0x10003839 text
+│                               │   │       │   │   ├── arm_core_mpu_disable                       20   0.01%  0x10003825 text
+│                               │   │       │   │   ├── arm_core_mpu_enable                        24   0.01%  0x1000380d text
+│                               │   │       │   │   ├── arm_core_mpu_mark_areas_for_dynamic_regions 184   0.08%  0x1000384d text
+│                               │   │       │   │   ├── mpu_configure_region                       50   0.02%  0x1001517f text
+│                               │   │       │   │   ├── region_allocate_and_init                   56   0.03%  0x10003679 text
+│                               │   │       │   │   └── z_arm_mpu_init                            356   0.16%  0x10003905 text
+│                               │   │       │   ├── arm_mpu_regions.c                              40   0.02%  - 
+│                               │   │       │   │   ├── mpu_config                                  8   0.00%  0x10018aec rodata
+│                               │   │       │   │   └── mpu_regions                                32   0.01%  0x10018af4 rodata
+│                               │   │       │   └── arm_mpu_v8_internal.h                         396   0.18%  - 
+│                               │   │       │       ├── mpu_configure_regions_and_partition.constprop.0 348   0.16%  0x100036b1 text
+│                               │   │       │       └── region_init                                48   0.02%  0x10003649 text
+│                               │   │       ├── nmi.c                                              14   0.01%  - 
+│                               │   │       │   └── z_arm_nmi                                      14   0.01%  0x10015115 text
+│                               │   │       └── tls.c                                              64   0.03%  - 
+│                               │   │           └── arch_tls_stack_setup                           64   0.03%  0x10002bd1 text
+│                               │   └── common                                                     88   0.04%  - 
+│                               │       ├── init.c                                                 32   0.01%  - 
+│                               │       │   ├── arch_bss_zero                                      24   0.01%  0x10002a29 text
+│                               │       │   ├── arch_early_memcpy                                   4   0.00%  0x10015109 text
+│                               │       │   └── arch_early_memset                                   4   0.00%  0x10015105 text
+│                               │       └── xip.c                                                  56   0.03%  - 
+│                               │           └── arch_data_copy                                     56   0.03%  0x10002a41 text
+│                               ├── boards                                                        760   0.35%  - 
+│                               │   └── nxp                                                       760   0.35%  - 
+│                               │       └── frdm_mcxn947                                          760   0.35%  - 
+│                               │           └── board.c                                           760   0.35%  - 
+│                               │               ├── board_early_init_hook                         700   0.32%  0x10003be1 text
+│                               │               └── power_mode_od                                  60   0.03%  0x10003ba5 text
+│                               ├── drivers                                                      6470   2.98%  - 
+│                               │   ├── clock_control                                             678   0.31%  - 
+│                               │   │   └── clock_control_mcux_syscon.c                           678   0.31%  - 
+│                               │   │       ├── __device_dts_ord_19                                28   0.01%  0x10017f14 device_area
+│                               │   │       ├── __devstate_dts_ord_19                               2   0.00%  0x30017718 device_states
+│                               │   │       ├── __init___device_dts_ord_19                          8   0.00%  0x10017e3c initlevel
+│                               │   │       ├── mcux_lpc_syscon_api                                28   0.01%  0x10018680 device_api_area
+│                               │   │       ├── mcux_lpc_syscon_clock_control_configure             4   0.00%  0x100151cb text
+│                               │   │       ├── mcux_lpc_syscon_clock_control_get_subsys_rate     204   0.09%  0x100151cf text
+│                               │   │       ├── mcux_lpc_syscon_clock_control_off                   4   0.00%  0x100151c7 text
+│                               │   │       ├── mcux_lpc_syscon_clock_control_on                  208   0.10%  0x1001529b text
+│                               │   │       └── mcux_lpc_syscon_clock_control_set_subsys_rate     192   0.09%  0x10003e9d text
+│                               │   ├── console                                                    88   0.04%  - 
+│                               │   │   └── uart_console.c                                         88   0.04%  - 
+│                               │   │       ├── __init_uart_console_init                            8   0.00%  0x10017eb4 initlevel
+│                               │   │       ├── console_out                                        40   0.02%  0x10003f85 text
+│                               │   │       └── uart_console_init                                  40   0.02%  0x10003f5d text
+│                               │   ├── gpio                                                     1446   0.67%  - 
+│                               │   │   └── gpio_mcux.c                                          1446   0.67%  - 
+│                               │   │       ├── __device_dts_ord_115                               28   0.01%  0x100180b8 device_area
+│                               │   │       ├── __device_dts_ord_117                               28   0.01%  0x100180f0 device_area
+│                               │   │       ├── __device_dts_ord_205                               28   0.01%  0x100180d4 device_area
+│                               │   │       ├── __device_dts_ord_21                                28   0.01%  0x10018144 device_area
+│                               │   │       ├── __device_dts_ord_249                               28   0.01%  0x1001810c device_area
+│                               │   │       ├── __device_dts_ord_27                                28   0.01%  0x10018128 device_area
+│                               │   │       ├── __devstate_dts_ord_115                              2   0.00%  0x3001771a device_states
+│                               │   │       ├── __devstate_dts_ord_117                              2   0.00%  0x3001771e device_states
+│                               │   │       ├── __devstate_dts_ord_205                              2   0.00%  0x3001771c device_states
+│                               │   │       ├── __devstate_dts_ord_21                               2   0.00%  0x30017724 device_states
+│                               │   │       ├── __devstate_dts_ord_249                              2   0.00%  0x30017720 device_states
+│                               │   │       ├── __devstate_dts_ord_27                               2   0.00%  0x30017722 device_states
+│                               │   │       ├── __init___device_dts_ord_115                         8   0.00%  0x10017eec initlevel
+│                               │   │       ├── __init___device_dts_ord_117                         8   0.00%  0x10017ef4 initlevel
+│                               │   │       ├── __init___device_dts_ord_205                         8   0.00%  0x10017efc initlevel
+│                               │   │       ├── __init___device_dts_ord_21                          8   0.00%  0x10017edc initlevel
+│                               │   │       ├── __init___device_dts_ord_249                         8   0.00%  0x10017f04 initlevel
+│                               │   │       ├── __init___device_dts_ord_27                          8   0.00%  0x10017ee4 initlevel
+│                               │   │       ├── gpio_mcux_driver_api                               36   0.02%  0x1001865c device_api_area
+│                               │   │       ├── gpio_mcux_manage_callback                          84   0.04%  0x10015489 text
+│                               │   │       ├── gpio_mcux_pin_interrupt_configure                 118   0.05%  0x100156c1 text
+│                               │   │       ├── gpio_mcux_port0_config                             32   0.01%  0x10018bb8 rodata
+│                               │   │       ├── gpio_mcux_port0_init                               80   0.04%  0x100154e1 text
+│                               │   │       ├── gpio_mcux_port1_config                             32   0.01%  0x10018b98 rodata
+│                               │   │       ├── gpio_mcux_port1_init                               80   0.04%  0x10015531 text
+│                               │   │       ├── gpio_mcux_port2_config                             32   0.01%  0x10018b78 rodata
+│                               │   │       ├── gpio_mcux_port2_init                               80   0.04%  0x10015581 text
+│                               │   │       ├── gpio_mcux_port3_config                             32   0.01%  0x10018b58 rodata
+│                               │   │       ├── gpio_mcux_port3_init                               80   0.04%  0x100155d1 text
+│                               │   │       ├── gpio_mcux_port4_config                             32   0.01%  0x10018b38 rodata
+│                               │   │       ├── gpio_mcux_port4_init                               80   0.04%  0x10015621 text
+│                               │   │       ├── gpio_mcux_port5_config                             32   0.01%  0x10018b18 rodata
+│                               │   │       ├── gpio_mcux_port5_init                               80   0.04%  0x10015671 text
+│                               │   │       ├── gpio_mcux_port_clear_bits_raw                      10   0.00%  0x10015475 text
+│                               │   │       ├── gpio_mcux_port_configure                          194   0.09%  0x1001538b text
+│                               │   │       ├── gpio_mcux_port_get_raw                             12   0.01%  0x1001544d text
+│                               │   │       ├── gpio_mcux_port_isr                                 54   0.02%  0x10015737 text
+│                               │   │       ├── gpio_mcux_port_set_bits_raw                        10   0.00%  0x1001546b text
+│                               │   │       ├── gpio_mcux_port_set_masked_raw                      18   0.01%  0x10015459 text
+│                               │   │       └── gpio_mcux_port_toggle_bits                         10   0.00%  0x1001547f text
+│                               │   ├── mfd                                                      1016   0.47%  - 
+│                               │   │   └── mfd_nxp_lp_flexcomm.c                                1016   0.47%  - 
+│                               │   │       ├── __device_dts_ord_167                               28   0.01%  0x10017fbc device_area
+│                               │   │       ├── __device_dts_ord_171                               28   0.01%  0x10017fa0 device_area
+│                               │   │       ├── __device_dts_ord_175                               28   0.01%  0x10017f84 device_area
+│                               │   │       ├── __device_dts_ord_179                               28   0.01%  0x10017f68 device_area
+│                               │   │       ├── __device_dts_ord_187                               28   0.01%  0x10017f4c device_area
+│                               │   │       ├── __device_dts_ord_191                               28   0.01%  0x10017f30 device_area
+│                               │   │       ├── __devstate_dts_ord_167                              2   0.00%  0x30017730 device_states
+│                               │   │       ├── __devstate_dts_ord_171                              2   0.00%  0x3001772e device_states
+│                               │   │       ├── __devstate_dts_ord_175                              2   0.00%  0x3001772c device_states
+│                               │   │       ├── __devstate_dts_ord_179                              2   0.00%  0x3001772a device_states
+│                               │   │       ├── __devstate_dts_ord_187                              2   0.00%  0x30017728 device_states
+│                               │   │       ├── __devstate_dts_ord_191                              2   0.00%  0x30017726 device_states
+│                               │   │       ├── __init___device_dts_ord_167                         8   0.00%  0x10017e64 initlevel
+│                               │   │       ├── __init___device_dts_ord_171                         8   0.00%  0x10017e6c initlevel
+│                               │   │       ├── __init___device_dts_ord_175                         8   0.00%  0x10017e74 initlevel
+│                               │   │       ├── __init___device_dts_ord_179                         8   0.00%  0x10017e7c initlevel
+│                               │   │       ├── __init___device_dts_ord_187                         8   0.00%  0x10017e84 initlevel
+│                               │   │       ├── __init___device_dts_ord_191                         8   0.00%  0x10017e8c initlevel
+│                               │   │       ├── nxp_lp_flexcomm_children_0                         48   0.02%  0x3001766c datas
+│                               │   │       ├── nxp_lp_flexcomm_children_1                         48   0.02%  0x30017634 datas
+│                               │   │       ├── nxp_lp_flexcomm_children_2                         48   0.02%  0x300175fc datas
+│                               │   │       ├── nxp_lp_flexcomm_children_3                         48   0.02%  0x300175c4 datas
+│                               │   │       ├── nxp_lp_flexcomm_children_5                         48   0.02%  0x30017584 datas
+│                               │   │       ├── nxp_lp_flexcomm_config_0                           16   0.01%  0x10018c28 rodata
+│                               │   │       ├── nxp_lp_flexcomm_config_1                           16   0.01%  0x10018c18 rodata
+│                               │   │       ├── nxp_lp_flexcomm_config_2                           16   0.01%  0x10018c08 rodata
+│                               │   │       ├── nxp_lp_flexcomm_config_3                           16   0.01%  0x10018bf8 rodata
+│                               │   │       ├── nxp_lp_flexcomm_config_4                           16   0.01%  0x10018be8 rodata
+│                               │   │       ├── nxp_lp_flexcomm_config_5                           16   0.01%  0x10018bd8 rodata
+│                               │   │       ├── nxp_lp_flexcomm_config_func_0                      22   0.01%  0x100157b1 text
+│                               │   │       ├── nxp_lp_flexcomm_config_func_1                      22   0.01%  0x100157c7 text
+│                               │   │       ├── nxp_lp_flexcomm_config_func_2                      22   0.01%  0x100157dd text
+│                               │   │       ├── nxp_lp_flexcomm_config_func_3                      22   0.01%  0x100157f3 text
+│                               │   │       ├── nxp_lp_flexcomm_config_func_4                      22   0.01%  0x10015809 text
+│                               │   │       ├── nxp_lp_flexcomm_config_func_5                      22   0.01%  0x1001581f text
+│                               │   │       ├── nxp_lp_flexcomm_data_0                              8   0.00%  0x30017664 datas
+│                               │   │       ├── nxp_lp_flexcomm_data_1                              8   0.00%  0x3001762c datas
+│                               │   │       ├── nxp_lp_flexcomm_data_2                              8   0.00%  0x300175f4 datas
+│                               │   │       ├── nxp_lp_flexcomm_data_3                              8   0.00%  0x300175bc datas
+│                               │   │       ├── nxp_lp_flexcomm_data_4                              8   0.00%  0x300175b4 datas
+│                               │   │       ├── nxp_lp_flexcomm_data_5                              8   0.00%  0x3001757c datas
+│                               │   │       ├── nxp_lp_flexcomm_init                              186   0.09%  0x10015835 text
+│                               │   │       ├── nxp_lp_flexcomm_isr                                68   0.03%  0x1001576d text
+│                               │   │       └── nxp_lp_flexcomm_setirqhandler                      18   0.01%  0x100158ef text
+│                               │   ├── pinctrl                                                   526   0.24%  - 
+│                               │   │   ├── common.c                                               36   0.02%  - 
+│                               │   │   │   └── pinctrl_lookup_state                               36   0.02%  0x10015901 text
+│                               │   │   └── pinctrl_nxp_port.c                                    490   0.23%  - 
+│                               │   │       ├── __device_dts_ord_114                               28   0.01%  0x10017fd8 device_area
+│                               │   │       ├── __device_dts_ord_116                               28   0.01%  0x10018010 device_area
+│                               │   │       ├── __device_dts_ord_20                                28   0.01%  0x10018064 device_area
+│                               │   │       ├── __device_dts_ord_204                               28   0.01%  0x10017ff4 device_area
+│                               │   │       ├── __device_dts_ord_248                               28   0.01%  0x1001802c device_area
+│                               │   │       ├── __device_dts_ord_26                                28   0.01%  0x10018048 device_area
+│                               │   │       ├── __devstate_dts_ord_114                              2   0.00%  0x30017732 device_states
+│                               │   │       ├── __devstate_dts_ord_116                              2   0.00%  0x30017736 device_states
+│                               │   │       ├── __devstate_dts_ord_20                               2   0.00%  0x3001773c device_states
+│                               │   │       ├── __devstate_dts_ord_204                              2   0.00%  0x30017734 device_states
+│                               │   │       ├── __devstate_dts_ord_248                              2   0.00%  0x30017738 device_states
+│                               │   │       ├── __devstate_dts_ord_26                               2   0.00%  0x3001773a device_states
+│                               │   │       ├── __init___device_dts_ord_114                         8   0.00%  0x10017e54 initlevel
+│                               │   │       ├── __init___device_dts_ord_116                         8   0.00%  0x10017e5c initlevel
+│                               │   │       ├── __init___device_dts_ord_20                          8   0.00%  0x10017e44 initlevel
+│                               │   │       ├── __init___device_dts_ord_204                         8   0.00%  0x10017e94 initlevel
+│                               │   │       ├── __init___device_dts_ord_248                         8   0.00%  0x10017e9c initlevel
+│                               │   │       ├── __init___device_dts_ord_26                          8   0.00%  0x10017e4c initlevel
+│                               │   │       ├── pinctrl_configure_pins                             64   0.03%  0x10003ff9 text
+│                               │   │       ├── pinctrl_mcux_0_config                               8   0.00%  0x10018c60 rodata
+│                               │   │       ├── pinctrl_mcux_1_config                               8   0.00%  0x10018c58 rodata
+│                               │   │       ├── pinctrl_mcux_2_config                               8   0.00%  0x10018c50 rodata
+│                               │   │       ├── pinctrl_mcux_3_config                               8   0.00%  0x10018c48 rodata
+│                               │   │       ├── pinctrl_mcux_4_config                               8   0.00%  0x10018c40 rodata
+│                               │   │       ├── pinctrl_mcux_5_config                               8   0.00%  0x10018c38 rodata
+│                               │   │       ├── pinctrl_mcux_clock_on.isra.0                       48   0.02%  0x10003fc9 text
+│                               │   │       ├── pinctrl_mcux_init                                  50   0.02%  0x10015925 text
+│                               │   │       ├── pinctrl_mcux_init.part.0                           28   0.01%  0x10003fad text
+│                               │   │       └── ports                                              24   0.01%  0x10018c68 rodata
+│                               │   ├── serial                                                   1600   0.74%  - 
+│                               │   │   └── uart_mcux_lpuart.c                                   1600   0.74%  - 
+│                               │   │       ├── __device_dts_ord_173                               28   0.01%  0x1001809c device_area
+│                               │   │       ├── __device_dts_ord_181                               28   0.01%  0x10018080 device_area
+│                               │   │       ├── __devstate_dts_ord_173                              2   0.00%  0x30017740 device_states
+│                               │   │       ├── __devstate_dts_ord_181                              2   0.00%  0x3001773e device_states
+│                               │   │       ├── __init___device_dts_ord_173                         8   0.00%  0x10017ea4 initlevel
+│                               │   │       ├── __init___device_dts_ord_181                         8   0.00%  0x10017eac initlevel
+│                               │   │       ├── __pinctrl_dev_config__device_dts_ord_173            8   0.00%  0x10018ce0 rodata
+│                               │   │       ├── __pinctrl_dev_config__device_dts_ord_181            8   0.00%  0x10018ca4 rodata
+│                               │   │       ├── __pinctrl_state_pins_0__device_dts_ord_173          8   0.00%  0x10018cf0 rodata
+│                               │   │       ├── __pinctrl_state_pins_0__device_dts_ord_181          8   0.00%  0x10018cb4 rodata
+│                               │   │       ├── __pinctrl_states__device_dts_ord_173                8   0.00%  0x10018ce8 rodata
+│                               │   │       ├── __pinctrl_states__device_dts_ord_181                8   0.00%  0x10018cac rodata
+│                               │   │       ├── mcux_lpuart_0_config                               36   0.02%  0x10018cbc rodata
+│                               │   │       ├── mcux_lpuart_1_config                               36   0.02%  0x10018c80 rodata
+│                               │   │       ├── mcux_lpuart_config_func_0                          24   0.01%  0x10004039 text
+│                               │   │       ├── mcux_lpuart_config_func_1                          24   0.01%  0x10004051 text
+│                               │   │       ├── mcux_lpuart_config_get                             16   0.01%  0x1001595f text
+│                               │   │       ├── mcux_lpuart_config_pinctrl.isra.0                  32   0.01%  0x10015b85 text
+│                               │   │       ├── mcux_lpuart_configure                              88   0.04%  0x1000424d text
+│                               │   │       ├── mcux_lpuart_configure_init                        484   0.22%  0x10004069 text
+│                               │   │       ├── mcux_lpuart_driver_api                             76   0.04%  0x100186ac device_api_area
+│                               │   │       ├── mcux_lpuart_err_check                              56   0.03%  0x10015aff text
+│                               │   │       ├── mcux_lpuart_fifo_fill                              44   0.02%  0x10015a6b text
+│                               │   │       ├── mcux_lpuart_fifo_read                              76   0.04%  0x10015a1f text
+│                               │   │       ├── mcux_lpuart_init                                   80   0.04%  0x10015ba5 text
+│                               │   │       ├── mcux_lpuart_irq_callback_set                        8   0.00%  0x10015957 text
+│                               │   │       ├── mcux_lpuart_irq_err_disable                        12   0.01%  0x1001596f text
+│                               │   │       ├── mcux_lpuart_irq_err_enable                         12   0.01%  0x10015993 text
+│                               │   │       ├── mcux_lpuart_irq_is_pending                         38   0.02%  0x100159f9 text
+│                               │   │       ├── mcux_lpuart_irq_rx_disable                         12   0.01%  0x1001597b text
+│                               │   │       ├── mcux_lpuart_irq_rx_enable                          12   0.01%  0x1001599f text
+│                               │   │       ├── mcux_lpuart_irq_rx_full                            16   0.01%  0x100159b7 text
+│                               │   │       ├── mcux_lpuart_irq_tx_complete                        16   0.01%  0x100159c7 text
+│                               │   │       ├── mcux_lpuart_irq_tx_disable                         12   0.01%  0x10015987 text
+│                               │   │       ├── mcux_lpuart_irq_tx_enable                          12   0.01%  0x100159ab text
+│                               │   │       ├── mcux_lpuart_irq_tx_ready                           34   0.02%  0x100159d7 text
+│                               │   │       ├── mcux_lpuart_isr                                    48   0.02%  0x10015b37 text
+│                               │   │       ├── mcux_lpuart_poll_in                                68   0.03%  0x10015bf5 text
+│                               │   │       └── mcux_lpuart_poll_out                              104   0.05%  0x10015a97 text
+│                               │   ├── timer                                                     716   0.33%  - 
+│                               │   │   ├── cortex_m_systick.c                                    280   0.13%  - 
+│                               │   │   │   ├── __init_sys_clock_driver_init                        8   0.00%  0x10017ec4 initlevel
+│                               │   │   │   ├── elapsed                                            72   0.03%  0x100042a5 text
+│                               │   │   │   ├── sys_clock_driver_init                             112   0.05%  0x1000440d text
+│                               │   │   │   ├── sys_clock_isr                                      68   0.03%  0x10004511 text
+│                               │   │   │   └── timer_driver_cycle_get                             20   0.01%  0x100042ed text
+│                               │   │   └── system_timer_generic.h                                436   0.20%  - 
+│                               │   │       ├── sys_clock_cycle_get_32                              8   0.00%  0x10015c3d text
+│                               │   │       ├── sys_clock_elapsed                                  36   0.02%  0x100044ed text
+│                               │   │       ├── sys_clock_set_timeout                               4   0.00%  0x10015c39 text
+│                               │   │       ├── timer_core_announce_from                          112   0.05%  0x1000447d text
+│                               │   │       ├── timer_core_arm                                    228   0.11%  0x10004301 text
+│                               │   │       ├── timer_core_armed_deadline                           8   0.00%  0x30017540 datas
+│                               │   │       └── timer_core_cycle_get                               40   0.02%  0x100043e5 text
+│                               │   └── wuc                                                       400   0.18%  - 
+│                               │       └── wuc_nxp_wuu.c                                         400   0.18%  - 
+│                               │           ├── __device_dts_ord_22                                28   0.01%  0x10018160 device_area
+│                               │           ├── __devstate_dts_ord_22                               2   0.00%  0x30017742 device_states
+│                               │           ├── __init___device_dts_ord_22                          8   0.00%  0x10017ebc initlevel
+│                               │           ├── mcux_wuu_check_wakeup_source_triggered             38   0.02%  0x10015c7b text
+│                               │           ├── mcux_wuu_clear_wakeup_source_triggered             40   0.02%  0x10015c53 text
+│                               │           ├── mcux_wuu_decode_source                             44   0.02%  0x10004555 text
+│                               │           ├── mcux_wuu_disable_wakeup_source                     90   0.04%  0x10015ca1 text
+│                               │           ├── mcux_wuu_enable_wakeup_source                      92   0.04%  0x10015cfb text
+│                               │           ├── mcux_wuu_init                                      20   0.01%  0x10015d57 text
+│                               │           ├── mcux_wuu_isr                                       14   0.01%  0x10015c45 text
+│                               │           ├── wuu_api                                            16   0.01%  0x1001869c device_api_area
+│                               │           └── wuu_config                                          8   0.00%  0x3001769c datas
+│                               ├── include                                                       318   0.15%  - 
+│                               │   └── zephyr                                                    318   0.15%  - 
+│                               │       ├── drivers                                                62   0.03%  - 
+│                               │       │   ├── clock_control.h                                    14   0.01%  - 
+│                               │       │   │   └── clock_control_on                               14   0.01%  0x1001536b text
+│                               │       │   ├── pinctrl.h                                          30   0.01%  - 
+│                               │       │   │   └── pinctrl_apply_state                            30   0.01%  0x10015b67 text
+│                               │       │   └── reset.h                                            18   0.01%  - 
+│                               │       │       └── reset_line_deassert_dt                         18   0.01%  0x10015379 text
+│                               │       ├── linker                                                 84   0.04%  - 
+│                               │       │   └── utils.h                                            84   0.04%  - 
+│                               │       │       └── linker_is_in_rodata                            84   0.04%  0x10001c25 text
+│                               │       ├── logging                                                92   0.04%  - 
+│                               │       │   ├── log_internal.h                                      6   0.00%  - 
+│                               │       │   │   └── z_log_notify_drop                               6   0.00%  0x10014e97 text
+│                               │       │   ├── log_msg.h                                          32   0.01%  - 
+│                               │       │   │   └── log_msg_generic_get_wlen                       32   0.01%  0x10014e35 text
+│                               │       │   └── log_output.h                                       54   0.02%  - 
+│                               │       │       ├── log_output_flush                               26   0.01%  0x10014fc3 text
+│                               │       │       └── log_output_write                               28   0.01%  0x10014fa7 text
+│                               │       └── sys                                                    80   0.04%  - 
+│                               │           ├── atomic_builtin.h                                   18   0.01%  - 
+│                               │           │   └── atomic_inc                                     18   0.01%  0x10014e59 text
+│                               │           ├── cbprintf.h                                         46   0.02%  - 
+│                               │           │   └── z_cbprintf_cpy                                 46   0.02%  0x10014eb3 text
+│                               │           └── dlist.h                                            16   0.01%  - 
+│                               │               └── sys_dlist_remove                               16   0.01%  0x100178f3 text
+│                               ├── kernel                                                       5564   2.56%  - 
+│                               │   ├── busy_wait.c                                                28   0.01%  - 
+│                               │   │   └── z_impl_k_busy_wait                                     28   0.01%  0x100177cf text
+│                               │   ├── device.c                                                   62   0.03%  - 
+│                               │   │   ├── do_device_init                                         50   0.02%  0x100177eb text
+│                               │   │   └── z_impl_device_is_ready                                 12   0.01%  0x1001781d text
+│                               │   ├── fatal.c                                                   296   0.14%  - 
+│                               │   │   ├── arch_system_halt                                       12   0.01%  0x10017829 text
+│                               │   │   ├── k_sys_fatal_error_handler                              36   0.02%  0x1000986d text
+│                               │   │   └── z_fatal_error                                         248   0.11%  0x10009891 text
+│                               │   ├── idle.c                                                     18   0.01%  - 
+│                               │   │   └── idle                                                   18   0.01%  0x10017835 text
+│                               │   ├── include                                                    54   0.02%  - 
+│                               │   │   ├── kernel_offsets.h                                        2   0.00%  - 
+│                               │   │   │   └── _OffsetAbsSyms                                      2   0.00%  0x10014001 text
+│                               │   │   └── kswap.h                                                52   0.02%  - 
+│                               │   │       └── z_swap_irqlock                                     52   0.02%  0x10009ff9 text
+│                               │   ├── init.c                                                    660   0.30%  - 
+│                               │   │   ├── bg_thread_main                                        224   0.10%  0x100099b9 text
+│                               │   │   ├── levels.0                                               24   0.01%  0x100192fc rodata
+│                               │   │   ├── z_cstart                                              260   0.12%  0x10009b01 text
+│                               │   │   ├── z_init_cpu                                            104   0.05%  0x10009a99 text
+│                               │   │   └── z_sys_init_run_level                                   48   0.02%  0x10009989 text
+│                               │   ├── mutex.c                                                   604   0.28%  - 
+│                               │   │   ├── adjust_owner_prio.isra.0                               16   0.01%  0x10017847 text
+│                               │   │   ├── z_impl_k_mutex_lock                                   308   0.14%  0x10009c05 text
+│                               │   │   └── z_impl_k_mutex_unlock                                 280   0.13%  0x10009d39 text
+│                               │   ├── sched.c                                                  1402   0.65%  - 
+│                               │   │   ├── add_to_waitq_locked                                    76   0.04%  0x10017919 text
+│                               │   │   ├── move_current_to_end_of_prio_q                         108   0.05%  0x1000a02d text
+│                               │   │   ├── reschedule                                             32   0.01%  0x1000a2a9 text
+│                               │   │   ├── reschedule_locked                                      12   0.01%  0x1000a2c9 text
+│                               │   │   ├── unready_thread                                         84   0.04%  0x1000a119 text
+│                               │   │   ├── z_pend_curr                                            92   0.04%  0x1000a399 text
+│                               │   │   ├── z_ready_thread                                         22   0.01%  0x10017903 text
+│                               │   │   ├── z_sched_lock_reschedule                                68   0.03%  0x1000a2d5 text
+│                               │   │   ├── z_sched_ready_locked                                  128   0.06%  0x1000a099 text
+│                               │   │   ├── z_sched_wake_thread_locked                             46   0.02%  0x10017965 text
+│                               │   │   ├── z_sched_yield                                         128   0.06%  0x1000a319 text
+│                               │   │   ├── z_thread_halt                                         316   0.15%  0x1000a16d text
+│                               │   │   ├── z_thread_prio_set                                     208   0.10%  0x1000a3f5 text
+│                               │   │   ├── z_thread_timeout                                       34   0.02%  0x10017993 text
+│                               │   │   └── z_unpend1_no_timeout                                   48   0.02%  0x100179b5 text
+│                               │   ├── scheduler.c                                                88   0.04%  - 
+│                               │   │   ├── k_sched_lock                                           32   0.01%  0x1000a579 text
+│                               │   │   ├── k_sched_unlock                                         28   0.01%  0x1000a599 text
+│                               │   │   ├── z_impl_k_sched_current_thread_query                    12   0.01%  0x1000a5b5 text
+│                               │   │   └── z_sched_init                                           16   0.01%  0x1000a569 text
+│                               │   ├── sem.c                                                     188   0.09%  - 
+│                               │   │   ├── z_impl_k_sem_give                                     100   0.05%  0x10009e51 text
+│                               │   │   ├── z_impl_k_sem_init                                      24   0.01%  0x10017857 text
+│                               │   │   └── z_impl_k_sem_take                                      64   0.03%  0x10009eb5 text
+│                               │   ├── sleep.c                                                   164   0.08%  - 
+│                               │   │   └── z_impl_k_sleep_ticks                                  164   0.08%  0x1000a4c5 text
+│                               │   ├── sys                                                        52   0.02%  - 
+│                               │   │   └── thread_entry.c                                         52   0.02%  - 
+│                               │   │       └── z_thread_entry                                     52   0.02%  0x100029f5 text
+│                               │   ├── thread.c                                                  392   0.18%  - 
+│                               │   │   ├── k_is_in_isr                                            12   0.01%  0x1001786f text
+│                               │   │   ├── k_thread_name_get                                       4   0.00%  0x10017881 text
+│                               │   │   ├── z_dummy_thread_init                                    36   0.02%  0x10009f89 text
+│                               │   │   ├── z_impl_k_thread_create                                 76   0.04%  0x10009fad text
+│                               │   │   ├── z_impl_k_thread_name_set                                6   0.00%  0x1001787b text
+│                               │   │   ├── z_impl_k_wakeup                                        56   0.03%  0x10017885 text
+│                               │   │   ├── z_impl_k_yield                                          4   0.00%  0x100178ef text
+│                               │   │   ├── z_setup_new_thread                                    148   0.07%  0x10009ef5 text
+│                               │   │   └── z_thread_abort                                         50   0.02%  0x100178bd text
+│                               │   ├── timeout                                                    24   0.01%  - 
+│                               │   │   └── list.h                                                 24   0.01%  - 
+│                               │   │       ├── timeout_list                                        8   0.00%  0x300176b4 datas
+│                               │   │       └── z_timeout_q_first                                  16   0.01%  0x1000a6e9 text
+│                               │   ├── timeout.c                                                 808   0.37%  - 
+│                               │   │   ├── announcing_cpu                                          4   0.00%  0x300176bc datas
+│                               │   │   ├── elapsed                                                16   0.01%  0x1000a6f9 text
+│                               │   │   ├── next_timeout                                           68   0.03%  0x100179f3 text
+│                               │   │   ├── sys_clock_announce_locked                             220   0.10%  0x1000a8c9 text
+│                               │   │   ├── sys_clock_tick_get                                     40   0.02%  0x1000a9a5 text
+│                               │   │   ├── sys_clock_tick_get_32                                   8   0.00%  0x10017a37 text
+│                               │   │   ├── z_add_timeout                                         288   0.13%  0x1000a709 text
+│                               │   │   ├── z_impl_k_uptime_ticks                                   4   0.00%  0x10017a3f text
+│                               │   │   ├── z_timeout_inflight_superseded                          36   0.02%  0x1000a8a5 text
+│                               │   │   └── z_try_abort_timeout                                   124   0.06%  0x1000a829 text
+│                               │   ├── timer.c                                                   410   0.19%  - 
+│                               │   │   ├── k_timer_init                                           34   0.02%  0x10017a43 text
+│                               │   │   ├── z_impl_k_timer_start                                   68   0.03%  0x1000aab1 text
+│                               │   │   ├── z_impl_k_timer_stop                                    80   0.04%  0x1000aaf5 text
+│                               │   │   └── z_timer_expiration_handler                            228   0.11%  0x1000a9cd text
+│                               │   └── timeslicing.c                                             314   0.14%  - 
+│                               │       ├── slice_reset                                            84   0.04%  0x1000a62d text
+│                               │       ├── slice_ticks                                             4   0.00%  0x300176b0 datas
+│                               │       ├── slice_timeout                                          44   0.02%  0x1000a601 text
+│                               │       ├── z_time_slice                                          104   0.05%  0x1000a681 text
+│                               │       ├── z_time_slice_reset                                     14   0.01%  0x100179e5 text
+│                               │       └── z_time_slice_size                                      64   0.03%  0x1000a5c1 text
+│                               ├── lib                                                          4854   2.24%  - 
+│                               │   ├── cpp                                                         4   0.00%  - 
+│                               │   │   └── abi                                                     4   0.00%  - 
+│                               │   │       └── cpp_dtors.c                                         4   0.00%  - 
+│                               │   │           └── __cxa_atexit                                    4   0.00%  0x100140a3 text
+│                               │   ├── heap                                                     1518   0.70%  - 
+│                               │   │   ├── heap.c                                               1358   0.63%  - 
+│                               │   │   │   ├── alloc_chunk                                       116   0.05%  0x100141e3 text
+│                               │   │   │   ├── free_list_add                                     130   0.06%  0x100142e1 text
+│                               │   │   │   ├── free_list_remove                                   44   0.02%  0x100141b7 text
+│                               │   │   │   ├── free_list_remove_bidx                              92   0.04%  0x1001415b text
+│                               │   │   │   ├── mem_to_chunkid                                     20   0.01%  0x10014133 text
+│                               │   │   │   ├── merge_chunks                                       60   0.03%  0x100142a5 text
+│                               │   │   │   ├── split_chunks                                       78   0.04%  0x10014257 text
+│                               │   │   │   ├── sys_heap_aligned_alloc                            260   0.12%  0x100143d9 text
+│                               │   │   │   ├── sys_heap_alloc                                    118   0.05%  0x10014363 text
+│                               │   │   │   ├── sys_heap_free                                     276   0.13%  0x10001b01 text
+│                               │   │   │   └── sys_heap_init                                     164   0.08%  0x100144dd text
+│                               │   │   └── heap.h                                                160   0.07%  - 
+│                               │   │       ├── bucket_idx                                         20   0.01%  0x10014147 text
+│                               │   │       ├── chunk_field                                        22   0.01%  0x100140a7 text
+│                               │   │       ├── chunk_set                                          22   0.01%  0x100140bd text
+│                               │   │       ├── chunk_size                                         12   0.01%  0x100140d3 text
+│                               │   │       ├── set_chunk_size                                      8   0.00%  0x1001410f text
+│                               │   │       ├── set_chunk_used                                     48   0.02%  0x100140df text
+│                               │   │       └── undersized_chunk                                   28   0.01%  0x10014117 text
+│                               │   ├── libc                                                      270   0.12%  - 
+│                               │   │   ├── common                                                132   0.06%  - 
+│                               │   │   │   └── source                                            132   0.06%  - 
+│                               │   │   │       └── stdlib                                        132   0.06%  - 
+│                               │   │   │           └── malloc.c                                  132   0.06%  - 
+│                               │   │   │               ├── __init_malloc_prepare                   8   0.00%  0x10017ed4 initlevel
+│                               │   │   │               ├── malloc_lock                            20   0.01%  0x10003b29 text
+│                               │   │   │               ├── malloc_prepare                         72   0.03%  0x10003ae1 text
+│                               │   │   │               ├── malloc_unlock                          12   0.01%  0x10003b3d text
+│                               │   │   │               └── z_malloc_heap_mutex                    20   0.01%  0x30017568 datas
+│                               │   │   └── picolibc                                              138   0.06%  - 
+│                               │   │       ├── cbprintf.c                                         68   0.03%  - 
+│                               │   │       │   ├── cbputc                                         12   0.01%  0x100151b1 text
+│                               │   │       │   └── cbvprintf                                      56   0.03%  0x10003a69 text
+│                               │   │       └── stdio.c                                            70   0.03%  - 
+│                               │   │           ├── __stdout                                       16   0.01%  0x30017558 datas
+│                               │   │           ├── __stdout_hook_install                          24   0.01%  0x10003ab1 text
+│                               │   │           ├── picolibc_put                                   10   0.00%  0x100151bd text
+│                               │   │           ├── stdout                                          4   0.00%  0x10018b14 rodata
+│                               │   │           └── z_impl_zephyr_fputc                            16   0.01%  0x10003aa1 text
+│                               │   ├── os                                                       3058   1.41%  - 
+│                               │   │   ├── boot_banner.c                                          24   0.01%  - 
+│                               │   │   │   ├── __init_boot_banner                                  8   0.00%  0x10017f0c initlevel
+│                               │   │   │   └── boot_banner                                        16   0.01%  0x10001c15 text
+│                               │   │   ├── cbprintf_packaged.c                                  1800   0.83%  - 
+│                               │   │   │   ├── cbpprintf_external                                 98   0.05%  0x100148d1 text
+│                               │   │   │   ├── cbprintf_package_convert                          796   0.37%  0x10001c79 text
+│                               │   │   │   ├── cbvprintf_package                                 848   0.39%  0x10014581 text
+│                               │   │   │   └── is_ptr                                             58   0.03%  0x10014933 text
+│                               │   │   ├── mpsc_pbuf.c                                          1186   0.55%  - 
+│                               │   │   │   ├── add_skip_item                                      62   0.03%  0x10014a09 text
+│                               │   │   │   ├── drop_item_locked                                  248   0.11%  0x10014a47 text
+│                               │   │   │   ├── free_space                                         38   0.02%  0x1001498d text
+│                               │   │   │   ├── get_usage                                          34   0.02%  0x100149b3 text
+│                               │   │   │   ├── idx_inc                                            28   0.01%  0x100149d5 text
+│                               │   │   │   ├── max_utilization_update                             26   0.01%  0x10014b75 text
+│                               │   │   │   ├── mpsc_pbuf_alloc                                   234   0.11%  0x10014bd1 text
+│                               │   │   │   ├── mpsc_pbuf_claim                                   168   0.08%  0x10014cf1 text
+│                               │   │   │   ├── mpsc_pbuf_commit                                   54   0.02%  0x10014cbb text
+│                               │   │   │   ├── mpsc_pbuf_free                                    110   0.05%  0x10014d99 text
+│                               │   │   │   ├── mpsc_pbuf_init                                     66   0.03%  0x10014b8f text
+│                               │   │   │   ├── mpsc_pbuf_is_pending                               40   0.02%  0x10014e07 text
+│                               │   │   │   ├── post_drop_action                                   54   0.02%  0x10014b3f text
+│                               │   │   │   └── rd_idx_inc                                         24   0.01%  0x100149f1 text
+│                               │   │   └── printk.c                                               48   0.02%  - 
+│                               │   │       ├── __printk_hook_install                              12   0.01%  0x10001f95 text
+│                               │   │       ├── _char_out                                           4   0.00%  0x30017548 datas
+│                               │   │       ├── arch_printk_char_out                                4   0.00%  0x1001496d text
+│                               │   │       ├── printk                                             26   0.01%  0x10014973 text
+│                               │   │       └── printk_panic                                        2   0.00%  0x10014971 text
+│                               │   └── utils                                                       4   0.00%  - 
+│                               │       └── last_section_id.c                                       4   0.00%  - 
+│                               │           └── last_id                                             4   0.00%  0x10034f98 .last_section
+│                               ├── samples                                                     99496  45.85%  - 
+│                               │   └── boards                                                  99496  45.85%  - 
+│                               │       └── nxp                                                 99496  45.85%  - 
+│                               │           └── tflm_neutron                                    99496  45.85%  - 
+│                               │               └── src                                         99496  45.85%  - 
+│                               │                   ├── image_data.h                             3072   1.42%  - 
+│                               │                   │   └── _ZL10image_data                      3072   1.42%  0x1001cbbc rodata
+│                               │                   ├── labels.h                                   40   0.02%  - 
+│                               │                   │   └── _ZL6labels                             40   0.02%  0x10018a24 rodata
+│                               │                   ├── main.c                                     44   0.02%  - 
+│                               │                   │   └── main                                   44   0.02%  0x10001589 text
+│                               │                   ├── main_functions.cpp                       1188   0.55%  - 
+│                               │                   │   ├── loop                                  732   0.34%  0x10001825 text
+│                               │                   │   └── setup                                 456   0.21%  0x1000165d text
+│                               │                   └── models                                  95152  43.85%  - 
+│                               │                       └── mcxn                                95152  43.85%  - 
+│                               │                           └── model.hpp                       95152  43.85%  - 
+│                               │                               └── _ZL7g_model                 95152  43.85%  0x30000190 datas
+│                               ├── soc                                                             4   0.00%  - 
+│                               │   └── nxp                                                         4   0.00%  - 
+│                               │       └── mcx                                                     4   0.00%  - 
+│                               │           └── mcxn                                                4   0.00%  - 
+│                               │               └── soc.c                                           4   0.00%  - 
+│                               │                   └── soc_reset_hook                              4   0.00%  0x10014e31 text
+│                               └── subsys                                                       3517   1.62%  - 
+│                                   ├── logging                                                  3489   1.61%  - 
+│                                   │   ├── backends                                              230   0.11%  - 
+│                                   │   │   └── log_backend_uart.c                                230   0.11%  - 
+│                                   │   │       ├── backend_cb_log_backend_uart                     8   0.00%  0x30017550 datas
+│                                   │   │       ├── char_out                                       36   0.02%  0x100029c5 text
+│                                   │   │       ├── dropped                                        10   0.00%  0x100150dd text
+│                                   │   │       ├── format_set                                     12   0.01%  0x10015093 text
+│                                   │   │       ├── lbu_cb_ctx                                      8   0.00%  0x10018a98 rodata
+│                                   │   │       ├── lbu_output                                     20   0.01%  0x10018aa0 rodata
+│                                   │   │       ├── log_backend_uart                               16   0.01%  0x10018760 log_backend_area
+│                                   │   │       ├── log_backend_uart_api                           28   0.01%  0x10018ab4 rodata
+│                                   │   │       ├── log_backend_uart_init                          12   0.01%  0x1001509f text
+│                                   │   │       ├── panic                                          50   0.02%  0x100150ab text
+│                                   │   │       └── process                                        30   0.01%  0x100150e7 text
+│                                   │   ├── log_core.c                                           1456   0.67%  - 
+│                                   │   │   ├── __init_enable_logger                                8   0.00%  0x10017ecc initlevel
+│                                   │   │   ├── activate_foreach_backend                           96   0.04%  0x10001fa1 text
+│                                   │   │   ├── default_lf_get_timestamp                           16   0.01%  0x10014e6b text
+│                                   │   │   ├── dropped_notify                                     48   0.02%  0x1000219d text
+│                                   │   │   ├── dummy_timestamp                                     4   0.00%  0x10014e55 text
+│                                   │   │   ├── enable_logger                                      88   0.04%  0x10002001 text
+│                                   │   │   ├── format_table                                       16   0.01%  0x10018a60 rodata
+│                                   │   │   ├── log_buffer                                         60   0.03%  0x30017744 log_mpsc_pbuf_area
+│                                   │   │   ├── log_core_init                                      80   0.04%  0x100021ed text
+│                                   │   │   ├── log_format_func_t_get                              12   0.01%  0x100020f9 text
+│                                   │   │   ├── log_msg_ptr                                         4   0.00%  0x30017780 log_msg_ptr_area
+│                                   │   │   ├── log_process_thread_func                           160   0.07%  0x10002369 text
+│                                   │   │   ├── log_process_thread_sem                             16   0.01%  0x30017784 k_sem_area
+│                                   │   │   ├── log_process_thread_timer_expiry_fn                 12   0.01%  0x10002059 text
+│                                   │   │   ├── log_set_timestamp_func                             32   0.01%  0x10002105 text
+│                                   │   │   ├── mpsc_config                                        20   0.01%  0x10018a4c rodata
+│                                   │   │   ├── timestamp_func                                      4   0.00%  0x3001754c datas
+│                                   │   │   ├── z_impl_log_panic                                   68   0.03%  0x10002325 text
+│                                   │   │   ├── z_impl_log_process                                176   0.08%  0x10002275 text
+│                                   │   │   ├── z_log_dropped                                      60   0.03%  0x10002149 text
+│                                   │   │   ├── z_log_dropped_read_and_clear                       24   0.01%  0x10002185 text
+│                                   │   │   ├── z_log_get_tag                                       4   0.00%  0x10014e9d text
+│                                   │   │   ├── z_log_init                                        148   0.07%  0x10002065 text
+│                                   │   │   ├── z_log_msg_alloc                                    16   0.01%  0x1000223d text
+│                                   │   │   ├── z_log_msg_commit                                   36   0.02%  0x10002479 text
+│                                   │   │   ├── z_log_msg_free                                     16   0.01%  0x10002259 text
+│                                   │   │   ├── z_log_msg_init                                     32   0.01%  0x100021cd text
+│                                   │   │   ├── z_log_msg_local_claim                              12   0.01%  0x1000224d text
+│                                   │   │   ├── z_log_msg_pending                                  12   0.01%  0x10002269 text
+│                                   │   │   ├── z_log_msg_post_finalize                           112   0.05%  0x10002409 text
+│                                   │   │   ├── z_log_notify_backend_enabled                       36   0.02%  0x10002125 text
+│                                   │   │   └── z_log_vprintk                                      28   0.01%  0x10014e7b text
+│                                   │   ├── log_mgmt.c                                             46   0.02%  - 
+│                                   │   │   ├── log_backend_enable                                 18   0.01%  0x10014ea1 text
+│                                   │   │   └── log_source_name_get                                28   0.01%  0x1000249d text
+│                                   │   ├── log_msg.c                                             642   0.30%  - 
+│                                   │   │   ├── log_msg_get_source_id                              24   0.01%  0x1000265d text
+│                                   │   │   ├── z_impl_z_log_msg_simple_create_0                   18   0.01%  0x10014f81 text
+│                                   │   │   ├── z_impl_z_log_msg_simple_create_1                   20   0.01%  0x10014f93 text
+│                                   │   │   ├── z_impl_z_log_msg_static_create                    256   0.12%  0x100024b9 text
+│                                   │   │   ├── z_log_msg_finalize                                 50   0.02%  0x10014ee1 text
+│                                   │   │   ├── z_log_msg_runtime_vcreate                         164   0.08%  0x100025b9 text
+│                                   │   │   └── z_log_msg_simple_create                           110   0.05%  0x10014f13 text
+│                                   │   └── log_output.c                                         1115   0.51%  - 
+│                                   │       ├── colors                                             20   0.01%  0x10018a70 rodata
+│                                   │       ├── cr_out_func                                        28   0.01%  0x1001500b text
+│                                   │       ├── func_on_lut                                         5   0.00%  0x1001d7e4 rodata
+│                                   │       ├── log_output_dropped_process                         88   0.04%  0x10002941 text
+│                                   │       ├── log_output_msg_process                            108   0.05%  0x10015027 text
+│                                   │       ├── log_output_process                                652   0.30%  0x100026b5 text
+│                                   │       ├── log_output_timestamp_freq_set                      44   0.02%  0x10002999 text
+│                                   │       ├── newline_print                                      28   0.01%  0x10002699 text
+│                                   │       ├── out_func                                           46   0.02%  0x10014fdd text
+│                                   │       ├── postfix.0                                          28   0.01%  0x1001d7bc rodata
+│                                   │       ├── prefix.1                                           12   0.01%  0x1001d7d8 rodata
+│                                   │       ├── print_formatted                                    36   0.02%  0x10002675 text
+│                                   │       └── severity                                           20   0.01%  0x10018a84 rodata
+│                                   └── mem_mgmt                                                   28   0.01%  - 
+│                                       └── mem_attr.c                                             28   0.01%  - 
+│                                           ├── mem_attr_get_regions                               12   0.01%  0x100029e9 text
+│                                           └── mem_attr_region                                    16   0.01%  0x10018ad0 rodata
+├── OUTPUT_DIR                                                                                   1886   0.87%  - 
+│   └── zephyr                                                                                   1886   0.87%  - 
+│       ├── include                                                                                12   0.01%  - 
+│       │   └── generated                                                                          12   0.01%  - 
+│       │       └── zephyr                                                                         12   0.01%  - 
+│       │           └── syscalls                                                                   12   0.01%  - 
+│       │               ├── device.h                                                                4   0.00%  - 
+│       │               │   └── device_is_ready                                                     4   0.00%  0x100154dd text
+│       │               └── log_msg.h                                                               8   0.00%  - 
+│       │                   └── z_log_msg_simple_create_0.constprop.0                               8   0.00%  0x1001512d text
+│       ├── isr_tables.c                                                                         1872   0.86%  - 
+│       │   ├── _irq_vector_table                                                                 624   0.29%  0x10000040 rom_start
+│       │   └── _sw_isr_table                                                                    1248   0.58%  0x1001817c sw_isr_table
+│       └── misc                                                                                    2   0.00%  - 
+│           └── generated                                                                           2   0.00%  - 
+│               └── configs.c                                                                       2   0.00%  - 
+│                   └── _ConfigAbsSyms                                                              2   0.00%  0x10014e2f text
+└── ZEPHYR_BASE                                                                                     0   0.00%  - 
+==========================================================================================================================================
+                                                                                               216980
