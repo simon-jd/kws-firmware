@@ -1,0 +1,30 @@
+# Verbatim excerpts from the build of commit 6fc098b (see README.md): the linker memory-region summaries
+# and the image sizes. Each block names its source file and line range; the lines are unchanged.
+## build-frdm-mcuboot.log lines 344-348
+Memory region         Used Size  Region Size  %age Used
+       *default*:   805324248 B 18446744073709551615 B      0.00%
+           FLASH:       51524 B        80 KB     62.90%
+             RAM:       17880 B       320 KB      5.46%
+           SRAMX:           0 B        96 KB      0.00%
+## build-frdm-mcuboot.log lines 940-944
+Memory region         Used Size  Region Size  %age Used
+       *default*:   805389256 B 18446744073709551615 B      0.00%
+           FLASH:      355996 B     769898 B     46.24%
+             RAM:       82888 B       320 KB     25.30%
+           SRAMX:           0 B        96 KB      0.00%
+## build-frdm.log lines 582-585
+Memory region         Used Size  Region Size  %age Used
+           FLASH:      328444 B         2 MB     15.66%
+             RAM:       74976 B       320 KB     22.88%
+           SRAMX:           0 B        96 KB      0.00%
+## build-frdm-stream.log lines 611-614
+Memory region         Used Size  Region Size  %age Used
+           FLASH:      355236 B         2 MB     16.94%
+             RAM:       93824 B       320 KB     28.63%
+           SRAMX:           0 B        96 KB      0.00%
+## footprint.txt lines 3-7
+## image sizes and sha256
+51524 B  7e1b61d638d5ee45cf0c60394e998ae986046759b7b054cf04dcdeee3095ebbc  build/app-frdm-mcuboot/mcuboot/zephyr/zephyr.bin
+355996 B  7ef484af68f72c9074d7780f337fec5323044031ed38482df139c47a1e065ee0  build/app-frdm-mcuboot/app/zephyr/zephyr.bin
+356148 B  bcd85a7941ccfa4c70c6449c8de4741f742d0aca2493b02df217e57eaa5ca894  build/app-frdm-mcuboot/app/zephyr/zephyr.signed.bin
+384000 B  2661513c7388a14cb01805b2730e5266303771b24291bf3d6e1afc8013b850fa  app/audio/clip.bin

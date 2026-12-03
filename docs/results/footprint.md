@@ -8,8 +8,11 @@ TFLM with CMSIS-NN kernels, CMSIS-DSP FFT, hard-float: `CONFIG_FPU=y`, `CONFIG_F
 `python scripts/footprint_summary.py` (rom_report / ram_report of `build/app-frdm-mcuboot/app`); sizes from the
 linker's memory-region summary in `build/logs/build-frdm-mcuboot.log`.
 Measured 2026-12-02 at the end of the refactor, firmware 0.1.0 built from commit `6fc098b` (banner
-`git=6fc098b01301`, the tree of `h2: refactor summary`), from a pristine build in a fresh git worktree. The full
-reports and build logs of that build are kept in the build host's evidence archive. The committed
+`git=6fc098b01301`, the tree of `h2: refactor summary`), from a pristine build in a fresh git worktree. The
+`rom_report` and `ram_report` trees, the linker memory-region summaries and the image sizes of that build are in
+[`footprint/`](footprint/) (`6fc098b-*.log`, absolute paths replaced; see its README); the whole build logs stay in
+the build host's evidence archive. `host/tests/test_footprint_doc.py` checks the figures on this page against those
+files. The committed
 `docs/results/m2/2026-12-02T182005Z-footprint.log` (firmware `3cc1d38`, the image measured in M2, built the same
 way, in a different checkout path) repeats the top-level figures: the same RAM total and ram_report top level, the
 same module totals, and an image 12 B smaller (linker FLASH 355,984 B, rom_report 355,972 B; the 12 B are in the
@@ -87,7 +90,8 @@ The upstream samples at the pinned versions, as rebuilt for the board in M0 (`ba
 | `samples/sysbuild/with_mcuboot`: app (signed) | 31,724 B | 4,560 B | |
 | `samples/subsys/usb/cdc_acm` (device_next) | 71,712 B | 19,232 B | USB device stack + CDC ACM class |
 
-Neutron sample ROM (`west build -d build/ref-neutron -t rom_report`): its model `g_model` 95,152 B, TFLM 18,414 B, the
+Neutron sample ROM (`west build -d build/ref-neutron -t rom_report`, rebuilt at `4bc8897`:
+[`footprint/ref-neutron-rom.log`](footprint/ref-neutron-rom.log)): its model `g_model` 95,152 B, TFLM 18,414 B, the
 rest of `external/modules` 11,916 B (11.6 K: CMSIS-NN softmax 6,444 B, MCUXpresso drivers 4,804 B, Neutron TFLM glue
 668 B), and 45,569 B (44.5 K) without debug paths (Neutron firmware kernels, libc and compiler runtime). So the Neutron
 runtime costs at most ≈ 56 K (57,485 B) on top of TFLM. That is an upper bound: it also counts libc, runtime, driver

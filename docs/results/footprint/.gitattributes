@@ -1,0 +1,2 @@
+# Raw size_report output: its columns are padded with trailing spaces; keep the bytes as the tool wrote them.
+*.log -whitespace
