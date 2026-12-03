@@ -601,13 +601,13 @@ As run (details and logs in `docs/results/m2.md`; firmware `3cc1d38`, `SystemCor
 
 - [x] mcumgr SMP over the CDC ACM or UART transport: upload a v+1 image to `image-1`, `image test`, reset; the image
   runs the known clip, compares labels, and calls `boot_write_img_confirmed()` only on success.
-- [ ] Bad image: correctly signed, boots, but `CONFIG_KWS_SELFTEST_FAULT=y` corrupts the label mapping → self-test
+- [x] Bad image: correctly signed, boots, but `CONFIG_KWS_SELFTEST_FAULT=y` corrupts the label mapping → self-test
   fails → no confirm → reset → back on the old version (banner shows it).
-- [ ] Record per reboot: version, slot, recovery time. Reset during upgrade via the debugger; power-loss recovery
+- [x] Record per reboot: version, slot, recovery time. Reset during upgrade via the debugger; power-loss recovery
   needs a switchable hub or a manual unplug: if neither, write the steps and mark that row `pending manual`.
-- [ ] `docs/results/m3.md`. Commit `h2: milestone 3 upgrade and recovery`.
+- [x] `docs/results/m3.md`. Commit `h2: milestone 3 upgrade and recovery`.
 
-As built and exercised on the board ([M3 results](results/m3.md)):
+As built:
 - Self-test verdict in `lib/kwscore` (`kws/selftest.h`, ztest `kws.core.selftest`); app glue `app/src/selftest.c`
   in the report thread: first 30 non-gap windows vs `expected_top.inc` (generated from `app/audio/expected_results.csv`),
   max 2 mismatches; prints `KWS U st=pass|fail ... act=confirmed|confirm_failed|reboot|unconfirmed|none` (the
@@ -615,13 +615,14 @@ As built and exercised on the board ([M3 results](results/m3.md)):
   On an unconfirmed MCUboot image, pass calls `boot_write_img_confirmed()` and fail reboots (`KWS_SELFTEST_REBOOT`).
 - SMP over the shell transport on the VCOM (`app/mcuboot.conf`: IMG and OS groups); host side `scripts/smp.sh`
   (`smp_upload.py` for image transfer, smpmgr 0.20.2 for state and reset). Upgrade marks the signed image
-  for test, checks its pending state and resets. On FRDM, 0.1.1 confirmed after the clip self-test and survived
-  a subsequent probe reset. The board connection stopped during the fault-image run.
+  for test, checks its pending state and resets. `smp.sh upload`, `test` and `erase` run those steps alone (the
+  interrupted-upgrade tests).
 - Images: `scripts/build.sh frdm-mcuboot` (0.1.0), `frdm-mcuboot-next` (0.1.1, `app/upgrade/VERSION.next`),
   `frdm-mcuboot-fault` (0.1.2 + `CONFIG_KWS_SELFTEST_FAULT`). The version reaches the signature and the banner
   through `KWS_VERSION_FILE` (environment, because sysbuild does not forward `app_*` CMake variables).
 - QEMU: twister `kws.app.selftest_pass` / `kws.app.selftest_fault` pass; the board test `test_selftest_verdict` passes
-  on QEMU; `test_upgrade_and_revert` (upload 0.1.1 → confirm → reset survives → upload 0.1.2 → fail → revert) is board-only.
+  on QEMU; `test_upgrade_and_revert` (upload 0.1.1 → confirm → reset survives → upload 0.1.2 → fail → revert),
+  `test_flash_erase_keeps_inference_speed`, `test_reset_during_upload` and `test_reset_during_swap` are board-only.
 - Reboot times are recorded by the harness. `test_upgrade_and_revert` notes
   `reboot <label>: banner_s=<host s> verdict_s=<host s>` for the SMP upgrade reset, the plain reset, the reboot of
   the faulty image and the revert (host time from smpmgr returning, from the start of the probe reset call, or from
@@ -630,8 +631,18 @@ As built and exercised on the board ([M3 results](results/m3.md)):
   console was reopened), and both times of the plain reset, whose start includes starting pyocd and connecting to
   the probe. That row also notes `reset_call_s=<host s>`, the length of the reset call: minus it, the times are
   lower bounds.
-- The faulty-image revert, reset during upload and reset during swap still need passing board logs. Physical
-  power interruption is pending manual; the procedure is in the M3 results.
+
+As run (details and logs in `docs/results/m3.md`; checkout `de558c5`, the three images built from it):
+- `bash scripts/board-test.sh m3 -m m3`: 5 of 5 passed in one session (2026-12-03). 0.1.1 booted in test mode,
+  passed the self-test and confirmed itself, and stayed confirmed after a probe reset; the faulty 0.1.2 failed its
+  self-test (`act=reboot`) and MCUboot went back to 0.1.1, confirmed. Recovery times per reboot are in the results.
+- Reset during an upgrade, through the probe, twice: half way through the SMP upload (the old image boots unchanged,
+  a complete upgrade afterwards works) and inside the MCUboot swap (MCUboot resumes the swap, the new image
+  confirms itself). Inference time is unchanged after the swap, the confirm, the revert and a slot erase.
+- Power loss during an upgrade: no switchable hub, so that row is `pending manual`; the steps are in the results.
+  An unplanned power cut on 2026-12-03, with no upgrade under way, left the confirmed 0.1.1 booting as before.
+- Earlier sessions (2026-12-02, and 2026-12-03 on the checkout before the rebase) are listed in the results,
+  failures included.
 
 ### Task 13: Milestone 4 — CPU vs Neutron NPU [board]
 

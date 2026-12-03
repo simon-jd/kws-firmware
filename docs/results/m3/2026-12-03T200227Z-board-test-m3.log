@@ -1,0 +1,73 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: <checkout>
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 25 items / 20 deselected / 5 selected
+
+tests/board/test_m3_upgrade.py ....F                                     [100%]
+
+=================================== FAILURES ===================================
+____________________________ test_reset_during_swap ____________________________
+
+ctx = <conftest.Ctx object at 0x798567056ab0>
+boot = <function boot.<locals>._boot at 0x7985659e19e0>
+log_path = PosixPath('<log-dir>/2026-12-03T200227Z-test_reset_during_swap.log')
+
+    @pytest.mark.board_only
+    def test_reset_during_swap(ctx, boot, log_path):
+        """A probe reset while MCUboot swaps a test image in: MCUboot resumes the swap, the new image runs its
+        self-test and confirms itself."""
+        nxt = _image(ctx, "frdm-mcuboot-next")
+        ctx.target.flashed = None
+        try:
+>           con = boot()
+                  ^^^^^^
+
+tests/board/test_m3_upgrade.py:271: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+tests/board/conftest.py:190: in _boot
+    con = ctx.target.boot(log_path, build_dir, **kw)
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+tests/board/kwsboard.py:660: in boot
+    self.flash(want, clip=self.clip_pending)  # the runner resets the target after programming
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <kwsboard.BoardTarget object at 0x798567056b40>
+build_dir = PosixPath('<checkout>/build/app-frdm-mcuboot')
+clip = False
+
+    def flash(self, build_dir: Path, clip: bool = False) -> None:
+        args = ["bash", "scripts/flash.sh", "-r", self.runner]
+        if clip:
+            args.append("--clip")
+        args.append(str(build_dir))
+        self.flash_notes = []
+        r = subprocess.run(args, cwd=ROOT, capture_output=True, text=True, timeout=600)
+        try:
+            self.flash_notes = flash_log_notes(Path(self.flash_log).read_text(errors="replace"))
+        except OSError as e:
+            self.flash_notes = [f"no flash log: {e}"]
+        if r.returncode != 0:
+>           raise RuntimeError(f"flash failed ({' '.join(args)}):\n{r.stdout[-2000:]}{r.stderr[-2000:]}")
+E           RuntimeError: flash failed (bash scripts/flash.sh -r pyocd <checkout>/build/app-frdm-mcuboot):
+E           flash FAILED (pyocd): tail of build/logs/flash.log:
+E           0001494 I Loading <checkout>/build/app-frdm-mcuboot/mcuboot/zephyr/zephyr.bin at 0x10000000 [load_cmd]
+E           0001495 I Erasing... [loader]
+E           [---|---|---|---|---|---|---|---|---|----]
+E           [========================================]
+E           0001562 I Programming... [loader]
+E           [---|---|---|---|---|---|---|---|---|----]
+E           [========================================]
+E           0002961 I Erased 57344 bytes (7 sectors), programmed 51712 bytes (101 pages), identical 0 bytes (0 pages) at 34.44 kB/s [loader]
+E           -- west flash: using runner pyocd
+E           Flashing file: <checkout>/build/app-frdm-mcuboot/app/zephyr/zephyr.signed.bin
+E           0001716 I Loading <checkout>/build/app-frdm-mcuboot/app/zephyr/zephyr.signed.bin at 0x10014000 [load_cmd]
+E           0001720 I Erasing... [loader]
+E           [---|---|---|---|---|---|---|---|---|----]
+E           [0006756 C flash init timed out [__main__]
+E           FATAL ERROR: command exited with status 1: pyocd flash -e sector -a 0x10014000 -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware <checkout>/build/app-frdm-mcuboot/app/zephyr/zephyr.signed.bin
+
+tests/board/kwsboard.py:607: RuntimeError
+=========== 1 failed, 4 passed, 20 deselected in 1116.33s (0:18:36) ============
