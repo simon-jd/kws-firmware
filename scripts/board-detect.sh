@@ -72,8 +72,8 @@ list_probes() {
 # Select the probe for the same VCOM that the other board scripts will use.
 # With no selected port or USB serial, prefer a ready board to an n/a row.
 select_probe() {
-  local id state matched="" other_target=""
-  kind="" uid="" probe=""
+  local id state matched=""
+  kind="" uid="" probe="" other_target=""
   for id in "${probe_ids[@]}"; do
     state=${probe_types[$id]}
     if [[ -n "$probe_serial" && "$id" != "$probe_serial" ]] ||
@@ -115,19 +115,24 @@ read_usb_properties() {
   done < <(udevadm info --query=property --name="$1" 2>/dev/null)
 }
 
-# Match the selected VCOM to the current USB node, using both parent paths
-# when available. The sole MCU-Link is the fallback when no serial is known.
-vcom_matches_node() {
-  [[ -e "$tty" ]] || return 1
+# Relate the selected VCOM to one USB node: 0 same device, 1 different device,
+# 2 undecided. Parent paths decide first, then serials, then board models.
+vcom_relation() {
+  local devpath=${usb_paths[$1]} serial=${usb_uids[$1]} model=${usb_models[$1]}
   if [[ -n "$devpath" && -n "$tty_devpath" ]]; then
-    [[ "$tty_devpath" == "$devpath/"* ]]
-  elif [[ -z "$serial" ]]; then
-    (( link_count == 1 ))
-  elif [[ -n "$vcom_serial" ]]; then
-    [[ "$vcom_serial" == "$serial" ]]
-  else
-    [[ "$vcom_by_id" == *_"$serial" ]]
+    [[ "$tty_devpath" == "$devpath/"* ]] && return 0
+    return 1
+  elif [[ -n "$serial" ]]; then
+    if [[ -n "$vcom_serial" ]]; then
+      [[ "$vcom_serial" == "$serial" ]] && return 0
+    else
+      [[ "$vcom_by_id" == *_"$serial" ]] && return 0
+    fi
+    return 1
+  elif [[ $model != unknown && $vcom_model != unknown && $model != "$vcom_model" ]]; then
+    return 1
   fi
+  return 2
 }
 
 absent() {
@@ -182,10 +187,16 @@ fi
 mapfile -t links < <(awk '$1 == "Bus" && $3 == "Device" && $5 == "ID" &&
     ($6 == "1fc9:0143" || tolower($0) ~ /mcu-link/)' <<< "$usb")
 link_count=${#links[@]}
-candidates=()
-declare -A usb_rows usb_uids usb_models
-tty_parent=""
+link_nodes=()
+declare -A usb_rows usb_uids usb_models usb_paths
 target_model='(^|[^[:alnum:]])frdm-mcxn947([^[:alnum:]]|$)'
+model_of() {
+  if [[ $1 =~ $target_model ]]; then echo target
+  elif [[ $1 == *frdm-* ]]; then echo foreign
+  else echo unknown
+  fi
+}
+vcom_model=$(model_of "${vcom,,}")
 for line in "${links[@]}"; do
   read -r _ bus _ dev _ _ description <<< "$line"
   node=/dev/bus/usb/$bus/${dev%:}
@@ -194,22 +205,45 @@ for line in "${links[@]}"; do
     [[ ! -r "/sys$devpath/product" ]] || IFS= read -r product < "/sys$devpath/product"
     [[ ! -r "/sys$devpath/serial" ]] || IFS= read -r serial < "/sys$devpath/serial"
   fi
-  model="${product,,} ${description,,}"
-  if vcom_matches_node; then
-    tty_parent=$node
-    if [[ $model != *frdm-* ]]; then model+=" ${vcom,,}"; fi
-    serial=${serial:-$vcom_serial}
-  fi
-  if [[ $model =~ $target_model ]]; then
-    usb_models[$node]=target
-  elif [[ $model == *frdm-* ]]; then
-    continue
-  else
-    usb_models[$node]=unknown
-  fi
-  candidates+=("$node")
+  link_nodes+=("$node")
   usb_rows[$node]=$line
   usb_uids[$node]=$serial
+  usb_paths[$node]=$devpath
+  usb_models[$node]=$(model_of "${product,,} ${description,,}")
+done
+
+# Attach the selected VCOM to the one MCU-Link it can belong to. A node whose
+# serial, parent path or board model differs is ruled out, so a recognised
+# second kit does not hide the target's VCOM identity.
+tty_parent=""
+if [[ -e "$tty" ]]; then
+  matched_nodes=()
+  undecided_nodes=()
+  for node in "${link_nodes[@]}"; do
+    vcom_relation "$node"
+    case $? in
+      0) matched_nodes+=("$node") ;;
+      2) undecided_nodes+=("$node") ;;
+    esac
+  done
+  if (( ${#matched_nodes[@]} )); then
+    tty_parent=${matched_nodes[-1]}
+  elif (( ${#undecided_nodes[@]} == 1 )); then
+    tty_parent=${undecided_nodes[0]}
+  fi
+fi
+if [[ -n "$tty_parent" ]]; then
+  if [[ ${usb_models[$tty_parent]} == unknown ]]; then usb_models[$tty_parent]=$vcom_model; fi
+  usb_uids[$tty_parent]=${usb_uids[$tty_parent]:-$vcom_serial}
+fi
+# A selected port named for, or attached to, another kit is never the target's.
+vcom_foreign=0
+if [[ $vcom_model == foreign || ( -n "$tty_parent" && ${usb_models[$tty_parent]} == foreign ) ]]; then
+  vcom_foreign=1
+fi
+candidates=()
+for node in "${link_nodes[@]}"; do
+  [[ ${usb_models[$node]} == foreign ]] || candidates+=("$node")
 done
 
 absent_reason="no FRDM-MCXN947 MCU-Link in lsusb -d 1fc9:"
@@ -228,7 +262,9 @@ for node in "${candidates[@]}"; do
     confirmed=1
   elif [[ -n "$serial" ]]; then
     case ${probe_types[$serial]:-} in
-      other) continue ;;
+      other)
+        if [[ "$node" == "$tty_parent" ]]; then vcom_foreign=1; fi
+        continue ;;
       ready|check|fault) confirmed=1 ;;
     esac
   elif (( all_foreign )); then
@@ -245,6 +281,16 @@ elif [[ -z "$vcom_path" ]] && (( ${#nodes[@]} == 1 )); then
   probe_serial=${usb_uids[${nodes[0]}]}
 fi
 select_probe
+if (( vcom_foreign )); then
+  # Keep a listed target probe; otherwise name the target by its USB serial.
+  case $kind in
+    ready|check|fault) ;;
+    *)
+      uid=$other_target
+      if [[ -z "$uid" ]] && (( ${#nodes[@]} == 1 )); then uid=${usb_uids[${nodes[0]}]}; fi ;;
+  esac
+  kind=mismatch
+fi
 echo "BOARD: present"
 for node in "${nodes[@]}"; do printf '  %s\n' "${usb_rows[$node]}"; done
 
@@ -351,9 +397,9 @@ if (( list_rc == 0 )); then
       sed 's/^/  /' <<< "$probes"
       hint=$connection_hint ;;
     mismatch)
-      echo "PROBE: FRDM-MCXN947 MCU-Link UID $uid"
+      echo "PROBE: FRDM-MCXN947 MCU-Link${uid:+ UID $uid}"
       sed 's/^/  /' <<< "$probes"
-      hint="Selected VCOM $tty (${vcom_serial:-$vcom}) belongs to another MCU-Link. Disconnect that board so the FRDM-MCXN947 VCOM ($uid) is selected, then retry." ;;
+      hint="Selected VCOM $tty (${vcom_serial:-$vcom}) belongs to another MCU-Link. Disconnect that board so the FRDM-MCXN947 VCOM${uid:+ ($uid)} is selected, then retry." ;;
     unmatched)
       echo "PROBE: FRDM-MCXN947 MCU-Link UID $uid"
       sed 's/^/  /' <<< "$probes"

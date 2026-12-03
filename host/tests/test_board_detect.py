@@ -591,3 +591,58 @@ def test_debug_output_on_stderr_cannot_supply_a_usb_device(tmp_path):
     r = _detect(tmp_path, usb="", usb_error=LIBUSB_DEBUG_LOG + "\n" + LSUSB)
     assert r.returncode == 2 and r.stdout.startswith("BOARD: absent"), r.stdout
     assert not (tmp_path / "pyocd-called").exists()
+
+
+@pytest.mark.parametrize("foreign_source", ["lsusb", "usb-product", "probe-uid"])
+@pytest.mark.parametrize("target_first", [True, False])
+def test_denied_target_with_identifiable_foreign_peer(tmp_path, foreign_source, target_first):
+    devices = []
+    peer = OTHER_USB if foreign_source == "lsusb" else GENERIC_PEER
+    if foreign_source != "lsusb":
+        product = "MCU-LINK FRDM-MCXN236" if foreign_source == "usb-product" else "MCU-Link"
+        devices = [("998", product, "OTHER-UID")]
+    rows = (GENERIC_LINK, peer) if target_first else (peer, GENERIC_LINK)
+    error = "[Errno 13] Permission denied"
+    r = _detect(tmp_path, usb="\n".join(rows), access="r", usb_products=devices, property_rc=1,
+                probes=f"{error}\n{FOREIGN_PROBE}")
+    assert r.returncode == 3 and error in r.stdout, r.stdout
+    assert "USB: /dev/bus/usb/999/999 NOT writable" in r.stdout
+    assert "install this udev rule" in _hint(r.stdout)[0] and all(rule in r.stdout for rule in RULES)
+
+
+def test_named_target_port_does_not_identify_one_of_two_unknown_usb_nodes(tmp_path):
+    r = _detect(tmp_path, usb=f"{GENERIC_LINK}\n{GENERIC_PEER}", access="r", property_rc=1,
+                probes="No available debug probes are connected")
+    assert r.returncode == 3 and "READY" not in r.stdout, r.stdout
+    assert "install this udev rule" not in r.stdout
+
+
+@pytest.mark.parametrize("foreign_port", [OTHER_VCOM, GENERIC_OTHER_PORT])
+@pytest.mark.parametrize("foreign_listed", [True, False])
+def test_selected_foreign_usb_parent_is_reported_even_if_probe_is_denied(tmp_path, foreign_port, foreign_listed):
+    probes = TWO_PROBES if foreign_listed else f"[Errno 13] Permission denied\n{PROBES}"
+    r = _detect(tmp_path, usb=f"{LSUSB}\n{GENERIC_PEER}", other_access="rw" if foreign_listed else "r",
+                usb_products=[("999", TARGET, "FAKEUID0"), ("998", "MCU-Link FRDM-MCXN236", "OTHER-UID")],
+                vcom_names=(foreign_port,), vcom_serial="OTHER-UID", vcom_usb="998", probes=probes)
+    assert r.returncode == 3 and "READY" not in r.stdout, r.stdout
+    assert all(word in _hint(r.stdout)[0] for word in ("VCOM", "OTHER-UID", "Disconnect", "FAKEUID0"))
+    assert "no probe ready" not in r.stdout and "install this udev rule" not in r.stdout
+    assert all(line in r.stdout for line in probes.splitlines())
+
+
+def test_foreign_port_name_identifies_mismatch_without_properties_or_foreign_probe(tmp_path):
+    r = _detect(tmp_path, usb=f"{LSUSB}\n{OTHER_USB}", vcom_names=(OTHER_VCOM, TARGET_VCOM),
+                other_access="r", property_rc=1, probes=PROBES)
+    assert r.returncode == 3, r.stdout
+    assert all(word in _hint(r.stdout)[0] for word in ("OTHER-UID", "another MCU-Link", "FAKEUID0", "Disconnect"))
+
+
+@pytest.mark.parametrize("products,named", [([("999", TARGET, "FAKEUID0")], True), ([], False)])
+def test_foreign_port_is_reported_when_the_target_probe_is_not_listed(tmp_path, products, named):
+    r = _detect(tmp_path, usb=f"{LSUSB}\n{OTHER_USB}", vcom_names=(OTHER_VCOM,), usb_products=products,
+                property_rc=1, probes="No available debug probes are connected")
+    assert r.returncode == 3 and "READY" not in r.stdout, r.stdout
+    hint = _hint(r.stdout)[0]
+    assert "another MCU-Link" in hint and "Disconnect" in hint and "()" not in hint, r.stdout
+    assert ("FAKEUID0" in hint) == named
+    assert "No available debug probes are connected" in r.stdout and "udev" not in r.stdout
