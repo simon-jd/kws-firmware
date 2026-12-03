@@ -284,8 +284,9 @@ static void run_window(uint32_t seq, uint32_t t_rx)
 	}
 	t1 = k_cycle_get_64();
 #if IS_ENABLED(CONFIG_KWS_STAGE_TIMING)
-	/* Invoke only. The inject sleep below moves t1 (and so inf_us) and is
-	 * not part of t_inf. The arg-max runs after that.
+	/* kws_infer_run only: Invoke plus the input and output copies. The
+	 * inject sleep below moves t1 (and so inf_us) and is not part of
+	 * t_inf. The arg-max runs after that.
 	 */
 	stage_inf += t1 - t0;
 #endif
