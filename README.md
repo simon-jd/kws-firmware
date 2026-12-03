@@ -3,7 +3,12 @@
 Continuous keyword spotting firmware for the NXP FRDM-MCXN947 (Cortex-M33, Zephyr). 10 ms audio frames, replayed by
 a timer from a clip in flash or streamed from a host over USB CDC ACM or the debug UART, go through a fixed-slot
 ring into an MFCC front end. Every 100 ms an INT8 DS-CNN (TFLM + CMSIS-NN) runs on the newest 1 s window unless
-the scheduler skips it to clear a backlog.
+the scheduler skips it to clear a backlog. When missing input frames span several 100 ms boundaries, only the newest
+window can still run; the older ones are counted as skipped too.
+
+This project implements the frame ring and its overload accounting, the window scheduler, the stream wire format,
+the upgrade self-test, the MFCC front end and the trained INT8 model. It reuses Zephyr (kernel, drivers, USB stack,
+shell, mcumgr), MCUboot and TensorFlow Lite Micro with CMSIS-NN. [Designed here](#designed-here) · [Reused](#reused)
 
 ## On the FRDM-MCXN947
 
@@ -68,6 +73,9 @@ the same KWS model and clip on CPU and Neutron also requires NXP's `neutron-conv
 The converter is missing on the build host, so the KWS firmware has no NPU image or measured speedup. [Milestone plan](docs/plan.md)
 
 ## Build and test
+
+On an x86-64 Linux host with git, curl, uv, CMake and Ninja, `scripts/setup-tools.sh` installs the rest without
+sudo, at the versions in `docs/versions.md`.
 
 ```bash
 bash scripts/setup-tools.sh          # once: west workspace, Zephyr SDK, host Python environment
