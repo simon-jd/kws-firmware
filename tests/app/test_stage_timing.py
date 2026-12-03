@@ -254,8 +254,8 @@ def test_stage_timing(console):
 
         # t_inf matches the sum of inf_us on the R lines of windows run since
         # the reset, up to the R line that precedes this S line. inject is 0,
-        # so inf_us is the Invoke time. Flooring each window against flooring
-        # the total is within 1 us per window.
+        # so inf_us is the kws_infer_run time, as t_inf is. Flooring each
+        # window against flooring the total is within 1 us per window.
         periodic_ids = {id(s) for s in periodic}
         for index, (kind, s) in enumerate(log.events):
             if kind != "S" or id(s) not in periodic_ids:
