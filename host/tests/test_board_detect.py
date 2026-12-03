@@ -30,10 +30,17 @@ def _exe(path: Path, body: str) -> None:
     path.chmod(path.stat().st_mode | stat.S_IXUSR)
 
 
+STREAM_NAME = "usb-Zephyr_Project_kws-firmware_stream_FAKESERIAL-if00"
+STREAM_NODE = "/dev/ttyACM9"
+STREAM_RULE = ('SUBSYSTEM=="tty", ATTRS{idVendor}=="2fe3", ATTRS{idProduct}=="0004", '
+               'MODE="0660", GROUP="plugdev", TAG+="uaccess"')
+
+
 def _detect(tmp_path, groups="kwsuser users", *, usb=LSUSB, access="rw", probes=PROBES, probe_rc=0,
             vcom_exists=True, vcom_serial="", vcom_names=(TARGET_VCOM,), property_rc=0,
             query_rc=0, query_output="Unique ID:    FAKEUID0", other_access="rw",
-            usb_products=(), vcom_usb=None, usb_rc=0, usb_error=""):
+            usb_products=(), vcom_usb=None, usb_rc=0, usb_error="",
+            stream_name=None, stream_access="rw", stream_exists=True):
     # Run the real entry point with stand-ins for the host's commands and device nodes.
     scripts = tmp_path / "scripts"
     (scripts / "lib").mkdir(parents=True)
@@ -84,7 +91,17 @@ udevadm() {
   if [[ -n "$FAKE_SERIAL" ]]; then echo "ID_SERIAL_SHORT=$FAKE_SERIAL"; fi
 }
 id() { [[ "$*" == '-nG' ]] && echo "$FAKE_GROUPS"; }
-ls() { [[ "$1" == /dev/serial/by-id/ ]]; }  # no stream port
+ls() {
+  [[ "$1" == /dev/serial/by-id/ ]] || return 1
+  if [[ -n "$FAKE_STREAM" ]]; then echo "$FAKE_STREAM"; fi
+}
+readlink() {
+  if [[ "$1" == -f && -n "$FAKE_STREAM" && "$2" == "/dev/serial/by-id/$FAKE_STREAM" ]]; then
+    echo /dev/ttyACM9
+    return 0
+  fi
+  command readlink "$@"
+}
 # Model access(2) even when the tests run as root. All other predicates use bash's builtin.
 function [ {
   if [[ "${2-}" == /dev/bus/usb/999/999 || "${2-}" == /dev/bus/usb/999/998 ]]; then
@@ -94,6 +111,12 @@ function [ {
       -e) [[ -n "$mode" ]]; return ;;
       -r) [[ "$mode" == *r* ]]; return ;;
       -w) [[ "$mode" == *w* ]]; return ;;
+    esac
+  elif [[ "${2-}" == /dev/ttyACM9 ]]; then
+    case "$1" in
+      -e) [[ "$FAKE_STREAM_EXISTS" == 1 ]]; return ;;
+      -r) [[ "$FAKE_STREAM_EXISTS" == 1 && "$FAKE_STREAM_ACCESS" == *r* ]]; return ;;
+      -w) [[ "$FAKE_STREAM_EXISTS" == 1 && "$FAKE_STREAM_ACCESS" == *w* ]]; return ;;
     esac
   fi
   builtin [ "$@"
@@ -124,7 +147,9 @@ esac
                FAKE_GROUPS=groups, FAKE_ACCESS=access, FAKE_PROBES=probes, FAKE_RC=str(probe_rc),
                FAKE_SERIAL=vcom_serial, FAKE_CALL=str(tmp_path / "pyocd-called"),
                FAKE_QUERY_ARGS=str(tmp_path / "query-args"), FAKE_QUERY_OUTPUT=query_output,
-               FAKE_QUERY_RC=str(query_rc))
+               FAKE_QUERY_RC=str(query_rc), FAKE_STREAM=stream_name or "",
+               FAKE_STREAM_ACCESS=stream_access,
+               FAKE_STREAM_EXISTS="1" if stream_exists else "0")
     return subprocess.run(["bash", str(entry)], capture_output=True, text=True, env=env, timeout=120)
 
 
@@ -646,3 +671,75 @@ def test_foreign_port_is_reported_when_the_target_probe_is_not_listed(tmp_path, 
     assert "another MCU-Link" in hint and "Disconnect" in hint and "()" not in hint, r.stdout
     assert ("FAKEUID0" in hint) == named
     assert "No available debug probes are connected" in r.stdout and "udev" not in r.stdout
+
+
+def _stream_rule_line(out: str) -> str:
+    lines = [line.strip() for line in out.splitlines() if "2fe3" in line]
+    assert lines == [f"echo '{STREAM_RULE}' | sudo tee /etc/udev/rules.d/51-kws-firmware-stream.rules"], out
+    return lines[0]
+
+
+def test_accessible_stream_port_stays_ready(tmp_path):
+    r = _detect(tmp_path, stream_name=STREAM_NAME)
+    assert r.returncode == 0, r.stdout
+    assert f"STREAM: {STREAM_NODE} ({STREAM_NAME})" in r.stdout.splitlines()
+    assert r.stdout.splitlines()[-1] == "READY"
+    assert "NOT accessible" not in r.stdout and "udev" not in r.stdout
+
+
+@pytest.mark.parametrize("access", ["r", ""], ids=["read-only", "no-access"])
+def test_inaccessible_stream_port_is_blocked(tmp_path, access):
+    r = _detect(tmp_path, stream_name=STREAM_NAME, stream_access=access)
+    assert r.returncode == 3, r.stdout
+    assert f"STREAM: {STREAM_NODE} NOT accessible ({STREAM_NAME})" in r.stdout.splitlines()
+    _stream_rule_line(r.stdout)
+    assert any("udevadm control --reload-rules" in line and "udevadm trigger" in line
+               for line in r.stdout.splitlines())
+    assert "READY" not in r.stdout and "dialout" not in r.stdout
+    assert "50-nxp-mcu-link.rules" not in r.stdout
+
+
+def test_inaccessible_stream_skips_usermod_when_already_in_plugdev(tmp_path):
+    r = _detect(tmp_path, "kwsuser adm plugdev users", stream_name=STREAM_NAME, stream_access="r")
+    assert r.returncode == 3, r.stdout
+    assert not [line for line in r.stdout.splitlines() if "usermod" in line], r.stdout
+    assert any("already in plugdev" in line for line in r.stdout.splitlines())
+
+
+def test_inaccessible_stream_adds_plugdev_when_missing(tmp_path):
+    r = _detect(tmp_path, "kwsuser users", stream_name=STREAM_NAME, stream_access="")
+    assert r.returncode == 3, r.stdout
+    usermod = [line for line in r.stdout.splitlines() if 'sudo usermod -aG plugdev "$USER"' in line]
+    assert len(usermod) == 1, r.stdout
+
+
+def test_stream_by_id_with_missing_node_does_not_block(tmp_path):
+    r = _detect(tmp_path, stream_name=STREAM_NAME, stream_exists=False)
+    assert r.returncode == 0, r.stdout
+    assert f"STREAM: {STREAM_NAME} missing" in r.stdout.splitlines()
+    assert f"STREAM: {STREAM_NODE}" not in r.stdout
+    assert r.stdout.splitlines()[-1] == "READY"
+    assert "udev" not in r.stdout
+
+
+def test_nxp_and_stream_rules_both_print_when_both_blocked(tmp_path):
+    r = _detect(tmp_path, access="r", stream_name=STREAM_NAME, stream_access="")
+    assert r.returncode == 3, r.stdout
+    assert r.stdout.index("50-nxp-mcu-link.rules") < r.stdout.index("51-kws-firmware-stream.rules")
+    assert all(rule in r.stdout for rule in RULES)
+    _stream_rule_line(r.stdout)
+    assert "READY" not in r.stdout
+    usermod = [line for line in r.stdout.splitlines() if "usermod" in line]
+    assert len(usermod) == 1, r.stdout  # one plugdev note for both rules
+
+
+def test_list_failure_still_prints_the_stream_rule(tmp_path):
+    output = "USB backend initialization failed\nSee backend diagnostic above"
+    r = _detect(tmp_path, probes=output, probe_rc=7, stream_name=STREAM_NAME, stream_access="r")
+    assert r.returncode == 3, r.stdout
+    assert all(line in r.stdout for line in output.splitlines())
+    hint = "BLOCKED: Check the pyocd installation and USB backend, then retry:"
+    assert hint in r.stdout
+    assert r.stdout.index(STREAM_RULE) < r.stdout.index(hint)
+    _stream_rule_line(r.stdout)
+    assert "READY" not in r.stdout and "dialout" not in r.stdout
