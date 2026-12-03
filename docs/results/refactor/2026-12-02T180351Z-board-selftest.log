@@ -1,0 +1,22 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: .
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 22 items
+
+tests/board/test_m0_boot.py ..ss                                         [ 18%]
+tests/board/test_m1_input.py ....ss                                      [ 45%]
+tests/board/test_m2_realtime.py ........                                 [ 81%]
+tests/board/test_m3_upgrade.py .s                                        [ 90%]
+tests/board/test_m4_cpu.py .                                             [ 95%]
+tests/board/test_m4_npu.py s                                             [100%]
+
+=========================== short test summary info ============================
+SKIPPED [1] tests/board/test_m0_boot.py:54: needs the real board (QEMU self-test)
+SKIPPED [1] tests/board/test_m0_boot.py:68: needs the real board (QEMU self-test)
+SKIPPED [1] tests/board/test_m1_input.py:295: QEMU idle is one cycle-counter wrap (about 172 s); set KWS_SELFTEST_SLOW=1 to run
+SKIPPED [1] tests/board/test_m1_input.py:349: needs the real board (QEMU self-test)
+SKIPPED [1] tests/board/test_m3_upgrade.py:80: needs the real board (QEMU self-test)
+SKIPPED [1] tests/board/test_m4_npu.py:26: needs the real board (QEMU self-test)
+================== 16 passed, 6 skipped in 158.47s (0:02:38) ===================

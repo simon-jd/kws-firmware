@@ -1,0 +1,27 @@
+# 2026-12-02T18:03:51Z wt=. head=6fc098b013017066d960ba1115870cd2c7a17f6d branch=HEAD dirty=0
+== ci.sh fast
+305 passed in 22.72s
+INFO    - 12 of 12 executed test configurations passed (100.00%), 0 built (not run), 0 failed, 0 errored, with no warnings in 26.27 seconds.
+INFO    - 74 of 74 executed test cases passed (100.00%) on 2 out of total 1784 platforms (0.11%).
+   (50 s)
+== ci.sh twister
+INFO    - 16 of 20 executed test configurations passed (80.00%), 4 built (not run), 0 failed, 0 errored, with no warnings in 190.76 seconds.
+INFO    - 82 of 82 executed test cases passed (100.00%) on 2 out of total 1784 platforms (0.11%).
+   (192 s)
+== ci.sh ml
+47 passed, 1 skipped, 1 warning in 19.55s
+   (21 s)
+== ci.sh board-selftest run 1 (load 63.19 43.33 25.84)
+================== 16 passed, 6 skipped in 158.47s (0:02:38) ===================
+   (241 s)
+build qemu-m33 OK
+build qemu-m33-stream OK
+build frdm OK
+build frdm-stream OK
+build frdm-stream-vcom OK
+build frdm-mcuboot OK
+build frdm-mcuboot-next OK
+build frdm-mcuboot-fault OK
+# end 2026-12-02T18:19:05Z dirty=0
+regress rc=0
+wt-regress rc=0

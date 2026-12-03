@@ -1,0 +1,20 @@
+INFO    - Using Ninja..
+INFO    - Zephyr version: 41d10b597304
+INFO    - Using 'zephyr/gnu' toolchain variant.
+INFO    - Building initial testsuite list...
+INFO    - Built testsuite list in 0.00 seconds
+INFO    - Writing JSON report build/twister-ci/testplan.json
+INFO    - JOBS: 32
+INFO    - Adding tasks to the queue...
+INFO    - Added initial list of jobs to queue
+INFO    - Total complete:    1/  20   5%  built (not run):    0, filtered:   22, failed:    0, error:    0INFO    - Total complete:    2/  20  10%  built (not run):    0, filtered:   22, failed:    0, error:    0INFO    - Total complete:    3/  20  15%  built (not run):    0, filtered:   22, failed:    0, error:    0INFO    - Total complete:    4/  20  20%  built (not run):    0, filtered:   22, failed:    0, error:    0INFO    - Total complete:    5/  20  25%  built (not run):    0, filtered:   22, failed:    0, error:    0INFO    - Total complete:    6/  20  30%  built (not run):    0, filtered:   22, failed:    0, error:    0INFO    - Total complete:    7/  20  35%  built (not run):    0, filtered:   22, failed:    0, error:    0INFO    - Total complete:    8/  20  40%  built (not run):    0, filtered:   22, failed:    0, error:    0INFO    - Total complete:    9/  20  45%  built (not run):    0, filtered:   22, failed:    0, error:    0INFO    - Total complete:   10/  20  50%  built (not run):    0, filtered:   22, failed:    0, error:    0INFO    - Total complete:   11/  20  55%  built (not run):    0, filtered:   22, failed:    0, error:    0INFO    - Total complete:   12/  20  60%  built (not run):    0, filtered:   22, failed:    0, error:    0INFO    - Total complete:   13/  20  65%  built (not run):    1, filtered:   22, failed:    0, error:    0INFO    - Total complete:   14/  20  70%  built (not run):    2, filtered:   22, failed:    0, error:    0INFO    - Total complete:   15/  20  75%  built (not run):    3, filtered:   22, failed:    0, error:    0INFO    - Total complete:   16/  20  80%  built (not run):    4, filtered:   22, failed:    0, error:    0INFO    - Total complete:   17/  20  85%  built (not run):    4, filtered:   22, failed:    0, error:    0INFO    - Total complete:   18/  20  90%  built (not run):    4, filtered:   22, failed:    0, error:    0INFO    - Total complete:   19/  20  95%  built (not run):    4, filtered:   22, failed:    0, error:    0INFO    - Total complete:   20/  20  100%  built (not run):    4, filtered:   22, failed:    0, error:    0
+INFO    - 14 test scenarios (42 configurations) selected, 22 configurations filtered (22 by static filter, 0 at runtime).
+INFO    - 16 of 20 executed test configurations passed (80.00%), 4 built (not run), 0 failed, 0 errored, with no warnings in 190.76 seconds.
+INFO    - 82 of 82 executed test cases passed (100.00%) on 2 out of total 1784 platforms (0.11%).
+INFO    - 4 selected test cases not executed: 4 not run (built only).
+INFO    - 16 test configurations executed on platforms, 4 test configurations were only built.
+INFO    - Saving reports...
+INFO    - Writing JSON report ./build/twister-ci/twister.json
+INFO    - Writing xunit report ./build/twister-ci/twister.xml...
+INFO    - Writing xunit report ./build/twister-ci/twister_report.xml...
+INFO    - Run completed

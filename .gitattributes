@@ -1,2 +1,4 @@
 # Board logs keep raw device output, which can include NUL bytes after a reset; diff them as text.
 docs/results/**/*.log diff
+# Twister's progress meter ends its line with a carriage return; the regression logs keep it.
+docs/results/refactor/*.log whitespace=cr-at-eol
