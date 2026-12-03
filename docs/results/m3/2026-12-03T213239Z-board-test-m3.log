@@ -1,0 +1,10 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: <checkout>
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 26 items / 21 deselected / 5 selected
+
+tests/board/test_m3_upgrade.py .....                                     [100%]
+
+================ 5 passed, 21 deselected in 1308.70s (0:21:48) =================

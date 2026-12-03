@@ -1,14 +1,16 @@
 """scripts/smp.sh upgrade marks the uploaded image for test before it resets.
 
-smpmgr upload writes the file into the secondary slot and does not mark it pending.
+The upload (scripts/smp_upload.py) writes the file into the secondary slot and does not mark it pending.
 The script uploads, writes that image's hash for test (no --confirm), reads the state
 back, and resets only when the block for that hash says pending. A stand-in for
 smpmgr records every call. The test sets KWS_PORT, so no serial device is opened.
 """
 
+import fcntl
 import os
 import shlex
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -121,7 +123,7 @@ def _calls(log: Path) -> list[list[str]]:
 def _parse(argv: list[str]) -> tuple[list[str], dict[str, str]]:
     """Drop the program path and the global options. Flags such as --confirm stay as keys."""
     args = list(argv)
-    if args and not args[0].startswith("-") and args[0] not in {"image", "os", "upgrade"}:
+    if args and not args[0].startswith("-") and args[0] not in {"image", "os", "upgrade", "smp_upload"}:
         args = args[1:]
     pos: list[str] = []
     opts: dict[str, str] = {}
@@ -140,6 +142,18 @@ def _parse(argv: list[str]) -> tuple[list[str], dict[str, str]]:
     return pos, opts
 
 
+# Stand-in for scripts/smp_upload.py: records its arguments in the same log, as `smp_upload <args>`.
+_FAKE_UPLOAD = r"""#!/usr/bin/env python3
+import os
+import shlex
+import sys
+from pathlib import Path
+
+with Path(os.environ["SMP_FAKE_LOG"]).open("a", encoding="utf-8") as fh:
+    fh.write(shlex.join(["smp_upload", *sys.argv[1:]]) + "\n")
+"""
+
+
 def _run(tmp_path: Path, args: list[str], state: str, fake: str = _FAKE):
     script = fake
     fake = tmp_path / "smpmgr"
@@ -153,6 +167,10 @@ def _run(tmp_path: Path, args: list[str], state: str, fake: str = _FAKE):
     env = os.environ.copy()
     env["KWS_PORT"] = str(port)
     env["KWS_SMPMGR"] = str(fake)
+    uploader = tmp_path / "smp_upload"
+    uploader.write_text(_FAKE_UPLOAD, encoding="utf-8")
+    uploader.chmod(0o755)
+    env["KWS_SMP_UPLOAD"] = str(uploader)
     env["SMP_FAKE_LOG"] = str(log)
     env["SMP_FAKE_STATE"] = str(state_path)
     env.pop("KWS_BAUD", None)
@@ -173,10 +191,11 @@ def _build(tmp_path: Path, digest: bytes | None = HASH) -> tuple[Path, Path]:
 def _assert_transport(calls, port):
     assert calls, "smpmgr was not called"
     for argv in calls:
-        _pos, opts = _parse(argv)
+        pos, opts = _parse(argv)
         assert opts["--port"] == port
         assert opts["--baudrate"] == "115200"
-        assert opts["--timeout"] == "10"
+        # smp_upload.py's timeout is per reply, after which it resends; smpmgr's ends the command.
+        assert opts["--timeout"] == ("2" if pos[:1] == ["smp_upload"] else "10")
         assert opts["--logfile"] == "build/logs/smp.log"
         assert "--confirm" not in argv
 
@@ -192,7 +211,7 @@ def test_upgrade_uploads_marks_for_test_checks_pending_and_resets(tmp_path, layo
     result, calls, port = _run(tmp_path, ["upgrade", str(build)], _state(layout))
     pos = [_parse(argv)[0] for argv in calls]
     assert pos == [
-        ["image", "upload", str(image)],
+        ["smp_upload", str(image)],
         ["image", "state-write", HASH.hex()],
         ["image", "state-read"],
         ["os", "reset"],
@@ -217,7 +236,7 @@ def test_upgrade_does_not_reset_unless_the_uploaded_image_is_pending(tmp_path, s
     result, calls, port = _run(tmp_path, ["upgrade", str(build)], state)
     pos = [_parse(argv)[0] for argv in calls]
     assert pos == [
-        ["image", "upload", str(image)],
+        ["smp_upload", str(image)],
         ["image", "state-write", HASH.hex()],
         ["image", "state-read"],
     ], pos
@@ -327,3 +346,76 @@ def test_not_pending_prints_the_state_it_read(tmp_path):
     result, _calls, _port = _run(tmp_path, ["upgrade", str(build)], state)
     assert result.returncode != 0
     assert "pending=False" in result.stderr and HASH.hex().upper() in result.stderr, result.stderr
+
+
+# M3's interrupted-upgrade tests drive the steps of `upgrade` one at a time: `upload` alone (the probe resets the
+# board part way through it), `test` (mark for test and check pending, no reset: the reset comes from the test, so
+# that it can watch MCUboot's swap), and `erase` (slot 1, a flash operation on its own).
+def test_upload_only_uploads(tmp_path):
+    build, image = _build(tmp_path)
+    result, calls, port = _run(tmp_path, ["upload", str(build)], _state("multi"))
+    assert result.returncode == 0, result.stderr
+    assert [_parse(argv)[0] for argv in calls] == [["smp_upload", str(image)]]
+    _assert_transport(calls, port)
+
+
+def test_upload_needs_the_signed_image(tmp_path):
+    result, calls, _port = _run(tmp_path, ["upload", str(tmp_path / "missing")], _state("multi"))
+    assert result.returncode == 2
+    assert "zephyr.signed.bin missing" in result.stderr
+    assert calls == []
+
+
+def test_test_marks_for_test_checks_pending_and_does_not_reset(tmp_path):
+    build, _image = _build(tmp_path)
+    result, calls, port = _run(tmp_path, ["test", str(build)], _state("multi"))
+    assert result.returncode == 0, result.stderr
+    assert [_parse(argv)[0] for argv in calls] == [
+        ["image", "state-write", HASH.hex()],
+        ["image", "state-read"],
+    ]
+    _assert_transport(calls, port)
+
+
+def test_test_fails_when_the_image_is_not_pending(tmp_path):
+    build, _image = _build(tmp_path)
+    state = _state("multi", our_pending="False", other_pending="True")
+    result, calls, _port = _run(tmp_path, ["test", str(build)], state)
+    assert result.returncode != 0
+    assert f"smp: uploaded image {HASH.hex()} is not pending" in result.stderr
+    assert not any(_parse(argv)[0] == ["os", "reset"] for argv in calls)
+
+
+def test_erase_erases_slot_1(tmp_path):
+    result, calls, port = _run(tmp_path, ["erase"], _state("multi"))
+    assert result.returncode == 0, result.stderr
+    assert [_parse(argv)[0] for argv in calls] == [["image", "erase", "1"]]
+    _assert_transport(calls, port)
+
+
+def test_upload_timeout_releases_the_port(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ROOT / "tests" / "board"))
+    try:
+        from kwsboard import BoardTarget
+    finally:
+        sys.path.pop(0)
+
+    build, _ = _build(tmp_path)
+    fake_port = tmp_path / "locked-port"
+    uploader = tmp_path / "slow-upload"
+    uploader.write_text(
+        "#!/usr/bin/env python3\n"
+        "import fcntl, os, time\n"
+        "with open(os.environ['KWS_PORT'], 'w') as port:\n"
+        "    fcntl.flock(port, fcntl.LOCK_EX)\n"
+        "    port.write('opened'); port.flush()\n"
+        "    time.sleep(3)\n"
+    )
+    uploader.chmod(0o755)
+    monkeypatch.setenv("KWS_SMP_UPLOAD", str(uploader))
+    target = BoardTarget(str(fake_port), "pyocd", build, flash=False)
+    with pytest.raises(subprocess.TimeoutExpired):
+        target.smp("upload", str(build), timeout=1)
+    with fake_port.open() as port:
+        assert port.read() == "opened"
+        fcntl.flock(port, fcntl.LOCK_EX | fcntl.LOCK_NB)

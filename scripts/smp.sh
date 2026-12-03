@@ -5,8 +5,11 @@
 #                                             test (never --confirm), check it is pending, then reset.
 #                                             The new image confirms itself after its self-test.
 #   bash scripts/smp.sh reset
+#   bash scripts/smp.sh upload <build-dir>    only the upload step of upgrade (no state write, no reset)
+#   bash scripts/smp.sh test <build-dir>      only the test step: mark for test, check it is pending (no reset)
+#   bash scripts/smp.sh erase                 erase slot 1 (image erase 1)
 # Port: $KWS_PORT, or the first MCU-Link VCOM from scripts/lib/vcom.sh (any letter case).
-# smpmgr: $KWS_SMPMGR, or smpmgr on PATH. Log: build/logs/smp.log.
+# smpmgr: $KWS_SMPMGR, or smpmgr on PATH; the upload: scripts/smp_upload.py. Log: build/logs/smp.log.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . scripts/env.sh
@@ -68,26 +71,48 @@ fi
 [ -n "$port" ] || { echo "smp: no MCU-Link VCOM in /dev/serial/by-id (set KWS_PORT)" >&2; exit 2; }
 smp=("${KWS_SMPMGR:-smpmgr}" --port "$port" --baudrate "${KWS_BAUD:-115200}" --timeout 10 --logfile "$log")
 
+signed_image() {
+  img="${1:?build dir}/app/zephyr/zephyr.signed.bin"
+  [ -f "$img" ] || { echo "smp: $img missing (bash scripts/build.sh frdm-mcuboot-next)" >&2; exit 2; }
+}
+
+# The upload is scripts/smp_upload.py, not smpmgr's: it resends a request that gets no reply (some do while the
+# application prints on the same UART). $KWS_SMP_UPLOAD replaces it (the host tests).
+uploader=("$py" scripts/smp_upload.py)
+[ -n "${KWS_SMP_UPLOAD:-}" ] && uploader=("$KWS_SMP_UPLOAD")
+upload() {
+  echo "smp: upload $img"
+  # Keep the uploader in the calling process group so a harness timeout also releases the serial port.
+  timeout --foreground 900 "${uploader[@]}" --port "$port" --baudrate "${KWS_BAUD:-115200}" --timeout 2 --logfile "$log" "$img"
+}
+
+mark_for_test() {
+  local img_hash state
+  img_hash=$(image_hash "$img") || exit $?
+  echo "smp: state-write $img_hash"
+  # Test, not confirm: the image confirms itself after its self-test.
+  "${smp[@]}" image state-write "$img_hash"
+  echo "smp: state-read"
+  # smpmgr exits 0 when the device rejects the state write, so the read is the check.
+  # It prints with rich, which folds to the terminal width (COLUMNS) and colours under FORCE_COLOR
+  # even into a pipe: one wide line per image, no colour.
+  state=$(env -u FORCE_COLOR -u CLICOLOR_FORCE COLUMNS=1000 NO_COLOR=1 TERM=dumb "${smp[@]}" image state-read)
+  image_is_pending "$img_hash" "$state"
+}
+
 case "${1:-}" in
-  state) "${smp[@]}" image state-read ;;
+  state) env -u FORCE_COLOR -u CLICOLOR_FORCE COLUMNS=1000 NO_COLOR=1 TERM=dumb "${smp[@]}" image state-read ;;
   upgrade)
-    img="${2:?build dir}/app/zephyr/zephyr.signed.bin"
-    [ -f "$img" ] || { echo "smp: $img missing (bash scripts/build.sh frdm-mcuboot-next)" >&2; exit 2; }
-    img_hash=$(image_hash "$img") || exit $?
-    echo "smp: upload $img"
-    timeout 600 "${smp[@]}" image upload "$img"
-    echo "smp: state-write $img_hash"
-    # Test, not confirm: the image confirms itself after its self-test.
-    "${smp[@]}" image state-write "$img_hash"
-    echo "smp: state-read"
-    # smpmgr exits 0 when the device rejects the state write, so the read is the check.
-    # It prints with rich, which folds to the terminal width (COLUMNS) and colours under FORCE_COLOR
-    # even into a pipe: one wide line per image, no colour.
-    state=$(env -u FORCE_COLOR -u CLICOLOR_FORCE COLUMNS=1000 NO_COLOR=1 TERM=dumb "${smp[@]}" image state-read)
-    image_is_pending "$img_hash" "$state"
+    signed_image "${2:-}"
+    image_hash "$img" > /dev/null || exit $?   # before the upload: an image with no hash cannot be marked
+    upload
+    mark_for_test
     echo "smp: reset"
     "${smp[@]}" os reset
     ;;
+  upload) signed_image "${2:-}"; upload ;;
+  test) signed_image "${2:-}"; mark_for_test ;;
+  erase) "${smp[@]}" image erase 1 ;;
   reset) "${smp[@]}" os reset ;;
-  *) sed -n 2,9p "$0"; exit 2 ;;
+  *) sed -n 2,12p "$0"; exit 2 ;;
 esac

@@ -665,11 +665,19 @@ class BoardTarget:
         """scripts/smp.sh <args> on the console port (the console is closed: SMP needs the port)."""
         self.close()
         env = dict(os.environ, KWS_PORT=self.port, KWS_BAUD=str(self.baud))
-        r = subprocess.run(["bash", "scripts/smp.sh", *args], cwd=ROOT, env=env, capture_output=True, text=True,
-                           timeout=timeout)
-        if r.returncode != 0:
-            raise RuntimeError(f"smp {' '.join(args)} failed:\n{r.stdout[-2000:]}{r.stderr[-2000:]}")
-        return r.stdout
+        cmd = ["bash", "scripts/smp.sh", *args]
+        with subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                              start_new_session=True, text=True) as proc:
+            try:
+                stdout, stderr = proc.communicate(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                # The script can be waiting on the uploader or a state/read/reset command holding the port.
+                os.killpg(proc.pid, signal.SIGKILL)
+                proc.communicate()
+                raise
+            if proc.returncode != 0:
+                raise RuntimeError(f"smp {' '.join(args)} failed:\n{stdout[-2000:]}{stderr[-2000:]}")
+            return stdout
 
     def boot(self, log_path: Path, build_dir: Path | None = None, timeout: float = 30.0) -> Console:
         want = Path(build_dir) if build_dir is not None else self.build_dir

@@ -172,6 +172,17 @@ config KWS_REPORT_WAIT_MS
 	  The longest line, a KWS F feature dump (at most 2,469 characters with the newline),
 	  takes 0.21 s at 115200 Bd.
 
+config KWS_FLASH_CACHE_RESTORE
+	bool "MCXN: restart the flash caches the flash driver leaves held cleared"
+	default y
+	depends on SOC_FAMILY_MCXN && FLASH
+	help
+	  Zephyr's MCUX flash driver sets the sticky LPCAC_CTRL[CLR_LPCAC] and
+	  NVM_CTRL[CLR_FLASH_CACHE] bits after every flash erase or program and never clears
+	  them, which holds the caches cleared: on the board one inference then takes 296 ms
+	  instead of 57.8 ms. The application clears the bits at boot and each time the inference
+	  thread wakes for a frame (app/src/flash_cache.c).
+
 endmenu
 
 source "Kconfig.zephyr"

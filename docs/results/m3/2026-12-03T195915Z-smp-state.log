@@ -1,0 +1,8 @@
+2026-12-03T19:59:15Z
+USEC_INITIALIZED=2205072719995
+[11:59:16] WARNING  Error reading MCUMgr parameters: header=Header(op=<OP.READ_RSP: 1>, version=<Version.V2: 1>, flags=<Flag.UNUSED: 0>, length=6, group_id=0, sequence=0, command_id=6) version=<Version.V2: 1> sequence=0 smp_data=b'\t\x00\x00\x06\x00\x00\x00\x06\xbfbrc\x08\xff' rc=<MGMT_ERR.ENOTSUP: 8> rsn=None - __init__:566                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   __init__.py:566
+⠙ Connecting to /dev/serial/by-id/usb-NXP_Semiconductors_MCU-LINK_FRDM-MCXN947__r0E7__CMSIS-DAP_V3.128_K2PZMCWNYNPM2-if02... OK
+⠋ Waiting for image states... OK
+ImageState(slot=0, version='0.1.1', image=None, hash=HashBytes('7177D862B2D6DDFB0BAEFA14BE427A91E172E4A8A437DD20F24A19E1325924A1'), bootable=True, pending=False, confirmed=True, active=True, permanent=False)
+splitStatus: 0
+rc=0

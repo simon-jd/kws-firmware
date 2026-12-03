@@ -1,0 +1,33 @@
+2026-12-02T194220Z
+tests/board/test_m3_upgrade.py FF                                        [100%]
+E           RuntimeError: flash failed (bash scripts/flash.sh -r pyocd --clip build/app-frdm-mcuboot):
+E           RuntimeError: flash failed (bash scripts/flash.sh -r pyocd --clip build/app-frdm-mcuboot):
+================= 2 failed, 20 deselected in 74.05s (0:01:14) ==================
+
+2026-12-02T194422Z
+tests/board/test_m3_upgrade.py .F                                        [100%]
+E           RuntimeError: smp upgrade build/app-frdm-mcuboot-next failed:
+============ 1 failed, 1 passed, 20 deselected in 68.65s (0:01:08) =============
+
+2026-12-02T195236Z
+tests/board/test_m3_upgrade.py F                                         [100%]
+E       AssertionError: after erase: too few R lines to compare inference time: 27 before, 0 after (need 5)
+====================== 1 failed, 22 deselected in 36.93s =======================
+
+2026-12-02T195343Z
+tests/board/test_m3_upgrade.py .                                         [100%]
+====================== 1 passed, 22 deselected in 31.12s =======================
+
+2026-12-02T195540Z
+tests/board/test_m3_upgrade.py F                                         [100%]
+E           RuntimeError: smp upload build/app-frdm-mcuboot failed:
+====================== 1 failed, 22 deselected in 39.38s =======================
+
+2026-12-02T195820Z
+tests/board/test_m3_upgrade.py .FF                                       [100%]
+E           RuntimeError: smp upgrade build/app-frdm-mcuboot-next failed:
+E           RuntimeError: smp upload build/app-frdm-mcuboot failed:
+============ 2 failed, 1 passed, 20 deselected in 116.12s (0:01:56) ============
+
+2026-12-02T202006Z
+tests/board/test_m3_upgrade.py .F

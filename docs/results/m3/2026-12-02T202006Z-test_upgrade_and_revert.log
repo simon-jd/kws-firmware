@@ -1,0 +1,255 @@
+# 20:20:43.857 flash build/app-frdm-mcuboot (pyocd)
+# 20:20:58.505 flash.sh: 1 programmer call
+# 20:20:58.505 during flash: KWS R w=81 seq=909 top=8 lbl=on score=127 t_last=9134007 t_res=9192436 inf_us=57782 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=82 seq=919 top=8 lbl=on score=127 t_last=9234007 t_res=9292435 inf_us=57781 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=83 seq=929 top=8 lbl=on score=127 t_last=9334007 t_res=9392436 inf_us=57782 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=84 seq=939 top=8 lbl=on score=127 t_last=9434007 t_res=9492446 inf_us=57792 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=85 seq=949 top=9 lbl=off score=84 t_last=9534007 t_res=9592457 inf_us=57802 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=86 seq=959 top=9 lbl=off score=127 t_last=9634007 t_res=9692454 inf_us=57799 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=87 seq=969 top=9 lbl=off score=127 t_last=9734007 t_res=9792444 inf_us=57789 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=88 seq=979 top=9 lbl=off score=127 t_last=9834007 t_res=9892447 inf_us=57792 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=89 seq=989 top=9 lbl=off score=127 t_last=9934007 t_res=9992443 inf_us=57788 gap=0 miss=0
+# 20:20:58.505 during flash: KWS S rx=995 proc=990 drop=0 lvl=5 lost=0 hwm=5 run=90 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=9992572 t_busy=6407712 t_fe=240088 t_inf=5202049 t_rep=905903
+# 20:20:58.505 during flash: KWS R w=90 seq=999 top=9 lbl=off score=127 t_last=10034007 t_res=10092457 inf_us=57802 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=91 seq=1009 top=9 lbl=off score=127 t_last=10134007 t_res=10192464 inf_us=57809 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=92 seq=1019 top=9 lbl=off score=46 t_last=10234007 t_res=10292468 inf_us=57813 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=93 seq=1029 top=1 lbl=_unknown_ score=40 t_last=10334007 t_res=10392468 inf_us=57813 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=94 seq=1039 top=0 lbl=_silence_ score=-6 t_last=10434007 t_res=10492467 inf_us=57813 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=95 seq=1049 top=0 lbl=_silence_ score=109 t_last=10534007 t_res=10592467 inf_us=57812 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=96 seq=1059 top=0 lbl=_silence_ score=124 t_last=10634007 t_res=10692467 inf_us=57812 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=97 seq=1069 top=10 lbl=stop score=117 t_last=10734007 t_res=10792467 inf_us=57812 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=98 seq=1079 top=10 lbl=stop score=127 t_last=10834007 t_res=10892459 inf_us=57805 gap=0 miss=0
+# 20:20:58.505 during flash: KWS R w=99 seq=1089 top=10 lbl=stop score=127 t_last=10934007 t_res=10992435 inf_us=57781 gap=0 miss=0
+# 20:20:58.505 during flash: KWS S rx=1095 proc=1090 drop=0 lvl=5 lost=0 hwm=5 run=100 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=10992565 t_busy=7117862 t_fe=264572 t_inf=5780127 t_rep=1012378
+# 20:20:58.505 during flash: KWS R w=100 seq=1099 top=10 lbl=stop score=127 t_last=11034007 t_res=11092434 inf_us=57778 gap=0 miss=0
+# 20:20:58.505 during flash: *** Using Zephyr OS build 41d10b597304 ***
+# 20:20:58.505 during flash: *** Booting MCUboot 725d63c9d5bc ***
+# 20:20:58.505 during flash: I: Starting bootloader
+# 20:20:58.505 during flash: I: Image index: 0, Swap type: none
+# 20:20:58.505 during flash: I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+# 20:20:58.505 during flash: I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+# 20:20:58.505 during flash: I: Boot source: none
+# 20:20:58.505 during flash: I: Image index: 0, Swap type: none
+# 20:20:58.505 during flash: I: Image index: 0, Swap type: none
+# 20:20:58.505 during flash: I: Image index: 0, Swap type: none
+# 20:20:58.505 during flash: I: Bootloader chainload address offset: 0x14000
+# 20:20:58.505 during flash: I: Image version: v0.1.0
+# 20:20:58.505 during flash: I: Jumping to the first image slot
+# 20:20:58.505 during flash: *** Booting Zephyr OS build 41d10b597304 ***
+# 20:20:58.505 during flash: KWS V fw=0.1.0 git=41cd2bbbb566 slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+# 20:20:58.505 during flash:
+# 20:20:58.505 during flash: kws> *** Using Zephyr OS build 41d10b597304 ***
+# 20:20:58.505 during flash: *** Booting MCUboot 725d63c9d5bc ***
+# 20:20:58.505 during flash: I: Starting bootloader
+# 20:20:58.505 during flash: I: Image index: 0, Swap type: none
+# 20:20:58.505 during flash: I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+# 20:20:58.505 during flash: I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+# 20:20:58.506 during flash: I: Boot source: none
+# 20:20:58.506 during flash: I: Image index: 0, Swap type: none
+# 20:20:58.506 during flash: I: Image index: 0, Swap type: none
+# 20:20:58.506 during flash: I: Image index: 0, Swap type: none
+# 20:20:58.749 during flash: I: Bootloader chainload address offset: 0x14000
+# 20:20:58.752 during flash: I: Image version: v0.1.0
+# 20:20:58.755 during flash: I: Jumping to the first image slot
+# 20:20:58.769 during flash: *** Booting Zephyr OS build 41d10b597304 ***
+# 20:20:58.783 during flash: KWS V fw=0.1.0 git=41cd2bbbb566 slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+# 20:20:58.791 during flash:
+# 20:21:01.578 before reset: kws> KWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1034007 t_res=1092435 inf_us=57781 gap=0 miss=0
+# 20:21:01.578 before reset: KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=1134007 t_res=1192452 inf_us=57799 gap=0 miss=0
+# 20:21:01.578 before reset: KWS R w=2 seq=119 top=5 lbl=down score=63 t_last=1234007 t_res=1292464 inf_us=57812 gap=0 miss=0
+# 20:21:01.578 before reset: KWS R w=3 seq=129 top=5 lbl=down score=121 t_last=1334007 t_res=1392465 inf_us=57812 gap=0 miss=0
+# 20:21:01.578 before reset: KWS R w=4 seq=139 top=2 lbl=yes score=125 t_last=1434007 t_res=1492466 inf_us=57812 gap=0 miss=0
+# 20:21:01.578 before reset: KWS R w=5 seq=149 top=2 lbl=yes score=127 t_last=1534007 t_res=1592463 inf_us=57809 gap=0 miss=0
+# 20:21:01.578 before reset: KWS R w=6 seq=159 top=2 lbl=yes score=127 t_last=1634007 t_res=1692458 inf_us=57804 gap=0 miss=0
+20:21:00.513 *** Using Zephyr OS build 41d10b597304 ***
+20:21:00.516 *** Booting MCUboot 725d63c9d5bc ***
+20:21:00.518 I: Starting bootloader
+20:21:00.521 I: Image index: 0, Swap type: none
+20:21:00.528 I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+20:21:00.534 I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+20:21:00.536 I: Boot source: none
+20:21:00.539 I: Image index: 0, Swap type: none
+20:21:00.542 I: Image index: 0, Swap type: none
+20:21:00.545 I: Image index: 0, Swap type: none
+20:21:00.851 I: Bootloader chainload address offset: 0x14000
+20:21:00.853 I: Image version: v0.1.0
+20:21:00.856 I: Jumping to the first image slot
+20:21:00.871 *** Booting Zephyr OS build 41d10b597304 ***
+20:21:00.885 KWS V fw=0.1.0 git=41cd2bbbb566 slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+20:21:00.892
+20:21:01.962 kws> KWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1034007 t_res=1092435 inf_us=57781 gap=0 miss=0
+20:21:02.062 KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=1134007 t_res=1192452 inf_us=57799 gap=0 miss=0
+20:21:02.162 KWS R w=2 seq=119 top=5 lbl=down score=63 t_last=1234007 t_res=1292464 inf_us=57812 gap=0 miss=0
+20:21:02.262 KWS R w=3 seq=129 top=5 lbl=down score=121 t_last=1334007 t_res=1392465 inf_us=57812 gap=0 miss=0
+20:21:02.362 KWS R w=4 seq=139 top=2 lbl=yes score=125 t_last=1434007 t_res=1492466 inf_us=57812 gap=0 miss=0
+20:21:02.462 KWS R w=5 seq=149 top=2 lbl=yes score=127 t_last=1534007 t_res=1592463 inf_us=57809 gap=0 miss=0
+20:21:02.562 KWS R w=6 seq=159 top=2 lbl=yes score=127 t_last=1634007 t_res=1692457 inf_us=57803 gap=0 miss=0
+20:21:02.662 KWS R w=7 seq=169 top=2 lbl=yes score=127 t_last=1734007 t_res=1792456 inf_us=57802 gap=0 miss=0
+20:21:02.762 KWS R w=8 seq=179 top=2 lbl=yes score=127 t_last=1834007 t_res=1892457 inf_us=57802 gap=0 miss=0
+20:21:02.862 KWS R w=9 seq=189 top=2 lbl=yes score=127 t_last=1934007 t_res=1992463 inf_us=57809 gap=0 miss=0
+20:21:02.881 KWS S rx=195 proc=190 drop=0 lvl=5 lost=0 hwm=5 run=10 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=1992592 t_busy=732968 t_fe=44220 t_inf=578046 t_rep=74800
+20:21:02.962 KWS R w=10 seq=199 top=2 lbl=yes score=127 t_last=2034007 t_res=2092457 inf_us=57802 gap=0 miss=0
+20:21:03.062 KWS R w=11 seq=209 top=2 lbl=yes score=127 t_last=2134007 t_res=2192463 inf_us=57809 gap=0 miss=0
+20:21:03.162 KWS R w=12 seq=219 top=2 lbl=yes score=127 t_last=2234007 t_res=2292463 inf_us=57809 gap=0 miss=0
+20:21:03.262 KWS R w=13 seq=229 top=1 lbl=_unknown_ score=-49 t_last=2334007 t_res=2392466 inf_us=57812 gap=0 miss=0
+20:21:03.362 KWS R w=14 seq=239 top=0 lbl=_silence_ score=-87 t_last=2434007 t_res=2492464 inf_us=57810 gap=0 miss=0
+20:21:03.462 KWS R w=15 seq=249 top=0 lbl=_silence_ score=-48 t_last=2534007 t_res=2592467 inf_us=57813 gap=0 miss=0
+20:21:03.562 KWS R w=16 seq=259 top=1 lbl=_unknown_ score=-54 t_last=2634007 t_res=2692465 inf_us=57811 gap=0 miss=0
+20:21:03.662 KWS R w=17 seq=269 top=3 lbl=no score=118 t_last=2734007 t_res=2792464 inf_us=57810 gap=0 miss=0
+20:21:03.762 KWS R w=18 seq=279 top=3 lbl=no score=127 t_last=2834007 t_res=2892463 inf_us=57809 gap=0 miss=0
+20:21:03.862 KWS R w=19 seq=289 top=3 lbl=no score=127 t_last=2934007 t_res=2992463 inf_us=57809 gap=0 miss=0
+20:21:03.882 KWS S rx=295 proc=290 drop=0 lvl=5 lost=0 hwm=5 run=20 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=2992592 t_busy=1440192 t_fe=68700 t_inf=1156143 t_rep=178330
+20:21:03.962 KWS R w=20 seq=299 top=3 lbl=no score=127 t_last=3034007 t_res=3092461 inf_us=57806 gap=0 miss=0
+20:21:04.062 KWS R w=21 seq=309 top=3 lbl=no score=127 t_last=3134007 t_res=3192463 inf_us=57809 gap=0 miss=0
+20:21:04.162 KWS R w=22 seq=319 top=3 lbl=no score=127 t_last=3234007 t_res=3292461 inf_us=57807 gap=0 miss=0
+20:21:04.262 KWS R w=23 seq=329 top=3 lbl=no score=127 t_last=3334007 t_res=3392463 inf_us=57809 gap=0 miss=0
+20:21:04.362 KWS R w=24 seq=339 top=3 lbl=no score=122 t_last=3434007 t_res=3492463 inf_us=57809 gap=0 miss=0
+20:21:04.462 KWS R w=25 seq=349 top=4 lbl=up score=121 t_last=3534007 t_res=3592463 inf_us=57809 gap=0 miss=0
+20:21:04.562 KWS R w=26 seq=359 top=4 lbl=up score=127 t_last=3634007 t_res=3692461 inf_us=57806 gap=0 miss=0
+20:21:04.662 KWS R w=27 seq=369 top=4 lbl=up score=127 t_last=3734007 t_res=3792456 inf_us=57802 gap=0 miss=0
+20:21:04.762 KWS R w=28 seq=379 top=4 lbl=up score=127 t_last=3834007 t_res=3892453 inf_us=57799 gap=0 miss=0
+20:21:04.862 KWS R w=29 seq=389 top=4 lbl=up score=127 t_last=3934007 t_res=3992460 inf_us=57806 gap=0 miss=0
+20:21:04.868 KWS U st=pass checked=30 bad=0 first_bad_w=-1 got=0 want=0 act=none err=0
+20:21:04.888 KWS S rx=395 proc=390 drop=0 lvl=5 lost=0 hwm=5 run=30 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=3992589 t_busy=2144997 t_fe=93186 t_inf=1734210 t_rep=279469
+20:21:04.962 KWS R w=30 seq=399 top=4 lbl=up score=127 t_last=4034008 t_res=4092463 inf_us=57806 gap=0 miss=0
+20:21:05.062 KWS R w=31 seq=409 top=4 lbl=up score=127 t_last=4134007 t_res=4192460 inf_us=57806 gap=0 miss=0
+20:21:05.162 KWS R w=32 seq=419 top=4 lbl=up score=127 t_last=4234007 t_res=4292463 inf_us=57809 gap=0 miss=0
+20:21:05.262 KWS R w=33 seq=429 top=4 lbl=up score=98 t_last=4334007 t_res=4392467 inf_us=57813 gap=0 miss=0
+20:21:05.362 KWS R w=34 seq=439 top=1 lbl=_unknown_ score=14 t_last=4434007 t_res=4492465 inf_us=57811 gap=0 miss=0
+20:21:05.462 KWS R w=35 seq=449 top=1 lbl=_unknown_ score=43 t_last=4534007 t_res=4592466 inf_us=57813 gap=0 miss=0
+20:21:05.562 KWS R w=36 seq=459 top=5 lbl=down score=127 t_last=4634007 t_res=4692466 inf_us=57812 gap=0 miss=0
+20:21:05.662 KWS R w=37 seq=469 top=5 lbl=down score=127 t_last=4734007 t_res=4792463 inf_us=57809 gap=0 miss=0
+20:21:05.762 KWS R w=38 seq=479 top=5 lbl=down score=127 t_last=4834007 t_res=4892443 inf_us=57789 gap=0 miss=0
+20:21:05.862 KWS R w=39 seq=489 top=5 lbl=down score=127 t_last=4934007 t_res=4992440 inf_us=57785 gap=0 miss=0
+# 20:21:05.862 inference 0.1.0 before the upgrade: 10 R lines, inf_us 57785..57813
+# 20:21:05.862 smp upgrade build/app-frdm-mcuboot-next
+20:25:14.331 KWS R w=2523 seq=25329 top=5 lbl=down score=121 t_last=253334008 t_res=253392467 inf_us=57812 gap=0 miss=0
+20:25:14.431 KWS R w=2524 seq=25339 top=2 lbl=yes score=125 t_last=253434008 t_res=253492466 inf_us=57813 gap=0 miss=0
+20:25:14.515 *** Using Zephyr OS build 41d10b597304 ***
+20:25:14.518 *** Booting MCUboot 725d63c9d5bc ***
+20:25:14.520 I: Starting bootloader
+20:25:14.523 I: Image index: 0, Swap type: test
+20:25:14.530 I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+20:25:14.536 I: Secondary image: magic=good, swap_type=0x2, copy_done=0x3, image_ok=0x3
+20:25:14.538 I: Boot source: none
+20:25:14.541 I: Image index: 0, Swap type: test
+20:25:14.544 I: Image index: 0, Swap type: test
+20:25:14.548 I: Image index: 0, Swap type: test
+20:25:14.856 I: Starting swap using offset algorithm.
+20:25:14.862 I: Image index: 0, Swap type: none
+# 20:25:19.283 > kws version
+20:25:21.104 I: Image index: 0, Swap type: revert
+20:25:22.626 I: Bootloader chainload address offset: 0x14000
+20:25:22.628 I: Image version: v0.1.1
+20:25:22.631 I: Jumping to the first image slot
+20:25:22.647 *** Booting Zephyr OS build 41d10b597304 ***
+20:25:22.661 KWS V fw=0.1.1 git=41cd2bbbb566 slot=0 img=test clk=150000000 model=6d36665f clip=9f9772db slots=32
+20:25:22.668
+20:25:23.736 kws> KWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1034007 t_res=1092435 inf_us=57781 gap=0 miss=0
+20:25:23.837 KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=1134007 t_res=1192452 inf_us=57799 gap=0 miss=0
+20:25:23.936 KWS R w=2 seq=119 top=5 lbl=down score=63 t_last=1234007 t_res=1292464 inf_us=57812 gap=0 miss=0
+20:25:24.036 KWS R w=3 seq=129 top=5 lbl=down score=121 t_last=1334007 t_res=1392465 inf_us=57812 gap=0 miss=0
+20:25:24.136 KWS R w=4 seq=139 top=2 lbl=yes score=125 t_last=1434007 t_res=1492466 inf_us=57812 gap=0 miss=0
+20:25:24.236 KWS R w=5 seq=149 top=2 lbl=yes score=127 t_last=1534007 t_res=1592463 inf_us=57809 gap=0 miss=0
+20:25:24.336 KWS R w=6 seq=159 top=2 lbl=yes score=127 t_last=1634007 t_res=1692457 inf_us=57803 gap=0 miss=0
+20:25:24.436 KWS R w=7 seq=169 top=2 lbl=yes score=127 t_last=1734007 t_res=1792456 inf_us=57802 gap=0 miss=0
+20:25:24.536 KWS R w=8 seq=179 top=2 lbl=yes score=127 t_last=1834007 t_res=1892457 inf_us=57802 gap=0 miss=0
+20:25:24.636 KWS R w=9 seq=189 top=2 lbl=yes score=127 t_last=1934007 t_res=1992463 inf_us=57809 gap=0 miss=0
+20:25:24.656 KWS S rx=195 proc=190 drop=0 lvl=5 lost=0 hwm=5 run=10 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=1992592 t_busy=732924 t_fe=44220 t_inf=578046 t_rep=74813
+20:25:24.736 KWS R w=10 seq=199 top=2 lbl=yes score=127 t_last=2034007 t_res=2092457 inf_us=57802 gap=0 miss=0
+20:25:24.836 KWS R w=11 seq=209 top=2 lbl=yes score=127 t_last=2134007 t_res=2192463 inf_us=57809 gap=0 miss=0
+20:25:24.936 KWS R w=12 seq=219 top=2 lbl=yes score=127 t_last=2234007 t_res=2292463 inf_us=57809 gap=0 miss=0
+20:25:25.037 KWS R w=13 seq=229 top=1 lbl=_unknown_ score=-49 t_last=2334007 t_res=2392466 inf_us=57812 gap=0 miss=0
+20:25:25.137 KWS R w=14 seq=239 top=0 lbl=_silence_ score=-87 t_last=2434007 t_res=2492464 inf_us=57810 gap=0 miss=0
+20:25:25.237 KWS R w=15 seq=249 top=0 lbl=_silence_ score=-48 t_last=2534007 t_res=2592467 inf_us=57813 gap=0 miss=0
+20:25:25.337 KWS R w=16 seq=259 top=1 lbl=_unknown_ score=-54 t_last=2634007 t_res=2692465 inf_us=57811 gap=0 miss=0
+20:25:25.436 KWS R w=17 seq=269 top=3 lbl=no score=118 t_last=2734007 t_res=2792464 inf_us=57810 gap=0 miss=0
+20:25:25.536 KWS R w=18 seq=279 top=3 lbl=no score=127 t_last=2834007 t_res=2892463 inf_us=57809 gap=0 miss=0
+20:25:25.636 KWS R w=19 seq=289 top=3 lbl=no score=127 t_last=2934007 t_res=2992463 inf_us=57809 gap=0 miss=0
+20:25:25.656 KWS S rx=295 proc=290 drop=0 lvl=5 lost=0 hwm=5 run=20 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=2992592 t_busy=1440144 t_fe=68700 t_inf=1156143 t_rep=178338
+20:25:25.736 KWS R w=20 seq=299 top=3 lbl=no score=127 t_last=3034007 t_res=3092461 inf_us=57806 gap=0 miss=0
+20:25:25.836 KWS R w=21 seq=309 top=3 lbl=no score=127 t_last=3134007 t_res=3192463 inf_us=57809 gap=0 miss=0
+20:25:25.936 KWS R w=22 seq=319 top=3 lbl=no score=127 t_last=3234007 t_res=3292461 inf_us=57807 gap=0 miss=0
+20:25:26.036 KWS R w=23 seq=329 top=3 lbl=no score=127 t_last=3334007 t_res=3392463 inf_us=57809 gap=0 miss=0
+20:25:26.136 KWS R w=24 seq=339 top=3 lbl=no score=122 t_last=3434007 t_res=3492463 inf_us=57809 gap=0 miss=0
+20:25:26.236 KWS R w=25 seq=349 top=4 lbl=up score=121 t_last=3534007 t_res=3592463 inf_us=57809 gap=0 miss=0
+20:25:26.336 KWS R w=26 seq=359 top=4 lbl=up score=127 t_last=3634007 t_res=3692461 inf_us=57806 gap=0 miss=0
+20:25:26.436 KWS R w=27 seq=369 top=4 lbl=up score=127 t_last=3734007 t_res=3792456 inf_us=57802 gap=0 miss=0
+20:25:26.536 KWS R w=28 seq=379 top=4 lbl=up score=127 t_last=3834007 t_res=3892453 inf_us=57799 gap=0 miss=0
+20:25:26.636 KWS R w=29 seq=389 top=4 lbl=up score=127 t_last=3934007 t_res=3992460 inf_us=57806 gap=0 miss=0
+20:25:26.643 KWS U st=pass checked=30 bad=0 first_bad_w=-1 got=0 want=0 act=confirmed err=0
+# 20:25:26.643 reboot smp-upgrade: banner_s<=8.378 verdict_s=12.361
+20:25:26.663 KWS S rx=395 proc=390 drop=0 lvl=5 lost=0 hwm=5 run=30 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=3992589 t_busy=2145038 t_fe=93186 t_inf=1734210 t_rep=279567
+20:25:26.736 KWS R w=30 seq=399 top=4 lbl=up score=127 t_last=4034008 t_res=4092463 inf_us=57806 gap=0 miss=0
+20:25:26.836 KWS R w=31 seq=409 top=4 lbl=up score=127 t_last=4134007 t_res=4192460 inf_us=57806 gap=0 miss=0
+20:25:26.936 KWS R w=32 seq=419 top=4 lbl=up score=127 t_last=4234007 t_res=4292463 inf_us=57809 gap=0 miss=0
+20:25:27.036 KWS R w=33 seq=429 top=4 lbl=up score=98 t_last=4334007 t_res=4392467 inf_us=57813 gap=0 miss=0
+20:25:27.137 KWS R w=34 seq=439 top=1 lbl=_unknown_ score=14 t_last=4434007 t_res=4492465 inf_us=57811 gap=0 miss=0
+20:25:27.237 KWS R w=35 seq=449 top=1 lbl=_unknown_ score=43 t_last=4534007 t_res=4592466 inf_us=57813 gap=0 miss=0
+20:25:27.336 KWS R w=36 seq=459 top=5 lbl=down score=127 t_last=4634007 t_res=4692466 inf_us=57812 gap=0 miss=0
+20:25:27.436 KWS R w=37 seq=469 top=5 lbl=down score=127 t_last=4734007 t_res=4792463 inf_us=57809 gap=0 miss=0
+20:25:27.536 KWS R w=38 seq=479 top=5 lbl=down score=127 t_last=4834007 t_res=4892443 inf_us=57789 gap=0 miss=0
+20:25:27.636 KWS R w=39 seq=489 top=5 lbl=down score=127 t_last=4934007 t_res=4992440 inf_us=57785 gap=0 miss=0
+# 20:25:27.636 inference 0.1.1 after the swap and its confirm: 10 R lines, inf_us 57785..57813
+20:25:27.736 KWS R w=40 seq=499 top=5 lbl=down score=127 t_last=5034007 t_res=5092436 inf_us=57782 gap=0 miss=0
+20:25:27.836 KWS R w=41 seq=509 top=5 lbl=down score=127 t_last=5134007 t_res=5192435 inf_us=57782 gap=0 miss=0
+20:25:27.936 KWS R w=42 seq=519 top=5 lbl=down score=127 t_last=5234007 t_res=5292436 inf_us=57782 gap=0 miss=0
+20:25:28.036 KWS R w=43 seq=529 top=5 lbl=down score=127 t_last=5334007 t_res=5392436 inf_us=57782 gap=0 miss=0
+20:25:28.136 KWS R w=44 seq=539 top=5 lbl=down score=127 t_last=5434007 t_res=5492439 inf_us=57785 gap=0 miss=0
+20:25:28.236 KWS R w=45 seq=549 top=5 lbl=down score=127 t_last=5534007 t_res=5592443 inf_us=57789 gap=0 miss=0
+20:25:28.336 KWS R w=46 seq=559 top=5 lbl=down score=126 t_last=5634007 t_res=5692460 inf_us=57806 gap=0 miss=0
+20:25:28.437 KWS R w=47 seq=569 top=1 lbl=_unknown_ score=127 t_last=5734007 t_res=5792450 inf_us=57796 gap=0 miss=0
+20:25:28.537 KWS R w=48 seq=579 top=1 lbl=_unknown_ score=127 t_last=5834007 t_res=5892453 inf_us=57798 gap=0 miss=0
+20:25:28.643 *** Using Zephyr OS build 41d10b597304 ***
+20:25:28.646 *** Booting MCUboot 725d63c9d5bc ***
+20:25:28.648 I: Starting bootloader
+20:25:28.651 I: Image index: 0, Swap type: none
+20:25:28.654 I: Image index: 0, Swap type: none
+20:25:28.661 I: Primary image: magic=good, swap_type=0x2, copy_done=0x1, image_ok=0x1
+20:25:28.667 I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+20:25:28.669 I: Boot source: none
+20:25:28.672 I: Image index: 0, Swap type: none
+20:25:28.675 I: Image index: 0, Swap type: none
+20:25:28.678 I: Image index: 0, Swap type: none
+20:25:28.681 I: Image index: 0, Swap type: none
+20:25:28.990 I: Bootloader chainload address offset: 0x14000
+20:25:28.993 I: Image version: v0.1.1
+20:25:28.996 I: Jumping to the first image slot
+20:25:29.010 *** Booting Zephyr OS build 41d10b597304 ***
+20:25:29.024 KWS V fw=0.1.1 git=41cd2bbbb566 slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+20:25:29.032
+20:25:30.101 kws> KWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1034007 t_res=1092435 inf_us=57781 gap=0 miss=0
+20:25:30.201 KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=1134007 t_res=1192452 inf_us=57799 gap=0 miss=0
+20:25:30.300 KWS R w=2 seq=119 top=5 lbl=down score=63 t_last=1234007 t_res=1292464 inf_us=57812 gap=0 miss=0
+20:25:30.400 KWS R w=3 seq=129 top=5 lbl=down score=121 t_last=1334007 t_res=1392465 inf_us=57812 gap=0 miss=0
+20:25:30.500 KWS R w=4 seq=139 top=2 lbl=yes score=125 t_last=1434007 t_res=1492466 inf_us=57812 gap=0 miss=0
+20:25:30.600 KWS R w=5 seq=149 top=2 lbl=yes score=127 t_last=1534007 t_res=1592463 inf_us=57809 gap=0 miss=0
+20:25:30.700 KWS R w=6 seq=159 top=2 lbl=yes score=127 t_last=1634007 t_res=1692457 inf_us=57803 gap=0 miss=0
+20:25:30.800 KWS R w=7 seq=169 top=2 lbl=yes score=127 t_last=1734007 t_res=1792456 inf_us=57802 gap=0 miss=0
+20:25:30.900 KWS R w=8 seq=179 top=2 lbl=yes score=127 t_last=1834007 t_res=1892457 inf_us=57802 gap=0 miss=0
+20:25:31.000 KWS R w=9 seq=189 top=2 lbl=yes score=127 t_last=1934007 t_res=1992463 inf_us=57809 gap=0 miss=0
+20:25:31.020 KWS S rx=195 proc=190 drop=0 lvl=5 lost=0 hwm=5 run=10 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=1992592 t_busy=732981 t_fe=44220 t_inf=578046 t_rep=74813
+20:25:31.100 KWS R w=10 seq=199 top=2 lbl=yes score=127 t_last=2034007 t_res=2092457 inf_us=57802 gap=0 miss=0
+20:25:31.200 KWS R w=11 seq=209 top=2 lbl=yes score=127 t_last=2134007 t_res=2192463 inf_us=57809 gap=0 miss=0
+20:25:31.300 KWS R w=12 seq=219 top=2 lbl=yes score=127 t_last=2234007 t_res=2292463 inf_us=57809 gap=0 miss=0
+20:25:31.401 KWS R w=13 seq=229 top=1 lbl=_unknown_ score=-49 t_last=2334007 t_res=2392466 inf_us=57812 gap=0 miss=0
+20:25:31.501 KWS R w=14 seq=239 top=0 lbl=_silence_ score=-87 t_last=2434007 t_res=2492464 inf_us=57810 gap=0 miss=0
+20:25:31.601 KWS R w=15 seq=249 top=0 lbl=_silence_ score=-48 t_last=2534007 t_res=2592467 inf_us=57813 gap=0 miss=0
+20:25:31.701 KWS R w=16 seq=259 top=1 lbl=_unknown_ score=-54 t_last=2634007 t_res=2692465 inf_us=57811 gap=0 miss=0
+20:25:31.800 KWS R w=17 seq=269 top=3 lbl=no score=118 t_last=2734007 t_res=2792464 inf_us=57810 gap=0 miss=0
+20:25:31.900 KWS R w=18 seq=279 top=3 lbl=no score=127 t_last=2834007 t_res=2892463 inf_us=57809 gap=0 miss=0
+20:25:32.000 KWS R w=19 seq=289 top=3 lbl=no score=127 t_last=2934007 t_res=2992463 inf_us=57809 gap=0 miss=0
+20:25:32.020 KWS S rx=295 proc=290 drop=0 lvl=5 lost=0 hwm=5 run=20 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=2992592 t_busy=1440211 t_fe=68700 t_inf=1156143 t_rep=178349
+20:25:32.100 KWS R w=20 seq=299 top=3 lbl=no score=127 t_last=3034007 t_res=3092461 inf_us=57806 gap=0 miss=0
+20:25:32.200 KWS R w=21 seq=309 top=3 lbl=no score=127 t_last=3134007 t_res=3192463 inf_us=57809 gap=0 miss=0
+20:25:32.300 KWS R w=22 seq=319 top=3 lbl=no score=127 t_last=3234007 t_res=3292461 inf_us=57807 gap=0 miss=0
+20:25:32.400 KWS R w=23 seq=329 top=3 lbl=no score=127 t_last=3334007 t_res=3392463 inf_us=57809 gap=0 miss=0
+20:25:32.500 KWS R w=24 seq=339 top=3 lbl=no score=122 t_last=3434007 t_res=3492463 inf_us=57809 gap=0 miss=0
+20:25:32.600 KWS R w=25 seq=349 top=4 lbl=up score=121 t_last=3534007 t_res=3592463 inf_us=57809 gap=0 miss=0
+20:25:32.700 KWS R w=26 seq=359 top=4 lbl=up score=127 t_last=3634007 t_res=3692461 inf_us=57806 gap=0 miss=0
+20:25:32.800 KWS R w=27 seq=369 top=4 lbl=up score=127 t_last=3734007 t_res=3792456 inf_us=57802 gap=0 miss=0
+20:25:32.900 KWS R w=28 seq=379 top=4 lbl=up score=127 t_last=3834007 t_res=3892453 inf_us=57799 gap=0 miss=0
+20:25:33.000 KWS R w=29 seq=389 top=4 lbl=up score=127 t_last=3934007 t_res=3992460 inf_us=57806 gap=0 miss=0
+20:25:33.007 KWS U st=pass checked=30 bad=0 first_bad_w=-1 got=0 want=0 act=none err=0
+# 20:25:33.007 reboot reset: banner_s<=1.366 verdict_s<=5.349 reset_call_s=2.040
+# 20:25:33.007 smp upgrade build/app-frdm-mcuboot-fault

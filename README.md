@@ -23,11 +23,15 @@ the MLPerf Tiny DS-CNN-S architecture. [Designed here](#designed-here) · [Reuse
   inference filled the ring. The first two windows without the added delay (325 and 326) still missed the deadline.
   Starting with window 327, every remaining result in the log met it. The final sequence-gap count matched all 424
   dropped frames. [Timing and overload tests](docs/results/m2.md)
+- **M3 · Upgrade and recovery.** Over SMP on the VCOM, a new signed image confirmed itself after its known-clip
+  self-test, and a deliberately faulty image failed it and MCUboot went back to the previous version. A probe reset
+  in the middle of an upload and another in the middle of an MCUboot swap each left a working, correct image. Each
+  uninterrupted swap took about 7.75 s. Power loss during an upgrade still needs a board operator. [Upgrade logs
+  and reboot times](docs/results/m3.md)
 
-The MCU-Link stopped enumerating during M3 upgrade testing. The installed image is unknown. On reconnect, run the
-attach-only check before any reset or flash. Save the VCOM log with any available version banner, estimated image
-start time and VCOM enumeration time. Then verify the signed baseline.
-Faulty-image rollback and recovery from an interrupted upgrade remain open. [Board status](STATUS.md) · [Results and recovery steps](docs/review/h2.md)
+On the next physical power cycle, run the attach-only M0 check before any reset or flash: the replug on 2026-12-03
+found the M3 upgrade image running, so the cold-start check is still open. [Board status](STATUS.md) · [Results and
+remaining board work](docs/review/h2.md)
 
 The hands-on debugging exercise is pending. Its guide shows how to locate the first missing frame and replay the
 same clip to compare the counters after a fix. [Debugging guide](docs/review/debug-episode-guide.md)

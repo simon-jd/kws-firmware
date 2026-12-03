@@ -204,3 +204,69 @@ def test_read_stacks_stops_after_its_tries(tmp_path):
         con.close()
     assert len(sent) == 2
     assert checks.stack_errors(got, ["kws_report"]) == ["no stack line for kws_report"]
+
+
+def _r(w, inf_us):
+    return (f"KWS R w={w} seq={w * 10} top=2 lbl=yes score=100 t_last={w * 100000} t_res={w * 100000 + 58000} "
+            f"inf_us={inf_us} gap=0 miss=0")
+
+
+def test_inference_us_reads_every_r_line_and_nothing_else():
+    lines = ["# 12:00:00.000 note", _r(1, 57800), "KWS S rx=1 proc=1 drop=0 lvl=0 lost=0 hwm=1 run=1 skip=0 miss=0",
+             _r(2, 57810), "kws> "]
+    assert checks.inference_us(lines) == [57800, 57810]
+
+
+def test_inference_change_accepts_the_same_speed_and_rejects_a_slowdown():
+    fast = [57800, 57806, 57810, 57813, 57796]
+    assert checks.inference_change(fast, [57805] * 5) is None
+    # The board after a flash write with the cache held cleared: about 296 ms per window.
+    err = checks.inference_change(fast, [296000, 296100, 296200, 295960, 296190])
+    assert err is not None and "5.12x" in err, err
+    # The limit is relative to the median before, in both directions.
+    assert checks.inference_change([100000] * 5, [102000] * 5) is None
+    assert checks.inference_change([100000] * 5, [102001] * 5) is not None
+    assert checks.inference_change([100000] * 5, [97999] * 5) is not None
+
+
+def test_inference_change_needs_enough_lines_on_both_sides():
+    assert "too few" in checks.inference_change([57800] * 4, [57800] * 5)
+    assert "too few" in checks.inference_change([57800] * 5, [])
+
+
+_MCUBOOT = [
+    "*** Booting MCUboot 725d63c9d5bc ***",
+    "I: Starting bootloader",
+    "I: Image index: 0, Swap type: test",
+]
+
+
+def _timed(lines, t0=100.0, dt=0.1):
+    return [(t0 + k * dt, l) for k, l in enumerate(lines)]
+
+
+def test_swap_cut_finds_a_reset_inside_the_swap():
+    lines = _timed(_MCUBOOT + [checks.SWAP_START, " *** Using Zephyr OS build 41d10b597304 ***", *_MCUBOOT[:2],
+                              "I: Primary image: magic=good, swap_type=0x2, copy_done=0x3, image_ok=0x3",
+                              checks.SWAP_START, checks.MCUBOOT_JUMP, "*** Booting Zephyr OS build 41d10b597304 ***"])
+    got = checks.swap_cut(lines)
+    assert got == checks.SwapCut(swap_s=100.3, boot_s=100.5, resumed=True, jump_s=lines[9][0], boots=1), got
+
+
+def test_swap_cut_rejects_a_swap_that_finished_before_the_reset():
+    lines = _timed(_MCUBOOT + [checks.SWAP_START, "I: Bootloader chainload address offset: 0x14000",
+                              checks.MCUBOOT_JUMP, *_MCUBOOT])
+    got = checks.swap_cut(lines)
+    assert isinstance(got, str) and got.startswith("the swap finished"), got
+
+
+def test_swap_cut_needs_a_swap_a_boot_and_a_later_jump():
+    assert checks.swap_cut(_timed(_MCUBOOT)) == "no swap start line"
+    assert checks.swap_cut(_timed(_MCUBOOT + [checks.SWAP_START])) == "no boot and no jump after the swap start"
+    assert checks.swap_cut(_timed(_MCUBOOT + [checks.SWAP_START] + _MCUBOOT)) == "no jump to the image after the cut"
+
+
+def test_swap_cut_reports_a_boot_that_did_not_resume_the_swap():
+    lines = _timed(_MCUBOOT + [checks.SWAP_START] + _MCUBOOT[:2] + [checks.MCUBOOT_JUMP])
+    got = checks.swap_cut(lines)
+    assert isinstance(got, checks.SwapCut) and got.resumed is False and got.boots == 1

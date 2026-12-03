@@ -3,9 +3,9 @@
  *
  * The verdict logic is lib/kwscore (kws/selftest.h). Here: feed results, print one KWS U line when decided,
  * and act on it in an MCUboot image:
- *   pass + image unconfirmed (test swap)  -> boot_write_img_confirmed()             act=confirmed
- *   fail + image unconfirmed              -> reboot (KWS_SELFTEST_REBOOT), MCUboot reverts   act=reboot
- *   image already confirmed / no MCUboot  -> report only                                act=none
+ *   pass + unconfirmed -> boot_write_img_confirmed(): confirmed on success, confirm_failed on error
+ *   fail + unconfirmed -> reboot with KWS_SELFTEST_REBOOT, otherwise unconfirmed
+ *   already confirmed or no MCUboot -> none
  */
 #include <zephyr/kernel.h>
 #include <zephyr/sys/printk.h>

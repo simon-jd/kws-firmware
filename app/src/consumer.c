@@ -371,6 +371,7 @@ static void consumer(void *a, void *b, void *c)
 
 	for (;;) {
 		(void)k_sem_take(&kws_frame_sem, K_FOREVER);
+		kws_flash_cache_restore(); /* a flash write while this thread was blocked held the caches cleared */
 		service_requests();
 
 		const struct kws_frame *f;

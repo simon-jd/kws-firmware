@@ -1,0 +1,97 @@
+# 19:55:40.094 flash build/app-frdm-mcuboot (pyocd)
+# 19:56:05.249 flash.sh: 2 programmer calls
+# 19:56:05.249 during flash: q=8829 top=4 lbl=up score=98 t_last=88334008 t_res=88392466 inf_us=57813 gap=0 miss=0
+# 19:56:05.249 during flash: KWS R w=874 seq=8839 top=1 lbl=_unknown_ score=14 t_last=88434008 t_res=88492463 inf_us=57813 gap=0 miss=0
+# 19:56:05.249 during flash: KWS R w=875 seq=8849 top=1 lbl=_unknown_ score=43 t_last=88534008 t_res=88592466 inf_us=57814 gap=0 miss=0
+# 19:56:05.249 during flash: KWS R w=876 seq=8859 top=5 lbl=down score=127 t_last=88634008 t_res=88692464 inf_us=57813 gap=0 miss=0
+# 19:56:05.249 during flash: KWS R w=877 seq=8869 top=5 lbl=down score=127 t_last=88734008 t_res=88792461 inf_us=57811 gap=0 miss=0
+# 19:56:05.249 during flash: KWS R w=878 seq=8879 top=5 lbl=down score=127 t_last=88834008 t_res=88892441 inf_us=57789 gap=0 miss=0
+# 19:56:05.249 during flash: KWS R w=879 seq=8889 top=5 lbl=down score=127 t_last=88934008 t_res=88992438 inf_us=57787 gap=0 miss=0
+# 19:56:05.249 during flash: KWS S rx=8895 proc=8890 drop=0 lvl=5 lost=0 hwm=5 run=880 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=88992567 t_busy=62602807 t_fe=2209005 t_inf=50865309 t_rep=9366121
+# 19:56:05.249 during flash: KWS R w=880 seq=8899 top=5 lbl=down score=127 t_last=89034008 t_res=89092436 inf_us=57783 gap=0 miss=0
+# 19:56:05.249 during flash: KWS R w=881 seq=8909 top=5 lbl=down score=127 t_last=89134008 t_res=89192434 inf_us=57783 gap=0 miss=0
+# 19:56:05.249 during flash: KWS R w=882 seq=8919 top=5 lbl=down score=127 t_last=89234008 t_res=89292436 inf_us=57783 gap=0 miss=0
+# 19:56:05.249 during flash: KWS R w=883 seq=8929 top=5 lbl=down score=127 t_last=89334008 t_res=89392433 inf_us=57783 gap=0 miss=0
+# 19:56:05.249 during flash: KWS R w=884 seq=8939 top=5 lbl=down score=127 t_last=89434008 t_res=89492439 inf_us=57786 gap=0 miss=0
+# 19:56:05.249 during flash: KWS R w=885 seq=8949 top=5 lbl=down score=127 t_last=89534008 t_res=89592440 inf_us=57789 gap=0 miss=0
+# 19:56:05.249 during flash: KWS R w=886 seq=8959 top=5 lbl=down score=126 t_last=89634008 t_res=89692458 inf_us=57807 gap=0 miss=0
+# 19:56:05.249 during flash: KWS R w=887 seq=8969 top=1 lbl=_unknown_ score=127 t_last=89734008 t_res=89792449 inf_us=57797 gap=0 miss=0
+# 19:56:05.249 during flash: *** Using Zephyr OS build 41d10b597304 ***
+# 19:56:05.249 during flash: *** Booting MCUboot 725d63c9d5bc ***
+# 19:56:05.249 during flash: I: Starting bootloader
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+# 19:56:05.249 during flash: I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+# 19:56:05.249 during flash: I: Boot source: none
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Bootloader chainload address offset: 0x14000
+# 19:56:05.249 during flash: I: Image version: v0.1.0
+# 19:56:05.249 during flash: I: Jumping to the first image slot
+# 19:56:05.249 during flash: *** Booting Zephyr OS build 41d10b597304 ***
+# 19:56:05.249 during flash: KWS V fw=0.1.0 git=b496a038ea51-dirty slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+# 19:56:05.249 during flash:
+# 19:56:05.249 during flash: kws> *** Using Zephyr OS build 41d10b597304 ***
+# 19:56:05.249 during flash: *** Booting MCUboot 725d63c9d5bc ***
+# 19:56:05.249 during flash: I: Starting bootloader
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+# 19:56:05.249 during flash: I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+# 19:56:05.249 during flash: I: Boot source: none
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Bootloader chainload address offset: 0x14000
+# 19:56:05.249 during flash: I: Image version: v0.1.0
+# 19:56:05.249 during flash: I: Jumping to the first image slot
+# 19:56:05.249 during flash: *** Booting Zephyr OS build 41d10b597304 ***
+# 19:56:05.249 during flash: KWS V fw=0.1.0 git=b496a038ea51-dirty slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+# 19:56:05.249 during flash:
+# 19:56:05.249 during flash: kws> *** Using Zephyr OS build 41d10b597304 ***
+# 19:56:05.249 during flash: *** Booting MCUboot 725d63c9d5bc ***
+# 19:56:05.249 during flash: I: Starting bootloader
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+# 19:56:05.249 during flash: I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+# 19:56:05.249 during flash: I: Boot source: none
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.249 during flash: I: Image index: 0, Swap type: none
+# 19:56:05.479 during flash: I: Bootloader chainload address offset: 0x14000
+# 19:56:05.481 during flash: I: Image version: v0.1.0
+# 19:56:05.484 during flash: I: Jumping to the first image slot
+# 19:56:05.499 during flash: *** Booting Zephyr OS build 41d10b597304 ***
+# 19:56:05.513 during flash: KWS V fw=0.1.0 git=b496a038ea51-dirty slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
+# 19:56:05.520 during flash:
+# 19:56:08.377 before reset: kws> KWS R w=0 seq=99 top=0 lbl=_silence_ score=127 t_last=1034008 t_res=1092433 inf_us=57783 gap=0 miss=0
+# 19:56:08.377 before reset: KWS R w=1 seq=109 top=0 lbl=_silence_ score=127 t_last=1134008 t_res=1192452 inf_us=57800 gap=0 miss=0
+# 19:56:08.377 before reset: KWS R w=2 seq=119 top=5 lbl=down score=63 t_last=1234008 t_res=1292463 inf_us=57813 gap=0 miss=0
+# 19:56:08.377 before reset: KWS R w=3 seq=129 top=5 lbl=down score=121 t_last=1334008 t_res=1392465 inf_us=57813 gap=0 miss=0
+# 19:56:08.377 before reset: KWS R w=4 seq=139 top=2 lbl=yes score=125 t_last=1434008 t_res=1492463 inf_us=57813 gap=0 miss=0
+# 19:56:08.377 before reset: KWS R w=5 seq=149 top=2 lbl=yes score=127 t_last=1534008 t_res=1592461 inf_us=57811 gap=0 miss=0
+# 19:56:08.377 before reset: KWS R w=6 seq=159 top=2 lbl=yes score=127 t_last=1634008 t_res=1692455 inf_us=57803 gap=0 miss=0
+# 19:56:08.377 before reset: KWS R w=7 seq=169 top=2 lbl=yes score=127 t_last=1734008 t_res=1792456 inf_us=57805 gap=0 miss=0
+19:56:07.318 *** Using Zephyr OS build 41d10b597304 ***
+19:56:07.322 *** Booting MCUboot 725d63c9d5bc ***
+19:56:07.324 I: Starting bootloader
+19:56:07.327 I: Image index: 0, Swap type: none
+19:56:07.330 I: Image index: 0, Swap type: none
+19:56:07.336 I: Primary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+19:56:07.343 I: Secondary image: magic=unset, swap_type=0x1, copy_done=0x3, image_ok=0x3
+19:56:07.345 I: Boot source: none
+19:56:07.348 I: Image index: 0, Swap type: none
+19:56:07.351 I: Image index: 0, Swap type: none
+19:56:07.354 I: Image index: 0, Swap type: none
+19:56:07.357 I: Image index: 0, Swap type: none
+19:56:07.663 I: Bootloader chainload address offset: 0x14000
+19:56:07.665 I: Image version: v0.1.0
+19:56:07.668 I: Jumping to the first image slot
+19:56:07.683 *** Booting Zephyr OS build 41d10b597304 ***
+19:56:07.697 KWS V fw=0.1.0 git=b496a038ea51-dirty slot=0 img=confirmed clk=150000000 model=6d36665f clip=9f9772db slots=32
