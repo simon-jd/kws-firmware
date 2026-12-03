@@ -24,7 +24,7 @@ REPRODUCE = [
 REPRODUCE_NOTE = [
     "Training is not bit-for-bit repeatable (the GPU kernels are nondeterministic and op determinism is not "
     "enabled), so rerunning the chain gives a different model with different weights and accuracies, and it "
-    "replaces app/model and app/audio.",
+    "replaces app/model, app/audio and the records in docs/results/model/.",
     "The INT8 numbers above belong to the shipped model (its sha256 is the one in the Model line and in "
     "app/model/model.sha256). The Float32 row belongs to the Keras model it was quantised from "
     "(build/ml/dscnn_float.keras, not committed). app/model/model_data.c is the root artefact: "

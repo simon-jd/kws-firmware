@@ -46,6 +46,6 @@ uv run --locked --directory ml python -m kws.export
 uv run --locked --directory ml python -m kws.clip
 flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m kws.evaluate
 ```
-Training is not bit-for-bit repeatable (the GPU kernels are nondeterministic and op determinism is not enabled), so rerunning the chain gives a different model with different weights and accuracies, and it replaces app/model and app/audio.
+Training is not bit-for-bit repeatable (the GPU kernels are nondeterministic and op determinism is not enabled), so rerunning the chain gives a different model with different weights and accuracies, and it replaces app/model, app/audio and the records in docs/results/model/.
 The INT8 numbers above belong to the shipped model (its sha256 is the one in the Model line and in app/model/model.sha256). The Float32 row belongs to the Keras model it was quantised from (build/ml/dscnn_float.keras, not committed). app/model/model_data.c is the root artefact: `uv run --locked --directory ml python -m kws.clip --committed --expected-only` regenerates app/audio/expected_results.csv and expected_features.csv byte for byte from it and app/audio/clip.bin (which it keeps) (ml/tests/test_model.py checks this).
 Versions: Python 3.12.15, TensorFlow 2.21.0, ai-edge-litert 2.4.0, numpy 2.5.5.

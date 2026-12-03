@@ -64,10 +64,18 @@ def test_number_check_rejects_a_wrong_value(tmp_path):
         _assert_report(md, shifted, q, tr, meta)
 
 
+def _assert_shipped_quant(q, shipped_q):
+    """Each quantisation parameter committed() returns equals the same key in quant.json. Exact, no tolerance."""
+    assert {k: q[k] for k in shipped_q} == shipped_q
+
+
 def test_eval_sha_and_quant_bytes_match_shipped_model():
-    """eval.json's tflite_sha256 is model.sha256 and the sha256 in model.md; quant.json's bytes is the shipped model size.
+    """eval.json's tflite_sha256 is model.sha256 and the sha256 in model.md; quant.json matches the shipped model.
 
     The size is len() of the model app/model/model_data.c holds (kws.export.committed, as test_model.py uses).
+    committed() also returns the INT8 scales and zero-points read from labels.h (input_scale, input_zero_point,
+    output_scale, output_zero_point). Each equals the same key in quant.json. model.md prints a scale to 6
+    significant digits, which would still match after 0.5112193822860718 -> 0.51121939; this comparison would not.
     """
     res, q, _, _ = _load()
     sha = (ROOT / "app/model/model.sha256").read_text().split()[0]
@@ -75,8 +83,23 @@ def test_eval_sha_and_quant_bytes_match_shipped_model():
     assert f"sha256 `{sha}`" in (ROOT / "docs/results/model.md").read_text()
     from kws import export
 
-    tfl, _shipped_q = export.committed()
+    tfl, shipped_q = export.committed()
     assert q["bytes"] == len(tfl)
+    _assert_shipped_quant(q, shipped_q)
+
+
+def test_quant_check_rejects_scale_below_printed_digits(tmp_path):
+    """A quant.json input_scale of 0.51121939 fails the same shipped-parameter comparison."""
+    from kws import export
+
+    _, shipped_q = export.committed()
+    payload = json.loads((RECORDS / "quant.json").read_text())
+    payload["input_scale"] = 0.51121939
+    wrong = tmp_path / "quant.json"
+    wrong.write_text(json.dumps(payload))
+    shifted = json.loads(wrong.read_text())
+    with pytest.raises(AssertionError):
+        _assert_shipped_quant(shifted, shipped_q)
 
 
 def test_confusion_matrix_rows_match_test_counts():

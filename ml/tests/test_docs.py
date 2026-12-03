@@ -120,14 +120,16 @@ def _span_until_versions(lines):
 def test_write_report_writes_reproduce_lines(tmp_path, monkeypatch):
     """write_report() writes reproduce_lines(), and docs/results/model.md carries that same block.
 
-    TensorFlow and LiteRT are stand-ins: write_report imports them only for the Versions line.
+    The lines before Reproduce: are report_lines() of the res, q and meta this test passes and of the
+    train.json it writes under the tmp data.OUT. TensorFlow and LiteRT are stand-ins: write_report imports
+    them only for the Versions line.
     """
     import json
     import sys
     import types
 
     from kws import data
-    from kws.evaluate import reproduce_lines, write_report
+    from kws.evaluate import report_lines, reproduce_lines, write_report
 
     root = tmp_path / "root"
     out = tmp_path / "out"
@@ -174,11 +176,16 @@ def test_write_report_writes_reproduce_lines(tmp_path, monkeypatch):
         "output_scale": 1.0,
         "output_zero_point": 0,
     }
-    write_report(res, q, {"train": {"keyword_clips": 1}, "val": {"keyword_clips": 1}})
-    written = _span_until_versions((root / "docs/results/model.md").read_text().splitlines())
+    meta = {"train": {"keyword_clips": 1}, "val": {"keyword_clips": 1}}
+    write_report(res, q, meta)
+    text = (root / "docs/results/model.md").read_text().splitlines()
+    written = _span_until_versions(text)
     committed = _span_until_versions((ROOT / "docs/results/model.md").read_text().splitlines())
     assert written == reproduce_lines()
     assert committed == reproduce_lines()
+    tr = json.loads((out / "train.json").read_text())
+    start = text.index("Reproduce:")
+    assert text[:start] == report_lines(res, q, tr, meta)
 
 
 def test_fe_agreement_counts_match_share_only_text():
