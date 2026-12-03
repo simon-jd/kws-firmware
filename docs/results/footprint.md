@@ -11,8 +11,9 @@ Measured 2026-12-02 at the end of the refactor, firmware 0.1.0 built from commit
 `git=6fc098b01301`, the tree of `h2: refactor summary`), from a pristine build in a fresh git worktree. The
 `rom_report` and `ram_report` trees, the linker memory-region summaries and the image sizes of that build are in
 [`footprint/`](footprint/) (`6fc098b-*.log`, absolute paths replaced; see its README); the whole build logs stay in
-the build host's evidence archive. `host/tests/test_footprint_doc.py` checks the figures on this page against those
-files. The committed
+the build host's evidence archive. `host/tests/test_footprint_doc.py` checks the measured figures on this page
+against those files and the committed logs and pages it cites; the layout and budget values are not measurements and
+are not checked. The committed
 `docs/results/m2/2026-12-02T182005Z-footprint.log` (firmware `3cc1d38`, the image measured in M2, built the same
 way, in a different checkout path) repeats the top-level figures: the same RAM total and ram_report top level, the
 same module totals, and an image 12 B smaller (linker FLASH 355,984 B, rom_report 355,972 B; the 12 B are in the
@@ -34,8 +35,8 @@ The known clip lives in the `audio` partition on this board, so it is **not** pa
 | App RAM (static) | 82,888 B (80.9 K) | 320 K | 25.3 % used, **74.7 % headroom** (≥ 20 % required) |
 | TFLM arena | 23,028 B used of 32,768 B configured | ≤ 64 K | 70 % of the configured arena |
 
-The arena use is TFLM `arena_used_bytes()` printed in the `S` line (`ram_arena=`): 23,028 B on QEMU
-`mps2/an521/cpu0` with the same CMSIS-NN kernels, and the same on the board in every `S` line of the M0 and M1 logs
+The arena use is TFLM `arena_used_bytes()` printed in the `S` line (`ram_arena=`): 23,028 B on
+the board in every `S` line of the M0 and M1 logs
 (`docs/results/m0/`, `docs/results/m1/`). The peak RAM is measured in Task 11. `KWS_ARENA_SIZE` stays 32 K
 (≈ 9.5 K margin for kernel scratch differences).
 
