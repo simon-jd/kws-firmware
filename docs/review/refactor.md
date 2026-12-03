@@ -2,10 +2,10 @@ REVIEW: DONE
 
 # Refactor summary: the pre-board code
 
-The review is [refactor-review.md](refactor-review.md) (reviewed tree `2ba1ffd`): 49 findings, 6 Critical, 19
-Important and 24 Minor, and a plan of 41 numbered steps (P1–P41, plus R8). This page says what the refactor
-changed and why, which findings it closed and with what proof, what it left open and why, and how the end result
-was checked. Commit shas are on the main branch.
+The review is [refactor-review.md](refactor-review.md) (reviewed tree `3859d76`; `2ba1ffd` adds the review): 49
+findings, 6 Critical, 19 Important and 24 Minor, and a plan of 41 numbered steps (P1–P41, plus R8). This page says
+what the refactor changed and why, which findings it closed and with what proof, what it left open and why, and how
+the end result was checked. Commit shas are on the main branch.
 
 ## What changed and why
 
@@ -18,7 +18,7 @@ test behind each fix.
 |---|---|---|
 | Accounting rules | Four copies (`kwshost check`, `tests/board/checks.py`, `tests/app/test_pipeline.py`, the plan) that disagreed; only the last S line checked; the timer rule `lost >= drop` also applied to the stream path | One rule set, `host/kwshost/seqcheck.check_accounting(path=timer\|stream\|unknown)`, used by all three; every S line checked; final-line rules only on settled lines. `kwshost check` says `CHECK INCOMPLETE` (exit 3) when it cannot tell the input path |
 | Device-line parsing | Five parsers (compare, report, board harness, app tests) | `host/kwshost/results.parse_line`; host constants in `host/kwshost/constants.py`; ring size read from the V line (`slots=`) |
-| Firmware identity | `slot=` printed the flash-area ID; `git=` frozen at the first configure; no way to see an unprogrammed audio partition | `slot=0/1` (`-1`/`-2` without MCUboot); `git=` from `git describe --always --dirty` on every build (`app/cmake/kws_git.cmake`); `clip=<crc32>` and `slots=` on the V line |
+| Firmware identity | `slot=` printed the flash-area ID; `git=` frozen at the first configure; no way to see an unprogrammed audio partition | `slot=0/1` (`-1` without MCUboot, `-2` for a flash area that is neither slot); `git=` from `git describe --always --dirty` on every build (`app/cmake/kws_git.cmake`); `clip=<crc32>` and `slots=` on the V line |
 | Real-time path | MFCC column phase followed the push count; `kws stats`/`reset` waited for the ring to drain; idle cycle-counter wraps lost; warm-up boundaries in a gap counted as skips; dropped-seq range never printed | Column phase follows seq (`kws_fe_align`, verdict `start`); control requests served after every frame, `kws reset` keeps a drop mark; `k_cycle_get_64`; only full-window boundaries counted; `dfirst=`/`dlast=` on the S line; the `kws features` dump printed by the report thread |
 | Builds | `build.sh -p auto` could keep a stale CONF_FILE: a board image without FPU and CMSIS | Configure stops when a board build lacks its board conf; `build.sh` builds every target pristine |
 | Board harness | Logs named by date and appended; VCOM detection case-sensitive and unlike `board-detect.sh`; lines printed while flashing read as the banner; the clip not programmed by default; `smp.sh upgrade` never marked the image for test | Logs named by a UTC session stamp; one VCOM rule (`scripts/lib/vcom.sh`); flashing output logged as notes, then an explicit reset; clip programmed with the first flash of a session; clip address from the devicetree (`scripts/lib/clip_addr.sh`); upload, mark for test, check pending, reset |
@@ -114,8 +114,9 @@ work merged after it (`1875b8b`); each entry says how.
 - **F48** (polled printk CPU share): the report thread's print time is now on the S line (`t_rep`, with `t_fe`,
   `t_inf` and `t_busy`), so the M4 CPU busy figure can be read with and without printing. Whether the console output
   should change (buffered or interrupt-driven) is decided on the first board M4 numbers.
-- **F49** (build variants twice): not worth the churn. The copies are identical, and routing `build.sh` through
-  `west build -T` would touch the board entry points.
+- **F49** (build variants twice): not worth the churn. The copies use the same conf and overlay files (the twister
+  MCUboot scenario signs with MCUboot's default key; the next/fault images exist only in `build.sh`), and routing
+  `build.sh` through `west build -T` would touch the board entry points.
 - **F06 residual**: in a boot that flashes, lines printed between the end of flashing and the explicit reset are
   read as output of the reset boot, and in a reset-only boot the console lines start at attach, so they can hold the
   tail of the previous boot. The V-line checks are not affected (same image) and the accounting rules hold per line,
@@ -130,17 +131,17 @@ work merged after it (`1875b8b`); each entry says how.
   recovered S line at any `lvl`.
 - **8-slot ring after an overload** (found while checking F37): on QEMU, a build with `CONFIG_KWS_RING_SLOTS=8`
   recovers after `kws inject 0`, but more slowly than `tests/app/test_pipeline.py::test_overload_then_recovery`
-  allows, so that test fails. Frames keep being dropped for about 6 s of emulated time after `kws inject 0` (the last
-  dropped frame is seq 1819); then the ring drains, `drop` stops growing, `rep_lost` stays 0 and every window from 182
-  on is `gap=0 miss=0`. The test reads 30 results after `kws inject 0` and then expects 150 windows with no gap; the
-  first 40 of those windows (141 to 181) still carry one. Builds with 16 slots and the default 32 recover within that
-  budget and pass. A likely cause of the slow catch-up: every dropped frame is still silence-filled at a real frame's
-  front-end cost, and an 8-slot ring (80 ms) leaves little room for that fill plus an inference, so the ring keeps
-  overflowing for a while before the consumer gets ahead. Closed with milestone 2: with 8 slots the skip rule can
-  never fire (the scheduler sees at most 7 queued frames, below `KWS_SKIP_BACKLOG` 10); on the board an 8-slot build
-  recovered in 1.1–1.3 s against 0–0.12 s with 32 slots (`docs/results/m2.md`, "Ring size and the skip rule"), and
-  `9ce0e2c` makes the build reject `KWS_SKIP_BACKLOG >= KWS_RING_SLOTS - 1`, so an 8-slot build no longer compiles.
-  The default image is not affected.
+  allows, so that test fails. Frames keep being dropped for about 6 s of emulated time after `kws inject 0` (the
+  last dropped frame is seq 1819); then the ring drains, `drop` stops growing, `rep_lost` stays 0 and every window
+  from 182 on is `gap=0 miss=0`. The test reads 30 results after `kws inject 0` and then expects 150 windows with no
+  gap; the first 40 printed windows of those (141 to 181; 176 was not printed) still carry one. Builds with 16 slots
+  and the default 32 recover within that budget and pass. A likely cause of the slow catch-up: every dropped frame
+  is still silence-filled at a real frame's front-end cost, and an 8-slot ring (80 ms) leaves little room for that
+  fill plus an inference, so the ring keeps overflowing for a while before the consumer gets ahead. Closed with
+  milestone 2: with 8 slots the skip rule can never fire (the scheduler sees at most 7 queued frames, below
+  `KWS_SKIP_BACKLOG` 10); on the board an 8-slot build recovered in 1.1–1.3 s against 0–0.12 s with 32 slots
+  (`docs/results/m2.md`, "Ring size and the skip rule"), and `9ce0e2c` makes the build reject `KWS_SKIP_BACKLOG >=
+  KWS_RING_SLOTS - 1`, so an 8-slot build no longer compiles. The default image is not affected.
 - **F23 residual**: the real download from the dataset's host has not been run here; the data were already on the
   build host, and `kws.data fetch` was tested with a fake archive and adopts a complete extraction.
 
@@ -166,9 +167,8 @@ wire mirror and its generated tables; no QEMU MCUboot + SMP test; the pinned ver
 Where: a new detached git worktree of the final code, next to the main checkout, with an empty `build/`. The
 pinned toolchain, the Zephyr modules, the Python environments and the datasets are linked in from the main checkout
 (read only), and `build/ml/eval.json` (the training run's output, git-ignored) is copied in so that
-`test_model_md_agreement_line_matches_eval_json` runs instead of skipping. The review's plan names
-`build/refactor-wt` inside the checkout; a worktree beside it is the same kind of tree and leaves the main checkout
-untouched.
+`test_model_md_agreement_line_matches_eval_json` runs instead of skipping. The review's plan asks for a clean
+worktree at the final commit; placing it beside the main checkout leaves the main checkout untouched.
 
 What ran there: `bash scripts/ci.sh fast`, `twister`, `ml` and `board-selftest`, then `bash scripts/build.sh` for
 the eight targets (`qemu-m33`, `qemu-m33-stream`, `frdm`, `frdm-stream`, `frdm-stream-vcom`, `frdm-mcuboot`,
@@ -201,7 +201,8 @@ Numbers the refactor could have changed:
   `kws_fe_align`, which the host build does not call). `ml/kws/evaluate.py` changed how the report is written
   (counts, rounding, the Reproduce block), not what is computed, and the ML tests check the report against the
   training run's `eval.json`.
-- `README.md`: no measured numbers (its figures are design constants: 32 slots, 10 ms frames, 100 ms, 30 windows).
+- `README.md`: no measured numbers at the time of this pass (its figures were design constants: 32 slots, 10 ms
+  frames, 100 ms, 30 windows); the board figures from m0–m2.md were added to it later.
 - `docs/results/m0.md`, `m1.md`: board results of the milestones, made on the refactored code; not part of this
   pass.
 
