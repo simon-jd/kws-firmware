@@ -1,5 +1,5 @@
 """Accuracy on the official 12-class test set: float, INT8 with Python features, INT8 with the C front end.
-Writes build/ml/eval.json and docs/results/model.md.
+Writes build/ml/eval.json, the records under docs/results/model/, and docs/results/model.md.
 
     flock /var/tmp/rtx4090.lock uv run --locked --directory ml python -m kws.evaluate
 """
@@ -32,6 +32,11 @@ REPRODUCE_NOTE = [
     "app/audio/expected_results.csv and expected_features.csv byte for byte from it and app/audio/clip.bin "
     "(which it keeps) (ml/tests/test_model.py checks this).",
 ]
+# One sentence in docs/results/model.md: the numbers above the Reproduce block come from this run's records.
+RECORDS_NOTE = (
+    "The numbers above come from the records in `docs/results/model/` "
+    "(train.json, quant.json, eval.json, data-meta.json) written by the same run."
+)
 
 
 def reproduce_lines() -> list[str]:
@@ -99,7 +104,23 @@ def main():
     }
     (data.OUT / "eval.json").write_text(json.dumps(res, indent=1))
     print("EVAL", json.dumps({k: v for k, v in res.items() if k != "confusion_int8_cfe"}))
+    write_result_records(d["meta"])
     write_report(res, q, d["meta"])
+
+
+def write_result_records(meta) -> None:
+    """Copy build/ml/{train,quant,eval}.json into docs/results/model/ and write data-meta.json.
+
+    The three files are copied byte for byte, so eval.json matches the text this run wrote under build/ml.
+    data-meta.json is the dataset meta already loaded, dumped the way data.py dumps it.
+    """
+    from . import data
+
+    dest = data.ROOT / "docs/results/model"
+    dest.mkdir(parents=True, exist_ok=True)
+    for name in ("train.json", "quant.json", "eval.json"):
+        (dest / name).write_bytes((data.OUT / name).read_bytes())
+    (dest / "data-meta.json").write_text(json.dumps(meta, indent=1))
 
 
 def _percent_below_one(frac: float) -> str:
@@ -154,14 +175,14 @@ def fe_agreement(res) -> str:
     )
 
 
-def write_report(res, q, meta):
-    import ai_edge_litert
-    import numpy as np
-    import tensorflow as tf
+def report_lines(res, q, tr, meta) -> list[str]:
+    """Lines of docs/results/model.md before the Reproduce block.
 
+    TensorFlow and LiteRT are not imported here. write_report() adds reproduce_lines() and the Versions line;
+    only that line needs them.
+    """
     from . import data
 
-    tr = json.loads((data.OUT / "train.json").read_text())
     L = data.LABELS
     pt = lambda v: f"{100 * v:.2f} %"  # noqa: E731
     lines = [
@@ -197,12 +218,27 @@ def write_report(res, q, meta):
     ]
     for i, row in enumerate(res["confusion_int8_cfe"]):
         lines.append(f"| {L[i]} | " + " | ".join(str(v) for v in row) + " |")
-    lines += [
-        "",
-        *reproduce_lines(),
+    lines += ["", RECORDS_NOTE, ""]
+    return lines
+
+
+def versions_line() -> str:
+    """The Versions line. This is the only report text that imports TensorFlow and LiteRT."""
+    import ai_edge_litert
+    import numpy as np
+    import tensorflow as tf
+
+    return (
         f"Versions: Python {platform.python_version()}, TensorFlow {tf.__version__}, ai-edge-litert "
-        f"{getattr(ai_edge_litert, '__version__', '?')}, numpy {np.__version__}.",
-    ]
+        f"{getattr(ai_edge_litert, '__version__', '?')}, numpy {np.__version__}."
+    )
+
+
+def write_report(res, q, meta):
+    from . import data
+
+    tr = json.loads((data.OUT / "train.json").read_text())
+    lines = [*report_lines(res, q, tr, meta), *reproduce_lines(), versions_line()]
     out = data.ROOT / "docs/results/model.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n")

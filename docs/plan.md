@@ -361,6 +361,7 @@ update `.gitignore` (`external/`, `.west/`), `docs/versions.md`.
 reference FFT on host), `ml/csrc/` host build of `features.c` (shared library for the check), `app/model/` (generated
 `model_data.c`, `labels.h`, model sha256), `app/audio/clip.bin` generation script (not the binary if > 1 MB),
 `docs/results/model.md`.
+`docs/results/model/` (train.json, quant.json, eval.json, data-meta.json).
 
 - [x] Download the dataset with checksum into `data/`; 12-class splits from the official lists; background-noise
   `_silence_` clips; unknown-word downsampling (record ratios).
