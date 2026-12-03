@@ -2,7 +2,8 @@
 
 The five fields are cumulative microseconds from the last `kws reset` (or boot)
 to the consumer's snapshot: t_up (wall), t_busy (non-idle CPU), t_fe (front end),
-t_inf (kws_infer_run only), t_rep (report-thread printing).
+t_inf (kws_infer_run, plus the error print when it fails),
+t_rep (report-thread printing).
 
 Slack: each field is a floored microsecond count, and the snapshot reads the
 wall counter and the kernel's non-idle total a few instructions apart. Allow
