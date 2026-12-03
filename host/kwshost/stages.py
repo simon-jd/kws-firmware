@@ -8,7 +8,8 @@ t_busy  CPU time of every thread except idle. The kernel samples thread usage
         at context switches, so an interrupt is counted with the thread it
         interrupted: busy when that is not the idle thread, idle when it is.
 t_fe    front end: feature pushes and build_input, in the consumer
-t_inf   inside kws_infer_run only (not the `kws inject` sleep)
+t_inf   kws_infer_run, plus the error print when it fails (not the
+        `kws inject` sleep)
 t_rep   report-thread execution time inside its print routine
 
 t_fe, t_inf and t_rep do not overlap, so

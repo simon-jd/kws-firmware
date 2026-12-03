@@ -141,8 +141,8 @@ static void print(const struct kws_msg *m)
 		 *        current (busy when that thread is not idle).
 		 * t_fe   consumer time in kws_fe_push (real frames and silence
 		 *        fill) and in build_input (quantisation of the window)
-		 * t_inf  consumer time inside kws_infer_run only (not the
-		 *        `kws inject` sleep, not the arg-max)
+		 * t_inf  consumer time in kws_infer_run, plus the error print when
+		 *        it fails (not the `kws inject` sleep, not the arg-max)
 		 *        t_fe and t_inf are wall time, like inf_us: an interrupt
 		 *        or the stream thread preempting the consumer is included.
 		 * t_rep  report-thread execution time in print(), every message

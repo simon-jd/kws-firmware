@@ -203,7 +203,7 @@ KWS I stream=ready
   `t_last` is the time the producer committed the frame the window ran on and `t_res` the time the result was
   ready, both µs since boot from the 64-bit cycle counter. `inf_us` is `t_res` minus the start of `kws_infer_run`,
   so it includes the `kws inject` delay; with inject 0 (the Task 11 latency runs) it is the `kws_infer_run` time:
-  `Invoke` plus copying the 490-byte input in and the 12 scores out.
+  `Invoke` plus copying the 490-byte input in and the 12 scores out (a failing call also includes its error print).
   `miss=1` when `t_res - t_last` exceeds the 100 ms deadline (one stride).
 - **S** (every `KWS_STATS_EVERY` = 10 windows run, and on `kws stats`); counters since boot or the last
   `kws reset` unless noted:
@@ -224,7 +224,7 @@ KWS I stream=ready
   | `rst` | stream restarts (a frame more than one window behind) |
   | `rep_lost` | report-queue messages (results, S lines, feature dumps) for which no slot freed within `KWS_REPORT_WAIT_MS`; since boot |
   | `dfirst` `dlast` | first and newest dropped seq; 0 when `drop` is 0 |
-  | `t_up` `t_busy` `t_fe` `t_inf` `t_rep` | stage timing, µs over the same interval (`KWS_STAGE_TIMING`, default on; all 0 when off). `t_up` wall time; `t_busy` CPU time of every thread except idle (an interrupt counts with the thread it interrupted); `t_fe` consumer wall time in the front end (MFCC columns, silence fill, quantising the window); `t_inf` consumer wall time in `kws_infer_run` only (`Invoke` plus the input and output copies; not the inject delay, not the arg-max); `t_rep` report-thread execution time printing lines. `t_fe` and `t_inf` include interrupts and the stream thread that preempt the consumer. The three do not overlap; `t_busy - t_fe - t_inf - t_rep` is the rest (consumer bookkeeping and posting, the shell, the stream thread while the consumer waits, the report thread outside printing, the scheduler, interrupts landing in those). The timer producer is an interrupt, so it falls mostly in idle or in `t_fe`/`t_inf`. |
+  | `t_up` `t_busy` `t_fe` `t_inf` `t_rep` | stage timing, µs over the same interval (`KWS_STAGE_TIMING`, default on; all 0 when off). `t_up` wall time; `t_busy` CPU time of every thread except idle (an interrupt counts with the thread it interrupted); `t_fe` consumer wall time in the front end (MFCC columns, silence fill, quantising the window); `t_inf` consumer wall time in `kws_infer_run` (`Invoke` plus the input and output copies; a failing call returns before the copies that follow the failure) plus, when it fails, the error print; not the inject delay, not the arg-max; `t_rep` report-thread execution time printing lines. `t_fe` and `t_inf` include interrupts and the stream thread that preempt the consumer. The three do not overlap; `t_busy - t_fe - t_inf - t_rep` is the rest (consumer bookkeeping and posting, the shell, the stream thread while the consumer waits, the report thread outside printing, the scheduler, interrupts landing in those). The timer producer is an interrupt, so it falls mostly in idle or in `t_fe`/`t_inf`. |
 
 - **U** (images with `KWS_SELFTEST`, once decided, and on `kws selftest`): the upgrade self-test over the first
   30 non-gap windows. `act`: `confirmed` (pass on an unconfirmed MCUboot image), `confirm_failed` (pass, but

@@ -247,7 +247,7 @@ def _arena_used() -> int:
 
 def _m2_third_path_bin(text: str) -> int:
     """Bytes in ``gives two 356,000 B `zephyr.bin` files`` from ``docs/results/m2.md``."""
-    found = re.findall(r"gives two (" + INT + r") B `zephyr\.bin` files", text)
+    found = re.findall(r"gives\s+two\s+(" + INT + r")\s+B\s+`zephyr\.bin`\s+files", text)
     if len(found) != 1:
         raise AssertionError(f"m2.md third-path zephyr.bin: {len(found)} matches, expected 1")
     return int(found[0].replace(",", ""))
@@ -874,9 +874,9 @@ def test_changed_rom_tree_is_reported(page_text):
 
 def test_changed_m2_page_is_reported(page_text):
     original = M2_PAGE.read_text()
-    sentence = "gives two 356,000 B `zephyr.bin` files"
-    assert original.count(sentence) == 1
-    changed = load_raw(m2_page_text=original.replace(sentence, sentence.replace("356,000", "356,001"), 1))
+    bumped, n = re.subn(r"(gives\s+two\s+)356,000(\s+B\s+`zephyr\.bin`\s+files)", r"\g<1>356,001\g<2>", original)
+    assert n == 1
+    changed = load_raw(m2_page_text=bumped)
     errors = check_page(page_text, changed)
     assert len(errors) == 1, errors
     assert errors[0].startswith("m2_third_path_bin:")
