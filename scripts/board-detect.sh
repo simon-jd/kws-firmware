@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Is the FRDM-MCXN947 (MCU-Link, USB VID 1fc9) attached and usable without root?
 #   bash scripts/board-detect.sh        exit 0 ready, 2 absent, 3 blocked (enumeration/permissions/probe)
-# Prints the udev rule for inaccessible nodes and probe diagnostics for connection or command failures.
+# Prints the udev rule for inaccessible nodes and for an inaccessible stream port, and probe
+# diagnostics for connection or command failures.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 . scripts/env.sh
@@ -367,7 +368,18 @@ else
   echo "VCOM: none in /dev/serial/by-id (MCU-Link firmware without VCOM?)"
 fi
 stream=$(ls /dev/serial/by-id/ 2>/dev/null | grep -i 'kws-firmware_stream' | head -1)
-[ -n "$stream" ] && echo "STREAM: $(readlink -f "/dev/serial/by-id/$stream") ($stream)"
+stream_blocked=0
+if [[ -n "$stream" ]]; then
+  stream_node=$(readlink -f "/dev/serial/by-id/$stream")
+  if ! [ -e "$stream_node" ]; then
+    echo "STREAM: $stream missing"
+  elif [ -r "$stream_node" ] && [ -w "$stream_node" ]; then
+    echo "STREAM: $stream_node ($stream)"
+  else
+    echo "STREAM: $stream_node NOT accessible ($stream)"
+    stream_blocked=1
+  fi
+fi
 
 if (( list_rc == 0 )); then
   case "$kind" in
@@ -420,6 +432,27 @@ else
   fi
 fi
 
+plugdev_note() {
+  if id -nG | tr ' ' '\n' | grep -qx plugdev; then
+    echo "  ($USER is already in plugdev: no group change and no new login needed)"
+  else
+    echo '  sudo usermod -aG plugdev "$USER"   # then log out and back in (a new group applies to new logins)'
+  fi
+}
+
+# USB1 CDC ACM (VID:PID 2fe3:0004) is not covered by the NXP vendor rule. With an argument, no plugdev note
+# (the NXP rule above already printed it).
+stream_udev_rule() {
+  local rule='SUBSYSTEM=="tty", ATTRS{idVendor}=="2fe3", ATTRS{idProduct}=="0004"'
+  rule+=', MODE="0660", GROUP="plugdev", TAG+="uaccess"'
+  cat <<EOF
+BLOCKED: install this udev rule (needs root), then unplug/replug the board:
+  echo '$rule' | sudo tee /etc/udev/rules.d/51-kws-firmware-stream.rules
+  sudo udevadm control --reload-rules && sudo udevadm trigger
+EOF
+  if (( $# == 0 )); then plugdev_note; fi
+}
+
 if [[ $permission_blocked == 1 && $kind != mismatch && $kind != unmatched ]]; then
   # The rule installed on the build host (/etc/udev/rules.d/50-nxp-mcu-link.rules): USB, hidraw and VCOM all plugdev.
   cat <<'EOF'
@@ -429,12 +462,13 @@ KERNEL=="hidraw*", ATTRS{idVendor}=="1fc9", MODE="0660", GROUP="plugdev", TAG+="
 SUBSYSTEM=="tty", ATTRS{idVendor}=="1fc9", MODE="0660", GROUP="plugdev", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/50-nxp-mcu-link.rules
   sudo udevadm control --reload-rules && sudo udevadm trigger
 EOF
-  if id -nG | tr ' ' '\n' | grep -qx plugdev; then
-    echo "  ($USER is already in plugdev: no group change and no new login needed)"
-  else
-    echo '  sudo usermod -aG plugdev "$USER"   # then log out and back in (a new group applies to new logins)'
-  fi
+  plugdev_note
+  if [[ $stream_blocked == 1 ]]; then stream_udev_rule no-note; fi
   exit 3
+fi
+if [[ $stream_blocked == 1 ]]; then
+  stream_udev_rule
+  if [[ -z "$hint" ]]; then exit 3; fi
 fi
 if [ -n "$hint" ]; then
   echo "BLOCKED: $hint"
