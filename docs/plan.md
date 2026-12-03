@@ -24,7 +24,8 @@ sysbuild, TensorFlow Lite Micro with CMSIS-NN kernels, CMSIS-DSP for the FFT, NX
 pytest, pyserial in `.venv`; TensorFlow 2.21 + ai-edge-litert in the separate `ml/` uv project); pyocd or LinkServer
 for flashing; mcumgr (SMP) for DFU.
 
-**Spec:** the portfolio design specification (external to this repository), sections 1–5 and the H2 section (binding: the four milestones and
+**Spec:** the portfolio design specification (external to this repository), sections 1–5 and the H2 section
+(binding: the four milestones and
 their acceptance checks, the two input paths, the decisions in section 2, in particular item 6: the on-board
 debugging episode is done by hand).
 
@@ -200,8 +201,9 @@ KWS I stream=ready
   the hole, keeps that frame's seq (off the grid) and has w = floor((seq + 1) / 10) - 10. `gap=1` marks a window
   that contains silence-filled frames; such windows are counted, not compared with `expected_results.csv`.
   `t_last` is the time the producer committed the frame the window ran on and `t_res` the time the result was
-  ready, both µs since boot from the 64-bit cycle counter. `inf_us` is `t_res` minus the start of `Invoke`, so it
-  includes the `kws inject` delay; with inject 0 (the Task 11 latency runs) it is the `Invoke` time.
+  ready, both µs since boot from the 64-bit cycle counter. `inf_us` is `t_res` minus the start of `kws_infer_run`,
+  so it includes the `kws inject` delay; with inject 0 (the Task 11 latency runs) it is the `kws_infer_run` time:
+  `Invoke` plus copying the 490-byte input in and the 12 scores out.
   `miss=1` when `t_res - t_last` exceeds the 100 ms deadline (one stride).
 - **S** (every `KWS_STATS_EVERY` = 10 windows run, and on `kws stats`); counters since boot or the last
   `kws reset` unless noted:
@@ -222,7 +224,7 @@ KWS I stream=ready
   | `rst` | stream restarts (a frame more than one window behind) |
   | `rep_lost` | report-queue messages (results, S lines, feature dumps) for which no slot freed within `KWS_REPORT_WAIT_MS`; since boot |
   | `dfirst` `dlast` | first and newest dropped seq; 0 when `drop` is 0 |
-  | `t_up` `t_busy` `t_fe` `t_inf` `t_rep` | stage timing, µs over the same interval (`KWS_STAGE_TIMING`, default on; all 0 when off). `t_up` wall time; `t_busy` CPU time of every thread except idle (an interrupt counts with the thread it interrupted); `t_fe` consumer wall time in the front end (MFCC columns, silence fill, quantising the window); `t_inf` consumer wall time in `Invoke` only (not the inject delay, not the arg-max); `t_rep` report-thread execution time printing lines. `t_fe` and `t_inf` include interrupts and the stream thread that preempt the consumer. The three do not overlap; `t_busy - t_fe - t_inf - t_rep` is the rest (consumer bookkeeping and posting, the shell, the stream thread while the consumer waits, the report thread outside printing, the scheduler, interrupts landing in those). The timer producer is an interrupt, so it falls mostly in idle or in `t_fe`/`t_inf`. |
+  | `t_up` `t_busy` `t_fe` `t_inf` `t_rep` | stage timing, µs over the same interval (`KWS_STAGE_TIMING`, default on; all 0 when off). `t_up` wall time; `t_busy` CPU time of every thread except idle (an interrupt counts with the thread it interrupted); `t_fe` consumer wall time in the front end (MFCC columns, silence fill, quantising the window); `t_inf` consumer wall time in `kws_infer_run` only (`Invoke` plus the input and output copies; not the inject delay, not the arg-max); `t_rep` report-thread execution time printing lines. `t_fe` and `t_inf` include interrupts and the stream thread that preempt the consumer. The three do not overlap; `t_busy - t_fe - t_inf - t_rep` is the rest (consumer bookkeeping and posting, the shell, the stream thread while the consumer waits, the report thread outside printing, the scheduler, interrupts landing in those). The timer producer is an interrupt, so it falls mostly in idle or in `t_fe`/`t_inf`. |
 
 - **U** (images with `KWS_SELFTEST`, once decided, and on `kws selftest`): the upgrade self-test over the first
   30 non-gap windows. `act`: `confirmed` (pass on an unconfirmed MCUboot image), `confirm_failed` (pass, but
@@ -282,7 +284,8 @@ update `.gitignore` (`external/`, `.west/`), `docs/versions.md`.
 - [x] `scripts/setup-tools.sh` (idempotent): `uv venv --python 3.12 .venv`; install west, Zephyr's
   `scripts/requirements-base.txt`/`-build-test.txt`/`-run-test.txt`, pyocd, pytest, pyserial; `west init -l manifest`,
   `west update`, `west blobs fetch hal_nxp`; download Zephyr SDK 1.0.1 minimal + arm toolchain + host tools from the
-  GitHub release into `.tools/`, verify against the release `sha256.sum`, register with `setup.sh -c`.
+  GitHub release into `.tools/`, verify against the sha256 values kept in the script (the ones in `docs/versions.md`,
+  which match the release's `sha256.sum`), register with `setup.sh -c`.
 - [x] `scripts/env.sh` exports `ZEPHYR_BASE`, `ZEPHYR_SDK_INSTALL_DIR`, PATH (venv, SDK host tools) for scripts.
 - [x] Verify: `west build -b qemu_cortex_m3 external/zephyr/samples/hello_world` builds and `west build -t run`
   prints the banner (log `build/logs/t1-hello.log`); `west build -b frdm_mcxn947/mcxn947/cpu0` hello_world builds.
@@ -382,7 +385,8 @@ reference FFT on host), `ml/csrc/` host build of `features.c` (shared library fo
 ### Task 6: Firmware pipeline with TFLM + CMSIS-NN; builds for frdm_mcxn947 and functional run on QEMU [host]
 
 **Files:** Create `app/src/{producer_timer.c,consumer.cpp,infer_tflm.cpp,report.c,shell_cmds.c,clip.c}`,
-`app/src/kws_app.h`, `app/boards/mps2_an521_cpu0.overlay|conf` (clip in a RAM/flash array for QEMU),
+`app/src/kws_app.h`, `app/boards/mps2_an521_cpu0.conf` (no overlay: with no `audio` partition the clip is embedded
+in the image, `CONFIG_KWS_CLIP_EMBEDDED`),
 `tests/app/` (twister pytest harness for the QEMU run), update `app/prj.conf`, `app/Kconfig` (`KWS_RING_SLOTS`,
 `KWS_SKIP_BACKLOG`, `KWS_INJECT_DELAY_MS` default 0, `KWS_INPUT_TIMER|KWS_INPUT_STREAM`).
 
@@ -402,7 +406,8 @@ reference FFT on host), `ml/csrc/` host build of `features.c` (shared library fo
   Zephyr (CPU_HAS_FPU=n), so the QEMU run is soft-float with CMSIS-DSP and `CONFIG_QEMU_ICOUNT_SHIFT=3`. `kws features`
   dumps the next window run (no argument). The banner test moved from `qemu_cortex_m3` (the image no longer fits)
   to `mps2/an521/cpu0`. QEMU result: every window runs (skip=0) and 100 % of the clean windows match
-  `expected_results.csv`, max |score diff| 2 LSB (tolerance 3); gap windows are counted, not scored
+  `expected_results.csv`, scores within the tolerance of 3 LSB that `tests/app/test_pipeline.py` asserts (on the board
+  the largest difference is 2 LSB, `docs/results/m1.md`); gap windows are counted, not scored
   (`host/kwshost/compare.py`). Footprint: `docs/results/footprint.md`.
 
 ### Task 7: Reference builds: tflm_neutron, MCUboot sample, USB CDC ACM, and the stream input path [host]
@@ -438,7 +443,8 @@ As built:
   `kws reset`, 0 when `drop` is 0); `rx_bad`/`rx_ovr` are cumulative (`kws reset` keeps them).
 - `tests/board/test_m1_input.py::test_stream_restart_and_garbage` sends the clip once (seq 0..1199), then
   garbage bytes and one frame (seq 5000) whose COBS body has a flipped byte, then 600 frames from a new sender
-  at seq 0. It checks labels on every console line (no mismatches, no seq errors, max score diff at most 3),
+  at seq 0. It checks labels on the console lines of both sessions, read before the frames it adds for the final
+  count (no mismatches, no seq errors, max score diff at most 3),
   that windows plus gap windows cover session 1 (windows 0..110) and session 2 (windows 0..50) minus `skip`,
   that `rx` equals the frames sent, the stream accounting rules, `rx_bad` at least 1, `rst` 1 and `old` 0.
   `bash scripts/ci.sh board-selftest` runs it on QEMU at 0.5x; the board runs it at 1x.
@@ -489,11 +495,13 @@ As built:
   (`test_m4_npu.py`).
 - Self-test: `bash scripts/ci.sh board-selftest` runs every test that QEMU can run; it skips only the tests marked
   `board_only` and, unless `KWS_SELFTEST_SLOW=1`, the idle-wrap timestamp test. On QEMU the
-  device features equal the host's (max diff 0), and inject 50/120 ms gives skips only while 250 ms gives ring drops
-  (as the policy says). QEMU streams at 0.5x: at 1x the emulated per-byte UART interrupts run out of host CPU (bytes
-  overflow). QEMU's pty backend polls about once a second for a reader and does not read the stream pty until the
-  host side has opened it, so the harness opens the stream pty when QEMU boots, keeps it open, and waits 1.5 s
-  before the first write (`QemuTarget.wait_stream_connected`); otherwise a second of frames arrives at once.
+  device features must equal the host's within 1 LSB (`FEATURE_TOL`), and at inject 50/120/250 ms the test checks
+  the policy: an overload skips or drops, a delay that is not an overload drops nothing, and the backlog drains. (On
+  the board 50 and 120 ms gave skips only and 250 ms ring drops, `docs/results/m2.md`.) QEMU streams at 0.5x: at 1x the
+  emulated per-byte UART interrupts run out of host CPU (bytes overflow). QEMU's pty backend polls about once a second
+  for a reader and does not read the stream pty until the host side has opened it, so the harness opens the stream pty
+  when QEMU boots, keeps it open, and waits 1.5 s before the first write (`QemuTarget.wait_stream_connected`); otherwise
+  a second of frames arrives at once.
 - The VCOM fallback stream shares the console tty: with `--stream-transport vcom` the m1 stream tests write the
   frames through the console port of the `frdm-stream-vcom` image (no shell, so no shell commands; the final S line
   comes from the periodic ones, `docs/results/m1.md`). By hand: `python -m kwshost send --port <console tty> --baud
@@ -581,7 +589,8 @@ As run (details and logs in `docs/results/m2.md`; firmware `3cc1d38`, `SystemCor
   58,459 µs, no miss, all 1,000 labels match; `Invoke` alone by the DWT counter: 8,666,180 cycles (57,774.5 µs),
   50 runs within 8 cycles. Device features equal the host's (max difference 0).
 - Peak RAM: 82,888 B static (link map), arena 23,028 of 32,768 B in use, stack watermarks read with the kernel
-  shell's `kernel thread stacks` (smallest margin: the shell's, 968 B unused); at most 64.3 K ever written.
+  shell's `kernel thread stacks` (smallest margin: the shell's, 968 B unused); at most 64,340 B (62.8 K) ever
+  written.
 - Slow consumer 50/120/250 ms: skips only at 50 and 120 ms, ring drops at 250 ms, `lost == drop` once drained,
   `rep_lost 0`; `recovery_ms` 0.0 / 0.0 / 120.8 ms. The skip rule needs `KWS_SKIP_BACKLOG` below
   `KWS_RING_SLOTS - 1` (an 8-slot ring recovered in 1.1–1.3 s); the build now checks it.
