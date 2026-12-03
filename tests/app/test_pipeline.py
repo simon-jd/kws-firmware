@@ -2,8 +2,9 @@
 
 Tolerance: labels must match expected_results.csv exactly (row w mod 120) and
 scores may differ by at most SCORE_TOL output LSBs (CMSIS-NN kernels vs the
-TFLite reference interpreter; observed max 2). Windows that hold a sequence
-gap (gap=1, silence-filled) are not scored.
+TFLite reference interpreter; docs/results/m1.md gives the largest difference
+seen on the board). Windows that hold a sequence gap (gap=1, silence-filled)
+are not scored.
 """
 from __future__ import annotations
 
