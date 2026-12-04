@@ -1,8 +1,9 @@
 name: ci
-# Runs the same steps as scripts/ci.sh, the CI of record on the build host (external design specification). The
-# repository has no remote yet, so this workflow has never run and is unverified. It is kept in step with ci.sh and
-# pinned to what Zephyr v4.5.0's own CI uses (external/zephyr/.github/workflows/twister.yaml): the ci-repo-cache
-# v0.29.4 image, whose Zephyr SDK 1.0.1 is under /opt/toolchains, and the actions by commit.
+# Runs the same steps as scripts/ci.sh, the CI of record on the build host (external design specification), on
+# GitHub for pushes and pull requests to simon-jd/kws-firmware; its first run is the push that published
+# the repository. It is kept in step with ci.sh and pinned to what Zephyr v4.5.0's own CI uses
+# (external/zephyr/.github/workflows/twister.yaml): the ci-repo-cache v0.29.4 image, whose Zephyr SDK 1.0.1
+# is under /opt/toolchains, and the actions by commit.
 # Not run here: `ci.sh ml` (TensorFlow with the CUDA stack and the GPU lock; it runs on the build host).
 on: [push, pull_request]
 jobs:
