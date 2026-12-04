@@ -52,6 +52,15 @@ def test_latency_stats():
     assert st["gap_windows"] == 1
 
 
+def test_latency_wraps_in_32_bits():
+    """t_res just after a u32 wrap of t_last is 0x20 us. Dropping the mask makes it negative."""
+    st = latency_stats([
+        {"t_last": 0xFFFFFFF0, "t_res": 0x10, "inf_us": 7, "miss": 0, "gap": 0},
+    ])
+    assert st["n"] == 1
+    assert (st["lat_p50_us"], st["lat_p99_us"], st["lat_max_us"]) == (0x20, 0x20, 0x20)
+
+
 def test_results_parse_selftest_verdict_and_feature_rows():
     log = parse_lines([
         "KWS U st=pass checked=30 bad=0 first_bad_w=-1 got=0 want=0 act=confirmed err=0",

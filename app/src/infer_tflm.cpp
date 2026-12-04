@@ -59,6 +59,14 @@ extern "C" int kws_infer_run(const int8_t *in, int8_t *out)
 	if (interp == nullptr) {
 		return -ENODEV;
 	}
+#if CONFIG_KWS_TEST_INFER_FAIL_EVERY
+	/* Test builds only. A normal image leaves this option at 0 and does not compile it. */
+	static uint32_t windows;
+
+	if (++windows % (uint32_t)CONFIG_KWS_TEST_INFER_FAIL_EVERY == 0U) {
+		return -EIO; /* before the output copy, same as a failed Invoke */
+	}
+#endif
 	memcpy(input->data.int8, in, input->bytes);
 	if (interp->Invoke() != kTfLiteOk) {
 		return -EIO;

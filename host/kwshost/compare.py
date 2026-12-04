@@ -36,7 +36,8 @@ def load_expected(path: Path) -> list[dict]:
     with open(path, newline="") as f:
         rows = list(csv.DictReader(f))
     for i, r in enumerate(rows):
-        assert int(r["w"]) == i, "expected_results.csv rows must be w = 0..N-1"
+        if int(r["w"]) != i:
+            raise ValueError("expected_results.csv rows must be w = 0..N-1")
     return rows
 
 
