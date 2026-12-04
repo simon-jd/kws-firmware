@@ -35,7 +35,8 @@ remaining board work](docs/review/h2.md)
 
 The hands-on debugging exercise is pending. Its guide shows how to locate the first missing frame and replay the
 same clip to compare the counters after a fix; its board commands were checked on the board, except the CDC stream
-and LinkServer ones. [Debugging guide](docs/review/debug-episode-guide.md)
+and LinkServer ones, and it marks those and the breakpoints and watchpoints not tried there.
+[Debugging guide](docs/review/debug-episode-guide.md)
 
 ## Designed here
 
