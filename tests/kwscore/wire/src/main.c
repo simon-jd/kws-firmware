@@ -36,6 +36,9 @@ static const uint8_t r_all_11[] = {
 static const uint8_t r_truncated[] = {
 #include "wire_reject_truncated.bin.inc"
 };
+static const uint8_t r_one_short[] = {
+#include "wire_reject_one_short.bin.inc"
+};
 static const uint8_t r_short[] = {
 #include "wire_reject_short.bin.inc"
 };
@@ -284,6 +287,7 @@ ZTEST(kws_wire, test_reject_classes)
 		{"cap_bad_magic", r_cap_bad_magic, sizeof(r_cap_bad_magic), "size"},
 		{"all_11", r_all_11, sizeof(r_all_11), "cobs"},
 		{"truncated", r_truncated, sizeof(r_truncated), "cobs"},
+		{"one_short", r_one_short, sizeof(r_one_short), "cobs"},
 		{"short", r_short, sizeof(r_short), "size"},
 		{"crc", r_crc, sizeof(r_crc), "crc"},
 		{"proto", r_proto, sizeof(r_proto), "proto"},

@@ -225,6 +225,9 @@ REJECTS = {
     # Exactly MAX_COBS. The 20th group is truncated while the output is still 323 bytes: cobs, not size.
     "all_11": (b"\x11" * MAX_COBS, "cobs"),
     "truncated": (b"\x05\x01\x02", "cobs"),
+    # Code byte 4, two data bytes: the block ends one byte early. truncated (code 5) is two
+    # bytes early, so a bound of `> n + 1` still rejects it and this block is what catches that.
+    "one_short": (b"\x04\x01\x02", "cobs"),
     # Valid COBS of 4 raw bytes, shorter than the 16-byte header plus CRC.
     "short": (b"\x05\x01\x02\x03\x04", "size"),
     "crc": (_reject_crc(), "crc"),
