@@ -65,11 +65,12 @@ def invariants_all(lines, transport: bool = False, recovered: bool = True) -> li
 def report_errors(lines, s: dict, requested: int = 0) -> list[str]:
     """Every message the device posted since its last boot is on the console or counted in rep_lost.
 
-    `s` is the final S line (the last message posted). The inference thread posts one message per result (`run`
-    counts them), an S message after every KWS_STATS_EVERY-th result and one per `kws stats` (`requested`); the
-    report thread prints them, and a message for which no queue slot freed within KWS_REPORT_WAIT_MS is counted in
-    rep_lost. The R and S lines after the last V line plus rep_lost must make up exactly the messages posted, so no
-    result goes missing uncounted even when the report thread falls behind.
+    `s` is the final S line (the last message posted). The inference thread posts one message per run window (`run`
+    counts them: a result, or a failure message that is not printed when the inference fails), an S message after
+    every KWS_STATS_EVERY-th window and one per `kws stats` (`requested`); the report thread prints them, and a
+    message for which no queue slot freed within KWS_REPORT_WAIT_MS is counted in rep_lost. The R and S lines after
+    the last V line plus rep_lost must make up exactly the messages posted, so no result goes missing uncounted even
+    when the report thread falls behind; a run with a failed inference also fails this check.
     """
     start = max((i for i, line in enumerate(lines) if record(line, "V") is not None), default=-1) + 1
     log = parse_lines(lines[start:])

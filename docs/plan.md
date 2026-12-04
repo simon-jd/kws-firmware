@@ -222,7 +222,7 @@ KWS I stream=ready
   | `rx_bad` `rx_ovr` | stream path: frames the wire decoder rejected, bytes the UART ISR could not store; 0 on the timer path; since boot (`kws reset` keeps them) |
   | `old` | frames discarded as old or duplicate (at most one window behind) |
   | `rst` | stream restarts (a frame more than one window behind) |
-  | `rep_lost` | report-queue messages (results, S lines, feature dumps) for which no slot freed within `KWS_REPORT_WAIT_MS`; since boot |
+  | `rep_lost` | report-queue messages (results, inference-failure messages, S lines, feature dumps) for which no slot freed within `KWS_REPORT_WAIT_MS`; since boot |
   | `dfirst` `dlast` | first and newest dropped seq; 0 when `drop` is 0 |
   | `t_up` `t_busy` `t_fe` `t_inf` `t_rep` | stage timing, µs over the same interval (`KWS_STAGE_TIMING`, default on; all 0 when off). `t_up` wall time; `t_busy` CPU time of every thread except idle (an interrupt counts with the thread it interrupted); `t_fe` consumer wall time in the front end (MFCC columns, silence fill, quantising the window); `t_inf` consumer wall time in `kws_infer_run` (`Invoke` plus the input and output copies; a failing call returns before the copies that follow the failure) plus, when it fails, the error print; not the inject delay, not the arg-max; `t_rep` report-thread execution time printing lines. `t_fe` and `t_inf` include interrupts and the stream thread that preempt the consumer. The three do not overlap; `t_busy - t_fe - t_inf - t_rep` is the rest (consumer bookkeeping and posting, the shell, the stream thread while the consumer waits, the report thread outside printing, the scheduler, interrupts landing in those). The timer producer is an interrupt, so it falls mostly in idle or in `t_fe`/`t_inf`. |
 
