@@ -18,9 +18,9 @@ written by the guide's own commands (`screen`, and the 921600 Bd reader of secti
 
 The milliseconds in the `*-steps.log` times are not reliable. They come from the build host's `date +%T.%3N`, which
 prints the first three digits of the nanoseconds without zero padding, so a time 0.0773 s past the second is written
-`.773`; whenever the fraction was under 0.1 s the time is off by up to 0.9 s, and a steps log can appear to go back in
-time (`07-steps.log` has `04:18:11.989` and then `04:18:11.100`). The console logs' times are correct. The figures in
-the guide are taken from the console logs, except the Ctrl-C exit times in `11c-steps.log` and `11d-steps.log`, which
+`.773`; whenever the fraction was under 0.1 s the time is off by up to almost 1 s, and a steps log can appear to go back
+in time (`07-steps.log` has `04:18:11.989` and then `04:18:11.100`). The console logs' times are correct. The figures
+in the guide are taken from the console logs, except the Ctrl-C exit times in `11c-steps.log` and `11d-steps.log`, which
 the capture measured with a monotonic clock and wrote as durations.
 
 | Files | Check |
