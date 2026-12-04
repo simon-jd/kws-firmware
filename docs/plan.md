@@ -233,7 +233,8 @@ KWS I stream=ready
   at the next reset; every MCUboot image here builds with it on), `none` (image already confirmed, or no MCUboot).
 - **F** (after `kws features`): the INT8 model input of window w, 49 columns × 10 coefficients, oldest column first.
 - **E**: free text, a device-side failure (init or producer start, model schema, arena or I/O,
-  `infer failed seq=<seq>`). `kwshost check` fails on it.
+  `infer failed seq=<seq>`: that window posts no R line, and the upgrade self-test does not count it). `kwshost check`
+  fails on it.
 - **I**: printed once by stream images when the stream UART's RX is enabled; the host must not send before it.
 
 `#` lines in harness logs are notes the parsers skip. A KWS line may follow the shell prompt on the same console
