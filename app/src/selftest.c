@@ -1,8 +1,8 @@
 /*
  * Upgrade self-test (CONFIG_KWS_SELFTEST), run from the report thread.
  *
- * The verdict logic is lib/kwscore (kws/selftest.h). Here: feed results, print one KWS U line when decided,
- * and act on it in an MCUboot image:
+ * The verdict logic is lib/kwscore (kws/selftest.h). Here: feed results and failed inferences, print one
+ * KWS U line when decided, and act on it in an MCUboot image:
  *   pass + unconfirmed -> boot_write_img_confirmed(): confirmed on success, confirm_failed on error
  *   fail + unconfirmed -> reboot with KWS_SELFTEST_REBOOT, otherwise unconfirmed
  *   already confirmed or no MCUboot -> none
@@ -56,15 +56,20 @@ void kws_selftest_print(void)
 	       st.bad != 0U ? (int)st.first_bad_w : -1, st.first_bad_got, st.first_bad_want, act, act_err);
 }
 
-void kws_selftest_on_result(const struct kws_msg *m)
+/* Start once, feed one window (`failed` selects the inference-failure path), and the first time the
+ * verdict leaves KWS_ST_RUNNING print it and act. Both callers share this so they cannot drift.
+ */
+static void take(bool failed, const struct kws_msg *m)
 {
+	enum kws_selftest_state v;
+
 	if (!started) {
 		kws_selftest_init(&st, expected_top, ARRAY_SIZE(expected_top), CONFIG_KWS_SELFTEST_WINDOWS,
 				  CONFIG_KWS_SELFTEST_MAX_BAD);
 		started = true;
 	}
-	enum kws_selftest_state v = kws_selftest_feed(&st, m->r.w, m->top, m->gap != 0U);
-
+	v = failed ? kws_selftest_feed_failed(&st, m->r.w)
+		   : kws_selftest_feed(&st, m->r.w, m->top, m->gap != 0U);
 	if (v == KWS_ST_RUNNING || reported) {
 		return;
 	}
@@ -78,4 +83,14 @@ void kws_selftest_on_result(const struct kws_msg *m)
 		sys_reboot(SYS_REBOOT_COLD);
 	}
 #endif
+}
+
+void kws_selftest_on_result(const struct kws_msg *m)
+{
+	take(false, m);
+}
+
+void kws_selftest_on_failed(const struct kws_msg *m)
+{
+	take(true, m);
 }

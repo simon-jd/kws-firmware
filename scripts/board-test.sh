@@ -3,13 +3,15 @@
 #   bash scripts/board-test.sh <name> [pytest args]
 #   bash scripts/board-test.sh m0 -m m0 --build-dir build/app-frdm-mcuboot
 #   bash scripts/board-test.sh selftest --qemu build/app-qemu-m33 --duration 20     (no board)
-# Pytest exits 0 when every collected test was skipped or deselected. That run exits 5.
+# Pytest exits 0 when every collected test was skipped or deselected, also with -q
+# or --color=yes. That run exits 5. A zero status with no recognised footer exits 5.
 set -uo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 . scripts/env.sh
 
-# Keep a non-zero pytest status. When it is 0 and the log summary shows no passed
-# test, print one line and return 5 (pytest's "no tests collected" status).
+# Keep a non-zero pytest status. When it is 0, strip ANSI and read the last summary
+# (the '=' footer, or the -q line "<counts> in <seconds>s"). No passed test, or no
+# summary at all, prints one line and returns 5 (pytest's "no tests collected" status).
 kws_board_test_rc() {
   local out rc
   out=$(PYTHONPATH="${KWS_ROOT}/host${PYTHONPATH:+:$PYTHONPATH}" \

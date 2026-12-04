@@ -48,9 +48,11 @@ void kws_ctl_set_inject(uint32_t ms);
 uint32_t kws_ctl_inject(void);
 
 /* Messages to the report thread. KWS_MSG_FEATURES carries no payload: the INT8
- * window lives in the dump buffer.
+ * window lives in the dump buffer. KWS_MSG_INFER_FAIL carries m.r.w and m.r.seq:
+ * inference failed, the report thread prints nothing (the E line is already out)
+ * and feeds the upgrade self-test.
  */
-enum kws_msg_type { KWS_MSG_RESULT, KWS_MSG_STATS, KWS_MSG_FEATURES };
+enum kws_msg_type { KWS_MSG_RESULT, KWS_MSG_STATS, KWS_MSG_FEATURES, KWS_MSG_INFER_FAIL };
 
 struct kws_msg {
 	uint8_t type;
@@ -89,8 +91,11 @@ uint64_t kws_report_print_cycles(void);
  * in rep_lost, and the buffer is not left locked); 0 when the line is queued.
  */
 int kws_features_dump_submit(uint32_t w, const int8_t *v, uint32_t n);
-/* Upgrade self-test (selftest.c): fed every result from the report thread; prints KWS U, confirms. */
+/* Upgrade self-test (selftest.c): fed every result and every failed inference from the report
+ * thread; prints KWS U, confirms. A failed inference is a checked window and a mismatch.
+ */
 void kws_selftest_on_result(const struct kws_msg *m);
+void kws_selftest_on_failed(const struct kws_msg *m);
 /* Print the KWS U line (st=running until decided). */
 void kws_selftest_print(void);
 void kws_report_start(void);

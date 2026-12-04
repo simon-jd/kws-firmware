@@ -14,6 +14,26 @@ void kws_selftest_init(struct kws_selftest *st, const uint8_t *want, uint32_t n_
 	st->state = (n_want == 0U || need == 0U) ? KWS_ST_FAIL : KWS_ST_RUNNING;
 }
 
+static void count_bad(struct kws_selftest *st, uint32_t w, uint8_t got, uint8_t want)
+{
+	if (st->bad == 0U) {
+		st->first_bad_w = w;
+		st->first_bad_got = got;
+		st->first_bad_want = want;
+	}
+	st->bad++;
+}
+
+static enum kws_selftest_state apply(struct kws_selftest *st)
+{
+	if (st->bad > st->max_bad) {
+		st->state = KWS_ST_FAIL;
+	} else if (st->checked >= st->need) {
+		st->state = KWS_ST_PASS;
+	}
+	return st->state;
+}
+
 enum kws_selftest_state kws_selftest_feed(struct kws_selftest *st, uint32_t w, uint8_t top, bool gap)
 {
 	if (st->state != KWS_ST_RUNNING || gap) {
@@ -23,17 +43,19 @@ enum kws_selftest_state kws_selftest_feed(struct kws_selftest *st, uint32_t w, u
 
 	st->checked++;
 	if (top != exp) {
-		if (st->bad == 0U) {
-			st->first_bad_w = w;
-			st->first_bad_got = top;
-			st->first_bad_want = exp;
-		}
-		st->bad++;
+		count_bad(st, w, top, exp);
 	}
-	if (st->bad > st->max_bad) {
-		st->state = KWS_ST_FAIL;
-	} else if (st->checked >= st->need) {
-		st->state = KWS_ST_PASS;
+	return apply(st);
+}
+
+enum kws_selftest_state kws_selftest_feed_failed(struct kws_selftest *st, uint32_t w)
+{
+	if (st->state != KWS_ST_RUNNING) {
+		return st->state;
 	}
-	return st->state;
+	uint8_t exp = st->want[w % st->n_want];
+
+	st->checked++;
+	count_bad(st, w, KWS_SELFTEST_NO_RESULT, exp);
+	return apply(st);
 }
