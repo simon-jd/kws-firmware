@@ -16,6 +16,13 @@ GDB commands went in on standard input, and the `*-steps.log` files hold each co
 written by that capture prefix each line with the host's UTC time; `04-run-before.log` and `07-run-before.log` are
 written by the guide's own commands (`screen`, and the 921600 Bd reader of section 3.3) and have no times.
 
+The milliseconds in the `*-steps.log` times are not reliable. They come from the build host's `date +%T.%3N`, which
+prints the first three digits of the nanoseconds without zero padding, so a time 0.0773 s past the second is written
+`.773`; whenever the fraction was under 0.1 s the time is off by up to 0.9 s, and a steps log can appear to go back in
+time (`07-steps.log` has `04:18:11.989` and then `04:18:11.100`). The console logs' times are correct. The figures in
+the guide are taken from the console logs, except the Ctrl-C exit times in `11c-steps.log` and `11d-steps.log`, which
+the capture measured with a monotonic clock and wrote as durations.
+
 | Files | Check |
 |---|---|
 | `02-flash.log`, `02-console.log` | `bash scripts/flash.sh --clip build/app-frdm`: the clip at the `frdm` layout's audio partition, then the image; the console across the flash (the earlier image's boot, then the new one) |
@@ -23,18 +30,18 @@ written by the guide's own commands (`screen`, and the 921600 Bd reader of secti
 | `05-board-test-m2.log` | `bash scripts/board-test.sh m2 -m m2 --build-dir build/app-frdm-mcuboot -k "test_slow_consumer or test_dropped_seq_range"`: pytest output |
 | `07-steps.log`, `07-run-before.log`, `07-gdb.log`, `07-producer-before.log`, `07-send.log`, `07-kwshost-check.log` | the manual VCOM recipe of section 3.3 on `frdm-stream-vcom`: the 921600 Bd reader, `flash.sh --reset`, the VCOM server and GDB pair of section 4.6 with the first-missing-frame probes armed, the sender at `--rate 2.0`; at the first watch stop the prints of section 4.6, then the probes deleted and the run resumed; `kwshost check` on the log |
 | `07h-board-test-m1.log`, `07h-test_stream_2x.log` | `bash scripts/board-test.sh m1 -m m1 --stream-transport vcom -k test_stream_2x`: pytest output and the test's console log |
-| `08-gdb-cmds.log`, `08-attach.log` | `west attach -d build/app-frdm-mcuboot --domain app -r pyocd --no-rebuild` with the commands in `08-gdb-cmds.log` |
+| `08-gdb-cmds.log`, `08-attach.log`, `08-console.log` | `west attach -d build/app-frdm-mcuboot --domain app -r pyocd --no-rebuild` with the commands in `08-gdb-cmds.log`; the console for 75 s across the attach |
 | `10-steps.log`, `10-west-debug.log`, `10-console.log` | `west debug -d build/app-frdm -r pyocd` |
 | `10b-steps.log`, `10b-west-debug.log`, `10b-console.log` | `west debug -d build/app-frdm -r pyocd --tool-opt=-Oreset_type=hardware`, after a reset that showed the image still boots |
 | `11a-steps.log`, `11a-server1.log`, `11a-gdb1.log`, `11a-gdb2.log` | `west debugserver -d build/app-frdm -r pyocd --no-rebuild` and the `frdm` GDB command; detach; a second `target remote :3333` without restarting the server; the server's listening ports after each step |
 | `11b-steps.log`, `11b-gdb1.log` | the same with `build/app-frdm-stream-vcom`, flashed with `bash scripts/flash.sh build/app-frdm-stream-vcom` |
 | `11c-steps.log`, `11c-server1.log`, `11d-steps.log` | the server on a terminal of its own (`frdm`, then `frdm-stream-vcom` for 11d): GDB connects and detaches, Ctrl-C typed in the server's terminal, the server restarted and connected again |
-| `12a-steps.log`, `12a-gdb.log`, `12a-console.log` | the first-missing-frame trace of section 4.6 on `frdm-mcuboot` (separate server with `--domain app`), then `kws inject 250` |
-| `12a-try2-steps.log`, `12a-try2-console.log` | an earlier try of the same trace, in which the typed `kws inject 250` lost characters |
+| `12a-steps.log`, `12a-gdb.log`, `12a-console.log` | the first-missing-frame trace of section 4.6 on `frdm-mcuboot` (separate server with `--domain app`), then `kws inject 250` sent to the console one character every 0.3 s |
+| `12a-try2-steps.log`, `12a-try2-console.log` | an earlier try of the same trace, in which `kws inject 250`, sent one character every 5 ms, lost characters both times it was sent |
 | `12b-steps.log`, `12b-server.log`, `12b-gdb.log` | six watchpoints at once; then, under `kws inject 250`, the breakpoints, watchpoints and `dprintf` of the table in section 4.6 one at a time |
 | `12c-steps.log`, `12c-console.log` | `break kws_sched_on_frame if s->have_seq && seq != s->next_seq` on the running timer image: 40 s before, 40 s armed, 40 s after |
 
-In `11a-steps.log`, `11b-steps.log` and the `12*-steps.log` files, the capture stopped the server with SIGINT and
+In `07-steps.log`, `11a-steps.log`, `11b-steps.log` and the `12*-steps.log` files, the capture stopped the server with SIGINT and
 then SIGTERM. That SIGINT went to a background job of a non-interactive shell, which starts with SIGINT ignored, so it
 does not show what Ctrl-C does; `11c-steps.log` and `11d-steps.log` do. `12a-steps.log` waited for an "Old value"
 line that the board never printed, so the core stayed halted for about four minutes after the watch stop; the prints
@@ -65,6 +72,7 @@ into `<workspace>`, any other path under the home directory starts with `<home>`
 | `07h-test_stream_2x.log` | 0 | `7e8d78a7e8762b436354b3f38f2859eab20fa8c07cbaf24cdfaed2282b3434dc` |
 | `08-gdb-cmds.log` | 0 | `c700a60257c181c300fc0be4b6951c6acdfc51f35dcc0092b447c11ab959cb3f` |
 | `08-attach.log` | 14 | `6fd61170068bdc46a5ed5025d2a99e25f34d45ee96dd34b70de09b4bb88d8d19` |
+| `08-console.log` | 0 | `85467ad39222d5035957bcb95eb1e9fa9e3f396c4ac41108e93d5d015633391d` |
 | `10-steps.log` | 0 | `da314a49f5e19e3a2ab978c68265d9fef599b245ed69bfee29b890a5bb6a7488` |
 | `10-west-debug.log` | 14 | `4c754b93cb968940db8ef8ac0738e9e6602e57609996075e9fae30abca616c19` |
 | `10-console.log` | 0 | `56407f2830abca3efc06e17d552a94f7b25493c30ce918a2e190b614b97b7202` |

@@ -6,9 +6,10 @@ citing the logs in docs/results/debug-guide/. These checks tie those sentences t
 - the conventions no longer say the board commands were never run;
 - each board fact the guide states, with its figures, matches the log it cites: the `frdm` flash (clip address,
   programmer calls, V line), the screen log's `kwshost check`, the harness results, the manual VCOM trace, the
-  `west debug` failure and the working variant, the server's ports, the second connection and Ctrl-C, the
-  hardware watchpoint and breakpoint counts, the watchpoint stop, the S-line spacing with the commit `dprintf`
-  armed, the `run` rate under the conditional breakpoint, and the lost console characters.
+  attach that halted the application and let it run on after `detach`, the `west debug` failure and the working
+  variant, the server's ports, the second connection and Ctrl-C, the hardware watchpoint and breakpoint counts, the
+  watchpoint stop, the S-line spacing with the commit `dprintf` armed, the `run` rate under the conditional
+  breakpoint, and the lost console characters (how often, and at which typing pace, which the README records).
 
 Figures are recomputed from the logs (times are the UTC stamps the capture wrote on each line), so the negative tests
 at the end can change a figure on the page or a line in a log and show that the check notices.
@@ -155,6 +156,29 @@ def vcom_trace_problems(logs: dict) -> list:
     return probs
 
 
+def attach_problems(guide: str, logs: dict) -> list:
+    """08: attaching halted the application, and after `detach` it ran on. In the console log, the one pause of the
+    R lines (0.1 s apart otherwise) is the halt, and the lines go on after it to the end of the capture."""
+    m = re.search(r"the R lines, one every 0\.1 s, paused once for ([\d.]+) s and then went on to the end of the "
+                  r"capture \(`08-console\.log`\)", _flat(guide))
+    if not m:
+        return ["the guide does not say what the console showed across the attach"]
+    probs = []
+    att = logs["08-attach.log"]
+    if "Program received signal SIGTRAP" not in att and "stopped with signal SIGTRAP" not in att:
+        probs.append("08-attach.log: the attach did not halt the core")
+    if "[Inferior 1 (Remote target) detached]" not in att:
+        probs.append("08-attach.log: no detach")
+    times = [_sec(t) for t in re.findall(rf"^{STAMP} KWS R ", logs["08-console.log"], re.M)]
+    gaps = [(b - a, b) for a, b in zip(times, times[1:])]
+    pauses = [(g, b) for g, b in gaps if g > 0.5 or g < 0]
+    if len(pauses) != 1 or f"{pauses[0][0]:.1f}" != m.group(1):
+        probs.append(f"08-console.log: pauses {[round(g, 3) for g, _ in pauses]}, guide one of {m.group(1)} s")
+    elif times[-1] - pauses[0][1] < 30:
+        probs.append(f"08-console.log: R lines for only {times[-1] - pauses[0][1]:.1f} s after the pause")
+    return probs
+
+
 def west_debug_problems(guide: str, logs: dict) -> list:
     flat, probs = _flat(guide), []
     for phrase in ("`flash init failure`", "`Error finishing flash operation`"):
@@ -254,15 +278,35 @@ def conditional_rate_problems(guide: str, logs: dict) -> list:
     return probs
 
 
+COUNT = {"once": 1, "twice": 2, "three times": 3}
+
+
 def typing_problems(guide: str, logs: dict) -> list:
-    if "the shell once received the command with letters of `inject` missing" not in _flat(guide):
+    m = re.search(r"the command reached the shell (once|twice|three times) with letters of `inject` missing",
+                  _flat(guide))
+    if not m:
         return ["the guide does not mention the lost characters"]
     bad = re.findall(rf"^{STAMP} kws inje(?!ct)", logs["12a-try2-console.log"], re.M)
     good = re.search(r"kws: inject 250 ms", logs["12a-console.log"])
-    return [] if bad and good else ["12a-try2/12a console: no truncated command, or no accepted one"]
+    if len(bad) != COUNT[m.group(1)] or not good:
+        return [f"12a-try2/12a console: {len(bad)} truncated commands (guide {m.group(1)}), accepted: {bool(good)}"]
+    return []
 
 
-FACTS = (flash_problems, screen_problems, harness_problems, west_debug_problems, server_problems,
+def pace_problems(guide: str, readme: str) -> list:
+    """The typing paces the guide gives for the lost and the accepted command are the ones the README records for
+    12a-try2 and 12a."""
+    m = re.search(r"sent at one character every ([\d.]+ m?s), the command reached the shell .* sent at one character "
+                  r"every ([\d.]+ m?s), it was taken", _flat(guide))
+    if not m:
+        return ["the guide does not give the typing paces"]
+    rows = {r.group(1): r.group(2) for r in re.finditer(r"^\| `(12a(?:-try2)?)-steps\.log`.*?one character every "
+                                                         r"([\d.]+ m?s)", readme, re.M)}
+    want = {"12a-try2": m.group(1), "12a": m.group(2)}
+    return [] if rows == want else [f"README paces {rows}, guide {want}"]
+
+
+FACTS = (flash_problems, screen_problems, harness_problems, attach_problems, west_debug_problems, server_problems,
          hardware_problems, dprintf_spacing_problems, conditional_rate_problems, typing_problems)
 
 
@@ -287,6 +331,10 @@ def test_conventions_say_what_ran(guide):
 
 def test_board_facts_match_their_logs(guide, logs):
     assert not fact_problems(guide, logs), fact_problems(guide, logs)
+
+
+def test_typing_paces_match_the_readme(guide, readme):
+    assert not pace_problems(guide, readme), pace_problems(guide, readme)
 
 
 # --- each check catches what it is for -------------------------------------------------------------------------
@@ -314,6 +362,8 @@ def _swap(text: str, old: str, new: str) -> str:
     ("went from 440 to 470 in 18.9 s", "went from 440 to 470 in 15.0 s"),
     ("went from 440 to 470", "went from 430 to 470"),
     ("against 10 windows a second", "against 9 windows a second"),
+    ("paused once for 1.0 s", "paused once for 2.0 s"),
+    ("reached the shell twice", "reached the shell once"),
 ])
 def test_a_changed_figure_on_the_page_is_caught(guide, logs, old, new):
     assert fact_problems(_swap(guide, old, new), logs)
@@ -338,11 +388,22 @@ def test_a_changed_figure_on_the_page_is_caught(guide, logs, old, new):
     ("12a-gdb.log", "Program received signal SIGTRAP", "Hardware watchpoint 3: lost_seq\n\nOld value = 0"),
     ("12c-console.log", " run=470 ", " run=475 "),
     ("12a-try2-console.log", " kws inje 250", " kws inject 250"),
+    ("12a-try2-console.log", " kws inje 250", " kws inje 250\n03:03:59.000 kws inje 250"),
+    ("08-attach.log", "[Inferior 1 (Remote target) detached]", "Remote connection closed"),
+    ("08-console.log", "02:56:30.", "02:56:32."),
+    ("08-console.log", "02:56:5", "02:55:5"),
 ])
 def test_a_changed_log_is_caught(guide, logs, name, old, new):
     bad = dict(logs)
     bad[name] = _swap(logs[name], old, new)
     assert fact_problems(guide, bad)
+
+
+@pytest.mark.parametrize("old, new", [("one character every 5 ms", "one character every 50 ms"),
+                                      ("one character every 0.3 s", "one character every 0.1 s")])
+def test_a_changed_typing_pace_is_caught(guide, readme, old, new):
+    assert pace_problems(_swap(guide, old, new), readme)
+    assert pace_problems(guide, _swap(readme, old, new))
 
 
 def test_a_missing_cited_log_is_caught(guide, logs):

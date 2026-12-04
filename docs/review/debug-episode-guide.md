@@ -456,7 +456,9 @@ west attach -d build/app-frdm-mcuboot --domain app -r pyocd --no-rebuild
 ```
 
 On the board, attaching halted the running application, the prints at the end of this section worked, and `detach`
-let it run on (`docs/results/debug-guide/08-attach.log`, commands in `08-gdb-cmds.log`).
+let it run on (`docs/results/debug-guide/08-attach.log`, commands in `08-gdb-cmds.log`): in the console log of that
+attach, the R lines, one every 0.1 s, paused once for 1.0 s and then went on to the end of the capture
+(`08-console.log`).
 
 **Board timer input without MCUboot (`frdm`).** Choose one of the three connection methods.
 
@@ -563,9 +565,10 @@ continue
 On the timer image, enter `kws inject 250` as soon as the console prompt is available and check for
 `kws: inject 250 ms`. With the commit `dprintf` armed, every frame halts the core while GDB prints, and the target
 runs slowly: on the board the S lines, one a second without the debugger, came 6.0 to 7.2 s apart
-(`docs/results/debug-guide/12a-try2-console.log`). Typed characters can be lost then (the shell once received the
-command with letters of `inject` missing and printed its help, in the same log); type the command slowly and retype it if the confirmation
-does not come (`12a-console.log`). On the stream image, start the sender after `KWS I stream=ready`. At the first
+(`docs/results/debug-guide/12a-try2-console.log`). Characters sent to the console can be lost then: sent at one
+character every 5 ms, the command reached the shell twice with letters of `inject` missing, and the shell printed its
+help (same log); sent at one character every 0.3 s, it was taken (`12a-console.log`). Type the command slowly and
+retype it if the confirmation does not come. On the stream image, start the sender after `KWS I stream=ready`. At the first
 increase in `lost_seq`, save the stack and the missing range as described in section 5. Keep the producer output
 leading up to that stop with the same run.
 
