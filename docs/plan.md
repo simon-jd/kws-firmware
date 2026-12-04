@@ -227,13 +227,15 @@ KWS I stream=ready
   | `t_up` `t_busy` `t_fe` `t_inf` `t_rep` | stage timing, µs over the same interval (`KWS_STAGE_TIMING`, default on; all 0 when off). `t_up` wall time; `t_busy` CPU time of every thread except idle (an interrupt counts with the thread it interrupted); `t_fe` consumer wall time in the front end (MFCC columns, silence fill, quantising the window); `t_inf` consumer wall time in `kws_infer_run` (`Invoke` plus the input and output copies; a failing call returns before the copies that follow the failure) plus, when it fails, the error print; not the inject delay, not the arg-max; `t_rep` report-thread execution time printing lines. `t_fe` and `t_inf` include interrupts and the stream thread that preempt the consumer. The three do not overlap; `t_busy - t_fe - t_inf - t_rep` is the rest (consumer bookkeeping and posting, the shell, the stream thread while the consumer waits, the report thread outside printing, the scheduler, interrupts landing in those). The timer producer is an interrupt, so it falls mostly in idle or in `t_fe`/`t_inf`. |
 
 - **U** (images with `KWS_SELFTEST`, once decided, and on `kws selftest`): the upgrade self-test over the first
-  30 non-gap windows. `act`: `confirmed` (pass on an unconfirmed MCUboot image), `confirm_failed` (pass, but
+  30 counted windows: non-gap windows with a result, and every window whose inference failed, which counts as a
+  mismatch with `got=255`. `act`: `confirmed` (pass on an unconfirmed MCUboot image), `confirm_failed` (pass, but
   `boot_write_img_confirmed()` returned `err`), `reboot` (fail on an unconfirmed image with
   `KWS_SELFTEST_REBOOT`: MCUboot reverts), `unconfirmed` (fail without `KWS_SELFTEST_REBOOT`, so the image reverts
   at the next reset; every MCUboot image here builds with it on), `none` (image already confirmed, or no MCUboot).
 - **F** (after `kws features`): the INT8 model input of window w, 49 columns × 10 coefficients, oldest column first.
 - **E**: free text, a device-side failure (init or producer start, model schema, arena or I/O,
-  `infer failed seq=<seq>`: that window posts no R line, and the upgrade self-test does not count it). `kwshost check`
+  `infer failed seq=<seq>`: that window posts no R line, and the upgrade self-test counts it as a mismatch with
+  `got=255`; a deadline miss of that window shows only in the S line's `miss` count). `kwshost check`
   fails on it.
 - **I**: printed once by stream images when the stream UART's RX is enabled; the host must not send before it.
 
@@ -615,7 +617,7 @@ As run (details and logs in `docs/results/m2.md`; firmware `3cc1d38`, `SystemCor
 
 As built:
 - Self-test verdict in `lib/kwscore` (`kws/selftest.h`, ztest `kws.core.selftest`); app glue `app/src/selftest.c`
-  in the report thread: first 30 non-gap windows vs `expected_top.inc` (generated from `app/audio/expected_results.csv`),
+  in the report thread: first 30 counted windows (non-gap results, and failed inferences as mismatches) vs `expected_top.inc` (generated from `app/audio/expected_results.csv`),
   max 2 mismatches; prints `KWS U st=pass|fail ... act=confirmed|confirm_failed|reboot|unconfirmed|none` (the
   Interfaces U line); `kws selftest` re-prints it.
   On an unconfirmed MCUboot image, pass calls `boot_write_img_confirmed()` and fail reboots (`KWS_SELFTEST_REBOOT`).
