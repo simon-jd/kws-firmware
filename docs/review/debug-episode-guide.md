@@ -12,9 +12,12 @@ Conventions:
   repository's `.venv`). The debugger is `$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb`
   (written `arm-zephyr-eabi-gdb` below).
 - **(board)** marks a command that needs the board and its MCU-Link probe. These follow `scripts/flash.sh`,
-  `scripts/board-test.sh` and the Zephyr `west` runners for this board (`pyocd`, `linkserver`, `jlink`); they have
-  not yet been run on the board for this guide. pyOCD is in the repository's `.venv`; NXP LinkServer is a separate
-  install from NXP.
+  `scripts/board-test.sh` and the Zephyr `west` runners for this board (`pyocd`, `linkserver`, `jlink`). Each
+  section says which of them were run on an FRDM-MCXN947 for this guide and what happened, with the board logs in
+  `docs/results/debug-guide/` (its README lists them; like the results in section 6, read the logs after the
+  episode). The ones not run need what the build host did not have: the USB1 data cable with the udev rule that
+  `scripts/board-detect.sh` prints for the CDC stream port, or NXP LinkServer. pyOCD is in the repository's
+  `.venv`; NXP LinkServer is a separate install from NXP.
 - **(QEMU)** marks a command exercised on the QEMU build (`mps2/an521/cpu0`, `qemu-m33` and `qemu-m33-stream`).
   Use the board for timing measurements. Unmarked commands run on the
   build host alone (building, the host checks on a saved log).
@@ -71,6 +74,13 @@ bash scripts/flash.sh build/app-frdm-stream
 bash scripts/flash.sh build/app-frdm-stream-vcom
 ```
 
+On the board: the milestone 0 command is the one behind `docs/results/m0.md`. `flash.sh --clip build/app-frdm`
+wrote the clip at 0x194000 and then the image, each in one programmer call, and the image booted with
+`slot=-1 img=none` and `clip=9f9772db` in its V line (`docs/results/debug-guide/02-flash.log`, `02-console.log`).
+`flash.sh build/app-frdm-stream-vcom` was run in section 4.6 (`11b-steps.log`) and by the harness in section 3.3.
+`flash.sh build/app-frdm-stream` was not run: its CDC port needs the USB1 data cable and the udev rule (see the
+conventions above).
+
 For timer and USB CDC input, the console is the MCU-Link VCOM at 115200 Bd
 (`scripts/lib/vcom.sh` finds it). Keep a log of every run. For VCOM input, use section 3.3's
 921600 Bd capture on the shared data and console port.
@@ -80,6 +90,13 @@ For timer and USB CDC input, the console is the MCU-Link VCOM at 115200 Bd
 port=$(. scripts/lib/vcom.sh && kws_vcom_port)
 screen -L -Logfile run-before.log "$port" 115200
 ```
+
+On the board, `kws_vcom_port` printed the MCU-Link's `-if02` entry, and the screen log held a boot of the `frdm`
+image with its V line and the replies to `kws version` and `kws stats` typed in screen
+(`docs/results/debug-guide/04-run-before.log`, `04-steps.log`). The log keeps the carriage returns and the prompt's
+colour codes, and `kwshost check` reads it as it is. Start screen before the boot you want to log, for example with
+`bash scripts/flash.sh --reset` from another terminal once screen is open: that log began with the end of the
+previous boot, which `kwshost check` counted as `restarts=1` (`04-kwshost-check.log`).
 
 The boot banner, and `kws version`, print the V line. Note its `git=` (firmware commit), `slots=` (ring size) and
 `clip=`. On the timer path `clip=` is the CRC-32 of the clip in flash and must match the repository's clip; the
@@ -107,6 +124,7 @@ bash scripts/board-test.sh m2 -m m2 --build-dir build/app-frdm-mcuboot -k "test_
 bash scripts/board-test.sh overload --qemu build/app-qemu-m33 -k "test_slow_consumer or test_dropped_seq_range"
 ```
 
+The board command ran for this guide with 4 passed (`docs/results/debug-guide/05-board-test-m2.log`).
 The console logs go to `docs/results/m2/<stamp>-<test>.log` on the board and to
 `build/board-selftest/m2/<stamp>-<test>.log` on QEMU. The harness notes (lines starting with `#`) hold the commands
 with their host times, the loaded and recovered S lines, and `recovery_ms` / `host_recovery_s` (both defined in plan
@@ -160,6 +178,9 @@ set `kws inject <ms>` on the console first and send at 1x. Leave the counters ru
     --rate 2.0 --loops 5)
 ```
 
+This CDC send, its final snapshot and its `kwshost check --sent` were not run on the board for this guide: the
+`kws-firmware_stream` port needs the USB1 data cable and the udev rule. The VCOM recipe below was run.
+
 **Final snapshot (frdm-stream and QEMU).** Once the sender returns, keep its `sent frames=` count (`N`) and stop
 sending. Type `kws stats` on the firmware console and wait for a new `KWS S` line. Request another at least one
 second later. Repeat until two replies have `lvl=0` and the same `rx`. Check that the last reply has reached the
@@ -212,6 +233,12 @@ Save the sender's count. At a watchpoint, record the stop and resume to collect 
 the logger with Ctrl-C after recording the last periodic S. A second boot banner after arming the probes
 means the trace and sender counts need a fresh run.
 
+On the board, this recipe ran with the trace of section 4.6 armed: logger, `flash.sh --reset`, the VCOM server and
+GDB pair, the probes, `continue`, the sender. The log has the V line, `KWS I stream=ready`, R and S lines during
+the send and further lines after the resume from the watch stop (`docs/results/debug-guide/07-run-before.log`). The
+sender printed its `sent frames=` count (`07-send.log`), and the server and GDB kept the probe until the detach
+after the send (`07-steps.log`, `07-gdb.log`).
+
 **VCOM accounting.** On `frdm-stream-vcom` you cannot request stats. A manual send has zero extra frames
 and can finish between two periodic S lines. In the harness log, the `2x: sent` note gives the initial count
 and the extra frames sent at 1x. Add them to get the total. Record all three numbers and the last observed
@@ -232,6 +259,10 @@ read -rp 'Frame count printed by send: ' N
 bash scripts/board-test.sh m1 -m m1 -k test_stream_2x
 bash scripts/board-test.sh m1 -m m1 --stream-transport vcom -k test_stream_2x
 ```
+
+The `--stream-transport vcom` run passed on the board, and its log has the `2x: sent` note and the final S line
+(`docs/results/debug-guide/07h-board-test-m1.log`, `07h-test_stream_2x.log`). The CDC run (the line without
+`--stream-transport`) and the `--sent` check of a CDC log were not run: no data cable and udev rule.
 
 On QEMU, start the stream image in terminal 1. In terminal 2, use the pty named in
 `char device redirected to /dev/pts/<n> (label hostS0)`. Run `. scripts/env.sh` in both terminals.
@@ -424,25 +455,40 @@ the PTY open, wait and send commands in section 3.3. Use the `hostS0` PTY printe
 west attach -d build/app-frdm-mcuboot --domain app -r pyocd --no-rebuild
 ```
 
+On the board, attaching halted the running application, the prints at the end of this section worked, and `detach`
+let it run on (`docs/results/debug-guide/08-attach.log`, commands in `08-gdb-cmds.log`).
+
 **Board timer input without MCUboot (`frdm`).** Choose one of the three connection methods.
 
 ```bash
 # (board) attach with LinkServer
 west attach -d build/app-frdm -r linkserver --no-rebuild
 # (board) flash, then debug
-west debug -d build/app-frdm -r pyocd
+west debug -d build/app-frdm -r pyocd --tool-opt=-Oreset_type=hardware
 # (board) separate pyOCD server in terminal 1 and GDB in terminal 2
 west debugserver -d build/app-frdm -r pyocd --no-rebuild
 "$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb" build/app-frdm/zephyr/zephyr.elf -ex 'target remote :3333'
 ```
 
+The LinkServer commands in this section were not run: LinkServer is not installed on the build host.
+
+`west debug` programs the image from GDB (`load`) after a halt and a reset. On the board, without the `--tool-opt`
+option, the reset let the application boot again (its banner is in the console log), `load` then failed in the
+flash algorithm's init (`flash init failure`, then `Error finishing flash operation`), and on `continue` the
+application stopped in a usage fault (`docs/results/debug-guide/10-west-debug.log`, `10-console.log`).
+`scripts/flash.sh` avoids the same failure with a hardware reset before programming. With
+`--tool-opt=-Oreset_type=hardware`, `load` programmed the image, GDB stopped in the reset handler (z_arm_reset),
+and `continue` booted it (`10b-west-debug.log`, `10b-console.log`). The separate server and GDB pair was run as
+well; see the reconnect paragraph below.
+
 **Board streamed clip over USB CDC (`frdm-stream`).** Choose one method for the CDC image flashed in section 2.
+These were not run on the board for this guide (no data cable and udev rule for the CDC port).
 
 ```bash
 # (board) attach with LinkServer
 west attach -d build/app-frdm-stream -r linkserver --no-rebuild
 # (board) flash, then debug
-west debug -d build/app-frdm-stream -r pyocd
+west debug -d build/app-frdm-stream -r pyocd --tool-opt=-Oreset_type=hardware
 # (board) separate pyOCD server in terminal 1 and GDB in terminal 2
 west debugserver -d build/app-frdm-stream -r pyocd --no-rebuild
 "$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb" build/app-frdm-stream/zephyr/zephyr.elf -ex 'target remote :3333'
@@ -463,29 +509,42 @@ the default settings, the CPU0 listener closes and pyOCD can keep serving CPU1. 
 the foreground, press Ctrl-C there and wait for the shell prompt. Restart the same server command, wait for
 the CPU0 listener on port 3333, then run its matching GDB command again in terminal 2.
 
-Breakpoints and watchpoints. The last column says what happened when each was tried on QEMU's gdbstub with a live
-target (`qemu-m33` for the timer path, `qemu-m33-stream` for the stream path, under `kws inject 250` where a drop was
-needed). "Stopped" means it was set and the target stopped on it (or, for `dprintf`, printed). "Set, did not fire"
-means gdb accepted it and the counter stayed constant during that run.
+On the board, with `frdm` and with `frdm-stream-vcom`: the server listened on 3333 for core 0 and on 3334 for core
+1 (`docs/results/debug-guide/11a-server1.log`). GDB on 3333 read CPU0's variables, `wire` on the stream image
+(`11b-gdb1.log`). After GDB detached, the server stayed in the foreground with 3333 closed and 3334 still open, and
+a second `target remote :3333` without a restart timed out (`11a-steps.log`, `11a-gdb2.log`). Ctrl-C in the
+server's terminal ended it within 0.3 s, and the restarted server took the next GDB connection on 3333
+(`11c-steps.log`, `11c-server1.log`, `11d-steps.log`).
 
-| Command | Stops when | Then look at | On QEMU |
-|---|---|---|---|
-| `break kws_ring_produce_drop` | a frame meets a full ring | `bt` (which producer: `tick` or `stream`), `print seq`, `print kws_ring` | stopped (timer) |
-| `watch kws_ring.drop` | every drop | `kws_ring.drop_first_seq`, `kws_ring.drop_last_seq` | stopped (timer) |
-| `watch 'consumer.c'::sched.st.lost_seq` | the consumer counts a hole | `'consumer.c'::sched.next_seq`, `'consumer.c'::sched.last_gap_seq`, `bt` | stopped (timer) |
-| `break kws_sched_on_frame if s->have_seq && seq != s->next_seq` | the consumer takes a frame that is not the expected one | `print seq - s->next_seq` | stopped (timer) |
-| `break kws_sched_decide if full > 0 && backlog > s->skip_backlog` | a window is about to be skipped for backlog | `print backlog` | stopped (timer) |
-| `watch report_lost` | a report message is dropped | `print report_q.used_msgs` | set, did not fire (no report message was lost) |
-| `watch 'producer_stream.c'::rx_ovr` | stream bytes are lost before the decoder | `print rx_bytes` | set, did not fire (no stream byte was lost) |
-| `watch wire.crc` | a stream frame fails its CRC | `print wire` | stopped (stream; one frame with a bad CRC sent from the host) |
-| `break kws_ring_produce_commit` | a frame enters the ring | `print kws_ring.slots[kws_ring.head & kws_ring.mask].seq` (the frame being committed) | stopped (stream) |
-| `break tick`, `break handle_frame`, `break run_window`, `break kws_infer_run` | that stage runs | `bt`, locals | stopped (timer) |
-| `break uart_isr`, `break kws_wire_rx_feed`, `break handle_frame` | that stage runs | `bt`, locals | stopped (stream) |
-| `dprintf kws_ring_produce_drop,"drop seq=%u drop=%u\n",seq,r->drop` | prints every drop and resumes | the dropped seqs in order | printed (timer) |
+Breakpoints and watchpoints. The last two columns say what happened when each was tried on QEMU's gdbstub with a
+live target (`qemu-m33` for the timer path, `qemu-m33-stream` for the stream path, under `kws inject 250` where a drop
+was needed) and on the board (`frdm-mcuboot` for the timer path under `kws inject 250`,
+`docs/results/debug-guide/12b-gdb.log`; `frdm-stream-vcom` for the stream path, `07-gdb.log`). "Stopped" means it was
+set and the target stopped on it (or, for `dprintf`, printed). "Set, did not fire" means gdb accepted it and the
+counter stayed constant during that run. On the board a watchpoint stops as `Program received signal SIGTRAP`,
+without gdb's "Old value" and "New value" lines: print the watched expression to read its new value.
+
+| Command | Stops when | Then look at | On QEMU | On the board |
+|---|---|---|---|---|
+| `break kws_ring_produce_drop` | a frame meets a full ring | `bt` (which producer: `tick` or `stream`), `print seq`, `print kws_ring` | stopped (timer) | stopped (timer) |
+| `watch kws_ring.drop` | every drop | `kws_ring.drop_first_seq`, `kws_ring.drop_last_seq` | stopped (timer) | stopped (timer) |
+| `watch 'consumer.c'::sched.st.lost_seq` | the consumer counts a hole | `'consumer.c'::sched.next_seq`, `'consumer.c'::sched.last_gap_seq`, `bt` | stopped (timer) | stopped (timer; stream) |
+| `break kws_sched_on_frame if s->have_seq && seq != s->next_seq` | the consumer takes a frame that is not the expected one | `print seq - s->next_seq` | stopped (timer) | stopped (timer) |
+| `break kws_sched_decide if full > 0 && backlog > s->skip_backlog` | a window is about to be skipped for backlog | `print backlog` | stopped (timer) | stopped (timer) |
+| `watch report_lost` | a report message is dropped | `print report_q.used_msgs` | set, did not fire (no report message was lost) | not tried alone (with six watchpoints set, gdb could not insert it) |
+| `watch 'producer_stream.c'::rx_ovr` | stream bytes are lost before the decoder | `print rx_bytes` | set, did not fire (no stream byte was lost) | not tried |
+| `watch wire.crc` | a stream frame fails its CRC | `print wire` | stopped (stream; one frame with a bad CRC sent from the host) | not tried |
+| `break kws_ring_produce_commit` | a frame enters the ring | `print kws_ring.slots[kws_ring.head & kws_ring.mask].seq` (the frame being committed) | stopped (stream) | not tried as a breakpoint; the `dprintf` on it in the trace below printed (timer; stream) |
+| `break tick`, `break handle_frame`, `break run_window`, `break kws_infer_run` | that stage runs | `bt`, locals | stopped (timer) | stopped (timer) |
+| `break uart_isr`, `break kws_wire_rx_feed`, `break handle_frame` | that stage runs | `bt`, locals | stopped (stream) | not tried |
+| `dprintf kws_ring_produce_drop,"drop seq=%u drop=%u\n",seq,r->drop` | prints every drop and resumes | the dropped seqs in order | printed (timer) | printed (timer) |
 
 To stop on one particular frame, add a condition, for example `break kws_ring_produce_drop if seq == <n>`. Every hit
 of a conditional breakpoint, or of one with an ignore count, still halts the core while gdb evaluates it, so on a
-path that runs 100 or more times a second it slows the target down.
+path that runs 100 or more times a second it slows the target down. On the board, with
+`break kws_sched_on_frame if s->have_seq && seq != s->next_seq` armed on the timer image and its condition never
+true, the S lines' `run` went from 440 to 470 in 18.9 s, against 10 windows a second before arming it and after
+the detach (`docs/results/debug-guide/12c-console.log`, times in `12c-steps.log`).
 
 To trace the first missing frame, start a fresh run. On QEMU, enter `tbreak main` at the initial reset halt,
 then `continue` to that breakpoint. On the board, halt before enabling the timer overload or sending the stream
@@ -502,9 +561,13 @@ continue
 ```
 
 On the timer image, enter `kws inject 250` as soon as the console prompt is available and check for
-`kws: inject 250 ms`. On the stream image, start the sender after `KWS I stream=ready`. At the first increase
-in `lost_seq`, save the stack and the missing range as described in section 5. Keep the producer output leading
-up to that stop with the same run.
+`kws: inject 250 ms`. With the commit `dprintf` armed, every frame halts the core while GDB prints, and the target
+runs slowly: on the board the S lines, one a second without the debugger, came 6.0 to 7.2 s apart
+(`docs/results/debug-guide/12a-try2-console.log`). Typed characters can be lost then (the shell once received the
+command with letters of `inject` missing and printed its help, in the same log); type the command slowly and retype it if the confirmation
+does not come (`12a-console.log`). On the stream image, start the sender after `KWS I stream=ready`. At the first
+increase in `lost_seq`, save the stack and the missing range as described in section 5. Keep the producer output
+leading up to that stop with the same run.
 
 At a stop after ring initialization, inspect the ring, its level, the scheduler, the injection delay and
 the report queue. The scheduler's `inflight_seq` refers to the active inference only while `inflight` is set.
@@ -547,11 +610,15 @@ Cautions:
   and cause receive loss on the stream path. Use the trace to locate events in that run. Collect the timing
   and accounting comparison in separate runs with the debugger detached.
 - The core has only a few hardware watchpoint comparators; use one or two watchpoints at a time (gdb reports when it
-  cannot insert one).
+  cannot insert one). On the board, pyOCD reports 4 hardware watchpoints and 8 hardware breakpoints for each core
+  (`docs/results/debug-guide/12b-server.log`). With six watchpoints set, `continue` failed with "Could not insert
+  hardware watchpoint 3" and "... 6" (`12b-gdb.log`). Breakpoints in flash are hardware breakpoints too (gdb:
+  "automatically using hardware breakpoints for read-only addresses").
 - The images are built for size (Zephyr's default, `CONFIG_SIZE_OPTIMIZATIONS=y` in the build's `zephyr/.config`).
   `handle_frame`, `run_window` and `deliver` are inlined (gdb still breaks on them), and some arguments show as
   `<optimized out>` (on QEMU, `run_window`'s `seq` and `t_rx` did). The arguments used in the conditions above
-  (`seq`, `s`, `full`, `backlog`, `r`) were readable at those breakpoints on QEMU.
+  (`seq`, `s`, `full`, `backlog`, `r`) were readable at those breakpoints on QEMU and on the board
+  (`docs/results/debug-guide/12b-gdb.log`).
 
 ## 5. Receive, queue or inference?
 

@@ -1,0 +1,138 @@
+# 2026-12-04T02:55:55.496Z west attach -d build/app-frdm-mcuboot --domain app -r pyocd --no-rebuild (stdin: 08-gdb-cmds.txt)
+-- west attach: using runner pyocd
+pyOCD GDB server running on port 3333
+GNU gdb (Zephyr SDK 1.0.1) 16.2
+Copyright (C) 2024 Free Software Foundation, Inc.
+License GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>
+This is free software: you are free to change and redistribute it.
+There is NO WARRANTY, to the extent permitted by law.
+Type "show copying" and "show warranty" for details.
+This GDB was configured as "--host=x86_64-build_pc-linux-gnu --target=arm-zephyr-eabi".
+Type "show configuration" for configuration details.
+For bug reporting instructions, please see:
+<https://github.com/zephyrproject-rtos/sdk-ng/issues>.
+Find the GDB manual and other documentation resources online at:
+    <http://www.gnu.org/software/gdb/documentation/>.
+
+For help, type "help".
+Type "apropos word" to search for commands related to "word"...
+Reading symbols from <checkout>/build/app-frdm-mcuboot/app/zephyr/zephyr.elf...
+0000374 I Target type is mcxn947 [board]
+0000840 I debugvar 'BootTime' = 0xf4240 (1000000) [pack_target]
+0000840 I debugvar 'Dbg_CR' = 0x0 (0) [pack_target]
+0000840 I debugvar 'SWO_Pin' = 0x0 (0) [pack_target]
+0000841 I DP IDR = 0x6ba02477 (v2 rev6) [dap]
+0000849 I AHB-AP#0 IDR = 0x84770001 (AHB-AP var0 rev8) [discovery]
+0000851 I AHB-AP#1 IDR = 0x84770001 (AHB-AP var0 rev8) [discovery]
+0000851 I AP#2 IDR = 0x002a0000 (AP var0 rev0) [discovery]
+0000853 I APB-AP#3 IDR = 0x54770002 (APB-AP var0 rev5) [discovery]
+0000855 I AHB-AP#0 Class 0x1 ROM table #0 @ 0xe00fe000 (designer=015 part=000) [rom_table]
+0000857 I [0]<e00ff000:ROM class=1 designer=43b:Arm part=4c9> [rom_table]
+0000857 I   AHB-AP#0 Class 0x1 ROM table #1 @ 0xe00ff000 (designer=43b:Arm part=4c9) [rom_table]
+0000859 I   [0]<e000e000:SCS M33 class=9 designer=43b:Arm part=d21 devtype=00 archid=2a04 devid=0:0:0> [rom_table]
+0000860 I   [1]<e0001000:DWT M33 class=9 designer=43b:Arm part=d21 devtype=00 archid=1a02 devid=0:0:0> [rom_table]
+0000862 I   [2]<e0002000:BPU M33 class=9 designer=43b:Arm part=d21 devtype=00 archid=1a03 devid=0:0:0> [rom_table]
+0000863 I   [3]<e0000000:ITM M33 class=9 designer=43b:Arm part=d21 devtype=43 archid=1a01 devid=0:0:0> [rom_table]
+0000865 I   [5]<e0041000:ETM M33 class=9 designer=43b:Arm part=d21 devtype=13 archid=4a13 devid=0:0:0> [rom_table]
+0000866 I   [6]<e0042000:CTI M33 class=9 designer=43b:Arm part=d21 devtype=14 archid=1a14 devid=40800:0:0> [rom_table]
+0000868 I [1]<e0040000:TPIU M33 class=9 designer=43b:Arm part=d21 devtype=11 archid=0000 devid=ca1:0:0> [rom_table]
+0000869 I [2]<e0044000:Trace Funnel CS-400 class=9 designer=43b:Arm part=908 devtype=12 archid=0000 devid=32:0:0> [rom_table]
+0000871 I [3]<e0045000:??? class=9 designer=43b:Arm part=961 devtype=21 archid=0000 devid=300:0:0> [rom_table]
+0000873 I AHB-AP#1 Class 0x1 ROM table #0 @ 0xe00ff000 (designer=43b:Arm part=4c9) [rom_table]
+0000875 I [0]<e000e000:SCS M33 class=9 designer=43b:Arm part=d21 devtype=00 archid=2a04 devid=0:0:0> [rom_table]
+0000877 I [1]<e0001000:DWT M33 class=9 designer=43b:Arm part=d21 devtype=00 archid=1a02 devid=0:0:0> [rom_table]
+0000879 I [2]<e0002000:BPU M33 class=9 designer=43b:Arm part=d21 devtype=00 archid=1a03 devid=0:0:0> [rom_table]
+0000880 I [3]<e0000000:ITM M33 class=9 designer=43b:Arm part=d21 devtype=43 archid=1a01 devid=0:0:0> [rom_table]
+0000882 I [6]<e0042000:CTI M33 class=9 designer=43b:Arm part=d21 devtype=14 archid=1a14 devid=40800:0:0> [rom_table]
+0000888 I CPU core #0: Cortex-M33 r0p4, v8.0-M architecture [cortex_m]
+0000888 I   Extensions: [DSP, FPU, FPU_V5, MPU, SEC] [cortex_m]
+0000888 I   FPU present: FPv5-SP-D16-M [cortex_m]
+0000894 I CPU core #1: Cortex-M33 r0p4, v8.0-M architecture [cortex_m]
+0000895 I 4 hardware watchpoints [dwt]
+0000896 I 8 hardware breakpoints, 0 literal comparators [fpb]
+0000902 I 4 hardware watchpoints [dwt]
+0000904 I 8 hardware breakpoints, 0 literal comparators [fpb]
+0000913 I STDIO server started on port 4444 (core 0) [server]
+0000958 I GDB server listening on port 3333 (core 0) [gdbserver]
+0000959 I STDIO server started on port 4445 (core 1) [server]
+0000959 I GDB server listening on port 3334 (core 1) [gdbserver]
+0001473 I Client 1 connected on port 3333 from remote address localhost:36036 [gdbserver]
+Remote debugging using :3333
+0x1003427c in LPUART_GetStatusFlags (base=0x500b4000)
+    at <workspace>/external/modules/hal/nxp/mcux/mcux-sdk-ng/drivers/lpflexcomm/lpuart/fsl_lpuart.c:960
+960	    temp |= (base->FIFO &
+0001678 W Zephyr kernel detected. Build your Zephyr application with `CONFIG_DEBUG_THREAD_INFO=y` to enable thread awareness. [zephyr]
+(gdb) Last stopped for thread 1 (Thread 1).
+	`<checkout>/build/app-frdm-mcuboot/app/zephyr/zephyr.elf', file type elf32-littlearm.
+	Entry point: 0x1001b838
+	0x10014000 - 0x100146b0 is rom_start
+	0x100146b0 - 0x10040a70 is text
+	0x10040a70 - 0x10040a78 is .ARM.exidx
+	0x10040a78 - 0x10040b90 is initlevel
+	0x10040b90 - 0x10040ed0 is device_area
+	0x10040ed0 - 0x100413b0 is sw_isr_table
+	0x100413b0 - 0x100413b4 is k_kernel_init_post_entry_area
+	0x100413b4 - 0x1004148c is device_api_area
+	0x1004148c - 0x10041494 is mcumgr_handler_area
+	0x10041494 - 0x100414c0 is shell_area
+	0x100414c0 - 0x100414f4 is shell_root_cmds_area
+	0x100414f4 - 0x1004160c is shell_subcmds_area
+	0x1004160c - 0x10041614 is shell_dynamic_subcmds_area
+	0x10041614 - 0x1004161c is tbss
+	0x10041620 - 0x1006a948 is rodata
+	0x30000000 - 0x300001e0 is .ramfunc
+	0x300001e0 - 0x3000048c is datas
+	0x3000048c - 0x300004c0 is device_states
+	0x300004c0 - 0x300004f8 is k_timer_area
+	0x300004f8 - 0x30000510 is k_heap_area
+	0x30000510 - 0x3000053c is k_msgq_area
+	0x3000053c - 0x3000054c is k_sem_area
+	0x3000054c - 0x3000059c is net_buf_pool_area
+	0x1006aee4 - 0x1006aee8 is .last_section
+	0x300005a0 - 0x3000e5e5 is bss
+	0x3000e5e8 - 0x300143c8 is noinit
+Program stopped at 0x1003427c.
+It stopped with signal SIGTRAP, Trace/breakpoint trap.
+Type "info stack" or "info registers" for more information.
+(gdb) #0  0x1003427c in LPUART_GetStatusFlags (base=0x500b4000)
+    at <workspace>/external/modules/hal/nxp/mcux/mcux-sdk-ng/drivers/lpflexcomm/lpuart/fsl_lpuart.c:960
+#1  0x1003c2aa in mcux_lpuart_poll_out (dev=0x10040d50 <__device_dts_ord_182>, 
+    c=55 '7')
+    at <checkout>/external/zephyr/drivers/serial/uart_mcux_lpuart.c:210
+#2  0x1003b3be in uart_poll_out (dev=<optimized out>, out_char=55 '7')
+    at <checkout>/build/app-frdm-mcuboot/app/zephyr/include/generated/zephyr/syscalls/uart.h:104
+#3  console_out (c=55)
+    at <checkout>/external/zephyr/drivers/console/uart_console.c:102
+#4  0x100387b6 in vfprintf ()
+#5  0x10017346 in vprintk_core (
+    fmt=0x100634a7 "KWS R w=%u seq=%u top=%u lbl=%s score=%d t_last=%llu t_res=%llu inf_us=%u gap=%u miss=%u\n", 
+    fmt@entry=0x300086e8 <report_thread> "\214\216", ap=...)
+    at <checkout>/external/zephyr/lib/os/printk.c:125
+#6  0x100399b0 in vprintk (
+    fmt=fmt@entry=0x300086e8 <report_thread> "\214\216", ap=..., ap@entry=...)
+    at <checkout>/external/zephyr/lib/os/printk.c:201
+#7  0x100399c0 in printk (
+    fmt=0x100634a7 "KWS R w=%u seq=%u top=%u lbl=%s score=%d t_last=%llu t_res=%llu inf_us=%u gap=%u miss=%u\n")
+    at <checkout>/external/zephyr/lib/os/printk.c:267
+#8  0x10016860 in print (m=0x3000fd40 <report_stack+1880>)
+    at <checkout>/app/src/report.c:124
+#9  report (a=<optimized out>, b=<optimized out>, c=<optimized out>)
+    at <checkout>/app/src/report.c:183
+#10 0x1001b032 in z_thread_entry (entry=0x100167d9 <report>, p1=0x0, p2=0x0, 
+    p3=0x0)
+    at <checkout>/external/zephyr/kernel/sys/thread_entry.c:60
+(gdb) $1 = {slots = 0x3000ad8c <slots>, mask = 31, head = 4552, tail = 4552, 
+  rx = 3399, drop = 9, drop_first_seq = 1382, drop_last_seq = 1390, hwm = 32, 
+  tail_base = 1162, producing = false, consuming = false}
+(gdb) $2 = 0
+(gdb) $3 = {proc = 3390, lost_seq = 9, seq_old = 0, restarts = 0, gaps = 1, 
+  win_run = 336, win_skip = 4, win_miss = 3}
+(gdb) $4 = 4719
+(gdb) $5 = 0
+(gdb) $6 = 0
+(gdb) $7 = 4726
+(gdb) Detaching from program: <checkout>/build/app-frdm-mcuboot/app/zephyr/zephyr.elf, Remote target
+Ending remote debugging.
+[Inferior 1 (Remote target) detached]
+(gdb) 0001780 I Client 1 disconnected from port 3333 [gdbserver]
+# 2026-12-04T02:55:57.584Z exit 0

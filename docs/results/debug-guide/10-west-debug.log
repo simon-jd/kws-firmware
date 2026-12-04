@@ -1,0 +1,186 @@
+-- west debug: rebuilding
+[0/2] Re-checking globbed directories...
+[1/9] Recording the source commit for the banner
+-- west debug: using runner pyocd
+pyOCD GDB server running on port 3333
+GNU gdb (Zephyr SDK 1.0.1) 16.2
+Copyright (C) 2024 Free Software Foundation, Inc.
+License GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>
+This is free software: you are free to change and redistribute it.
+There is NO WARRANTY, to the extent permitted by law.
+Type "show copying" and "show warranty" for details.
+This GDB was configured as "--host=x86_64-build_pc-linux-gnu --target=arm-zephyr-eabi".
+Type "show configuration" for configuration details.
+For bug reporting instructions, please see:
+<https://github.com/zephyrproject-rtos/sdk-ng/issues>.
+Find the GDB manual and other documentation resources online at:
+    <http://www.gnu.org/software/gdb/documentation/>.
+
+For help, type "help".
+Type "apropos word" to search for commands related to "word"...
+Reading symbols from build/app-frdm/zephyr/zephyr.elf...
+0000391 I Target type is mcxn947 [board]
+0000955 I debugvar 'BootTime' = 0xf4240 (1000000) [pack_target]
+0000955 I debugvar 'Dbg_CR' = 0x0 (0) [pack_target]
+0000955 I debugvar 'SWO_Pin' = 0x0 (0) [pack_target]
+0000956 I DP IDR = 0x6ba02477 (v2 rev6) [dap]
+0000965 I AHB-AP#0 IDR = 0x84770001 (AHB-AP var0 rev8) [discovery]
+0000966 I AHB-AP#1 IDR = 0x84770001 (AHB-AP var0 rev8) [discovery]
+0000967 I AP#2 IDR = 0x002a0000 (AP var0 rev0) [discovery]
+0000969 I APB-AP#3 IDR = 0x54770002 (APB-AP var0 rev5) [discovery]
+0000971 I AHB-AP#0 Class 0x1 ROM table #0 @ 0xe00fe000 (designer=015 part=000) [rom_table]
+0000972 I [0]<e00ff000:ROM class=1 designer=43b:Arm part=4c9> [rom_table]
+0000972 I   AHB-AP#0 Class 0x1 ROM table #1 @ 0xe00ff000 (designer=43b:Arm part=4c9) [rom_table]
+0000974 I   [0]<e000e000:SCS M33 class=9 designer=43b:Arm part=d21 devtype=00 archid=2a04 devid=0:0:0> [rom_table]
+0000976 I   [1]<e0001000:DWT M33 class=9 designer=43b:Arm part=d21 devtype=00 archid=1a02 devid=0:0:0> [rom_table]
+0000977 I   [2]<e0002000:BPU M33 class=9 designer=43b:Arm part=d21 devtype=00 archid=1a03 devid=0:0:0> [rom_table]
+0000980 I   [3]<e0000000:ITM M33 class=9 designer=43b:Arm part=d21 devtype=43 archid=1a01 devid=0:0:0> [rom_table]
+0000981 I   [5]<e0041000:ETM M33 class=9 designer=43b:Arm part=d21 devtype=13 archid=4a13 devid=0:0:0> [rom_table]
+0000983 I   [6]<e0042000:CTI M33 class=9 designer=43b:Arm part=d21 devtype=14 archid=1a14 devid=40800:0:0> [rom_table]
+0000984 I [1]<e0040000:TPIU M33 class=9 designer=43b:Arm part=d21 devtype=11 archid=0000 devid=ca1:0:0> [rom_table]
+0000986 I [2]<e0044000:Trace Funnel CS-400 class=9 designer=43b:Arm part=908 devtype=12 archid=0000 devid=32:0:0> [rom_table]
+0000987 I [3]<e0045000:??? class=9 designer=43b:Arm part=961 devtype=21 archid=0000 devid=300:0:0> [rom_table]
+0000989 I AHB-AP#1 Class 0x1 ROM table #0 @ 0xe00ff000 (designer=43b:Arm part=4c9) [rom_table]
+0000991 I [0]<e000e000:SCS M33 class=9 designer=43b:Arm part=d21 devtype=00 archid=2a04 devid=0:0:0> [rom_table]
+0000992 I [1]<e0001000:DWT M33 class=9 designer=43b:Arm part=d21 devtype=00 archid=1a02 devid=0:0:0> [rom_table]
+0000994 I [2]<e0002000:BPU M33 class=9 designer=43b:Arm part=d21 devtype=00 archid=1a03 devid=0:0:0> [rom_table]
+0000995 I [3]<e0000000:ITM M33 class=9 designer=43b:Arm part=d21 devtype=43 archid=1a01 devid=0:0:0> [rom_table]
+0000996 I [6]<e0042000:CTI M33 class=9 designer=43b:Arm part=d21 devtype=14 archid=1a14 devid=40800:0:0> [rom_table]
+0001000 I CPU core #0: Cortex-M33 r0p4, v8.0-M architecture [cortex_m]
+0001000 I   Extensions: [DSP, FPU, FPU_V5, MPU, SEC] [cortex_m]
+0001000 I   FPU present: FPv5-SP-D16-M [cortex_m]
+0001003 I CPU core #1: Cortex-M33 r0p4, v8.0-M architecture [cortex_m]
+0001004 I 4 hardware watchpoints [dwt]
+0001005 I 8 hardware breakpoints, 0 literal comparators [fpb]
+0001008 I 4 hardware watchpoints [dwt]
+0001009 I 8 hardware breakpoints, 0 literal comparators [fpb]
+0001013 I STDIO server started on port 4444 (core 0) [server]
+0001029 I GDB server listening on port 3333 (core 0) [gdbserver]
+0001030 I STDIO server started on port 4445 (core 1) [server]
+0001031 I GDB server listening on port 3334 (core 1) [gdbserver]
+0001436 I Client 1 connected on port 3333 from remote address localhost:46600 [gdbserver]
+Remote debugging using :3333
+0x10017ff4 in arm_nn_divide_by_power_of_two (dividend=-937, exponent=8)
+    at <workspace>/external/modules/lib/cmsis-nn/Include/arm_nnsupportfunctions.h:1657
+1657	    if (remainder > threshold)
+0001620 W Zephyr kernel detected. Build your Zephyr application with `CONFIG_DEBUG_THREAD_INFO=y` to enable thread awareness. [zephyr]
+Successfully halted device
+Resetting target
+0002654 I Erasing... [loader]
+[---|---|---|---|---|---|---|---|---|----]
+[0002682 E Client 1: Unhandled exception processing RSP command (v): flash init failure (result code 0x10000000) [gdbserver]
+Loading section rom_start, size 0x2b0 lma 0x10000000
+Loading section text, size 0x26588 lma 0x100002b0
+Loading section .ARM.exidx, size 0x8 lma 0x10026838
+Loading section initlevel, size 0xe8 lma 0x10026840
+Loading section device_area, size 0x2e0 lma 0x10026928
+Loading section sw_isr_table, size 0x4e0 lma 0x10026c08
+Loading section device_api_area, size 0xa8 lma 0x100270e8
+Loading section shell_area, size 0x2c lma 0x10027190
+Loading section shell_root_cmds_area, size 0x34 lma 0x100271bc
+Loading section shell_subcmds_area, size 0x104 lma 0x100271f0
+Loading section shell_dynamic_subcmds_area, size 0x8 lma 0x100272f4
+Loading section rodata, size 0x28d84 lma 0x10027300
+Loading section datas, size 0x1b8 lma 0x10050084
+Loading section device_states, size 0x30 lma 0x1005023c
+Loading section k_timer_area, size 0x38 lma 0x1005026c
+Loading section k_heap_area, size 0x18 lma 0x100502a4
+Loading section k_msgq_area, size 0x2c lma 0x100502bc
+Loading section k_sem_area, size 0x10 lma 0x100502e8
+Loading section .last_section, size 0x4 lma 0x100502f8
+Error finishing flash operation
+(gdb) (gdb) (gdb) Last stopped for thread 1 (Thread 1).
+	`<checkout>/build/app-frdm/zephyr/zephyr.elf', file type elf32-littlearm.
+	Entry point: 0x10006b20
+	0x10000000 - 0x100002b0 is rom_start
+	0x100002b0 - 0x10026838 is text
+	0x10026838 - 0x10026840 is .ARM.exidx
+	0x10026840 - 0x10026928 is initlevel
+	0x10026928 - 0x10026c08 is device_area
+	0x10026c08 - 0x100270e8 is sw_isr_table
+	0x100270e8 - 0x10027190 is device_api_area
+	0x10027190 - 0x100271bc is shell_area
+	0x100271bc - 0x100271f0 is shell_root_cmds_area
+	0x100271f0 - 0x100272f4 is shell_subcmds_area
+	0x100272f4 - 0x100272fc is shell_dynamic_subcmds_area
+	0x100272fc - 0x10027304 is tbss
+	0x10027300 - 0x10050084 is rodata
+	0x30000000 - 0x300001b8 is datas
+	0x300001b8 - 0x300001e8 is device_states
+	0x300001e8 - 0x30000220 is k_timer_area
+	0x30000220 - 0x30000238 is k_heap_area
+	0x30000238 - 0x30000264 is k_msgq_area
+	0x30000264 - 0x30000274 is k_sem_area
+	0x100502f8 - 0x100502fc is .last_section
+	0x30000280 - 0x3000da99 is bss
+	0x3000daa0 - 0x300124e0 is noinit
+Program stopped at 0x10017ff4.
+It stopped with signal SIGTRAP, Trace/breakpoint trap.
+Type "info stack" or "info registers" for more information.
+(gdb) #0  0x10017ff4 in arm_nn_divide_by_power_of_two (dividend=-937, 
+    exponent=<error reading variable: Cannot access memory at address 0x40cd5b87>)
+    at <workspace>/external/modules/lib/cmsis-nn/Include/arm_nnsupportfunctions.h:1657
+#1  arm_nn_requantize (val=<optimized out>, multiplier=1079392102, 
+    shift=<error reading variable: Cannot access memory at address 0x40cd5b87>)
+    at <workspace>/external/modules/lib/cmsis-nn/Include/arm_nnsupportfunctions.h:1707
+#2  arm_nn_mat_mult_nt_t_s8 (
+    lhs=0x3ffcac04 <error: Cannot access memory at address 0x3ffcac04>, 
+    lhs@entry=0x3fb514d6 <error: Cannot access memory at address 0x3fb514d6>, 
+    rhs=0x3f3d32ff <error: Cannot access memory at address 0x3f3d32ff>, 
+    rhs@entry=0x3fdbf1b3 <error: Cannot access memory at address 0x3fdbf1b3>, 
+    bias=0x4025d19c, bias@entry=0x3ed0b26a, 
+    dst=0x7a84c2 <error: Cannot access memory at address 0x7a84c2>, 
+    dst@entry=0x3dc3b6a4 <error: Cannot access memory at address 0x3dc3b6a4>, 
+    dst_multipliers=0x3fedb049, dst_shifts=0x3f3b49d8, 
+    dst_shifts@entry=0x3fdab21c, lhs_rows=1035489644, rhs_rows=1059193388, 
+    rhs_cols=1083505543, lhs_offset=<optimized out>, dst_offset=1064789627, 
+    activation_min=1049357004, activation_max=1067650496, 
+    row_address_offset=1080804114, lhs_cols_offset=1073765678)
+    at <workspace>/external/modules/lib/cmsis-nn/Source/NNSupportFunctions/arm_nn_mat_mult_nt_t_s8.c:418
+#3  0x100112d6 in arm_convolve_1x1_s8_fast (ctx=<optimized out>, 
+    conv_params=<optimized out>, quant_params=<optimized out>, 
+    input_dims=<optimized out>, 
+    input_data=0x3fb514d6 <error: Cannot access memory at address 0x3fb514d6>, 
+    filter_dims=0x3fef3021, 
+    filter_data=0x3fdbf1b3 <error: Cannot access memory at address 0x3fdbf1b3>, bias_dims=0x401c2b81, bias_data=0x3ed0b26a, output_dims=0x3eed468c, 
+    output_data=0x3dc3b6a4 <error: Cannot access memory at address 0x3dc3b6a4>)
+    at <workspace>/external/modules/lib/cmsis-nn/Source/ConvolutionFunctions/arm_convolve_1x1_s8_fast.c:176
+#4  0x3e7c7614 in ?? ()
+Backtrace stopped: previous frame identical to this frame (corrupt stack?)
+(gdb) $1 = 96
+(gdb) $2 = 0
+(gdb) Continuing.
+
+Program received signal SIGINT, Interrupt.
+arch_system_halt (reason=reason@entry=2)
+    at <checkout>/external/zephyr/kernel/fatal.c:31
+31		for (;;) {
+(gdb) #0  arch_system_halt (reason=reason@entry=2)
+    at <checkout>/external/zephyr/kernel/fatal.c:31
+#1  0x1001d758 in k_sys_fatal_error_handler (reason=reason@entry=2, 
+    esf=esf@entry=0x30011310 <z_interrupt_stacks+1904>)
+    at <checkout>/external/zephyr/kernel/fatal.c:49
+#2  0x1001d7d0 in z_fatal_error (reason=reason@entry=2, 
+    esf=esf@entry=0x30011310 <z_interrupt_stacks+1904>)
+    at <checkout>/external/zephyr/kernel/fatal.c:146
+#3  0x1000644a in z_arm_fatal_error (reason=reason@entry=2, 
+    esf=esf@entry=0x30011310 <z_interrupt_stacks+1904>)
+    at <workspace>/external/zephyr/arch/arm/core/fatal.c:116
+#4  0x10006a08 in z_arm_fault (msp=<optimized out>, psp=<optimized out>, 
+    exc_return=<optimized out>, callee_regs=<optimized out>)
+    at <workspace>/external/zephyr/arch/arm/core/cortex_m/fault.c:1227
+#5  0x10006b1c in z_arm_usage_fault ()
+    at <workspace>/external/zephyr/arch/arm/core/cortex_m/fault_s.S:103
+#6  <signal handler called>
+#7  0xaaaaaaaa in ?? ()
+Backtrace stopped: previous frame identical to this frame (corrupt stack?)
+(gdb) $3 = 96
+(gdb) $4 = {proc = 96, lost_seq = 0, seq_old = 0, restarts = 0, gaps = 0, 
+  win_run = 0, win_skip = 0, win_miss = 0}
+(gdb) $5 = {slots = 0x3000a704 <slots>, mask = 31, head = 96, tail = 96, rx = 96, 
+  drop = 0, drop_first_seq = 0, drop_last_seq = 0, hwm = 1, tail_base = 0, 
+  producing = false, consuming = false}
+(gdb) Detaching from program: <checkout>/build/app-frdm/zephyr/zephyr.elf, Remote target
+Ending remote debugging.
+[Inferior 1 (Remote target) detached]
+(gdb) 

@@ -1,0 +1,17 @@
+# 04:15:03.322 round 1: on a pty: . scripts/env.sh && exec west debugserver -d build/app-frdm -r pyocd --no-rebuild (pid 3643804)
+# 04:15:03.322 server SigIgn:	0000000001001000
+# 04:15:04.516 listening: 3333 3334 4444 4445
+# 04:15:04.776 gdb batch exit 0: $1 = 12116 | [Inferior 1 (Remote target) detached]
+# 04:15:07.401 after detach, listening: 3334 4445
+# 04:15:07.401 type Ctrl-C (0x03) into the server's pty
+# 04:15:07.618 server exited 0.2 s after Ctrl-C, wait status 2 (exit code -2)
+# 04:15:07.633 after exit, listening: 
+# 04:15:08.634 round 2: on a pty: . scripts/env.sh && exec west debugserver -d build/app-frdm -r pyocd --no-rebuild (pid 3647355)
+# 04:15:08.634 server SigIgn:	0000000001001000
+# 04:15:09.896 listening: 3333 3334 4444 4445
+# 04:15:10.157 gdb batch exit 0: $1 = 12624 | [Inferior 1 (Remote target) detached]
+# 04:15:12.584 after detach, listening: 3334 4445
+# 04:15:12.584 type Ctrl-C (0x03) into the server's pty
+# 04:15:12.845 server exited 0.3 s after Ctrl-C, wait status 2 (exit code -2)
+# 04:15:12.868 after exit, listening: 
+# 04:15:13.868 end

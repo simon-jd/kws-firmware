@@ -1,0 +1,6 @@
+$ python -m kwshost check --log ../run-before.log   # 04-run-before.log, 2026-12-04T04:24:14Z
+windows=192 skipped=0 gap_windows=0 misaligned=0 restarts=1
+last S: rx=1695 proc=1690 drop=0 lvl=5 lost=0 path=timer
+malformed=0
+CHECK OK
+exit 0

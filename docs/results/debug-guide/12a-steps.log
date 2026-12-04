@@ -1,0 +1,49 @@
+# 03:09:41.674 part a start; head 324396779995; elf sha256 155aadf364d3a212
+# 03:09:42.181 bash scripts/flash.sh --reset
+# 03:09:44.377 reset exit 0
+# 03:09:44.996 cwait ok: KWS R w=2 
+# 03:09:44.998 server: west debugserver -d build/app-frdm-mcuboot --domain app -r pyocd --no-rebuild
+# 03:09:45.509 server pid 1786672: pyOCD GDB server running on port 3333
+# 03:09:45.518 gdb: arm-zephyr-eabi-gdb build/app-frdm-mcuboot/app/zephyr/zephyr.elf -ex 'target remote :3333' (commands on stdin) -> 12a-gdb.log
+# 03:09:47.164 gwait ok: Remote debugging|0x[0-9a-f]+ in 
+# 03:09:47.169 gdb< set logging file <log-dir>/12a-producer-before.txt
+# 03:09:47.171 gdb< set logging overwrite on
+# 03:09:47.173 gdb< set logging enabled on
+# 03:09:47.175 gdb< dprintf kws_ring_produce_commit,"commit seq=%u\n",r->slots[r->head & r->mask].seq
+# 03:09:47.177 gdb< dprintf kws_ring_produce_drop,"drop seq=%u drop=%u\n",seq,r->drop
+# 03:09:47.179 gdb< watch 'consumer.c'::sched.st.lost_seq
+# 03:09:47.182 gdb< info breakpoints
+# 03:09:47.186 gdb< continue
+# 03:09:51.192 console send: kws inject 250
+# 03:09:55.921 cwait ok: inject 250
+# 03:14:02.442 gwait timeout: Old value|Could not insert|Cannot
+# 03:14:03.446 gdb< bt
+# 03:14:03.448 gdb< print 'consumer.c'::sched.st
+# 03:14:03.450 gdb< print 'consumer.c'::sched.next_seq
+# 03:14:03.452 gdb< print 'consumer.c'::sched.last_gap_seq
+# 03:14:03.453 gdb< print kws_ring
+# 03:14:03.455 gdb< print kws_ring.head - kws_ring.tail
+# 03:14:03.457 gdb< print 'consumer.c'::sched.inflight_seq
+# 03:14:03.459 gdb< print inject_ms
+# 03:14:03.461 gdb< print report_q.used_msgs
+# 03:14:03.463 gdb< print kws_ring.slots[kws_ring.tail & kws_ring.mask].seq
+# 03:14:03.465 gdb< print kws_ring.slots[(kws_ring.head - 1) & kws_ring.mask].seq
+# 03:14:03.468 gdb< print kws_ring.slots[kws_ring.tail & kws_ring.mask].t_rx
+# 03:14:03.469 gdb< print kws_ring.slots[kws_ring.tail & kws_ring.mask].flags
+# 03:14:03.471 gdb< print 'producer_timer.c'::seq
+# 03:14:03.472 gdb< info breakpoints
+# 03:14:03.474 gdb< set logging enabled off
+# 03:14:03.475 gdb< delete
+# 03:14:03.479 gdb< continue
+# 03:14:06.486 console send: kws inject 0
+# 03:14:10.407 cwait ok: inject 0
+# 03:14:35.416 SIGINT to gdb 1786929
+# 03:14:35.628 gwait ok: SIGINT|stopped|0x[0-9a-f]+ in 
+# 03:14:35.631 gdb< print 'consumer.c'::sched.st
+# 03:14:35.634 gdb< print kws_ring
+# 03:14:35.636 gdb< detach
+# 03:14:35.639 gdb< quit
+# 03:14:35.646 gdb ended
+# 03:14:35.649 server stop (SIGINT to group 1786672)
+# 03:14:50.745 server needed SIGTERM
+# 03:15:05.754 part a end

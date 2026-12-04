@@ -1,0 +1,46 @@
+# 04:13:09.846 part a head 324396779995 dirty 0; build/app-frdm/zephyr/zephyr.elf sha256 804c87ad9bab6789
+# 04:13:12.354 server: west debugserver -d build/app-frdm -r pyocd --no-rebuild
+# 04:13:12.866 server pid 3582388: pyOCD GDB server running on port 3333
+# 04:13:12.930 listening: 
+# 04:13:12.939 gdb: arm-zephyr-eabi-gdb build/app-frdm/zephyr/zephyr.elf -ex 'target remote :3333' (commands on stdin) -> 11a-gdb1.log
+# 04:13:14.590 gwait ok: Remote debugging|0x[0-9a-f]+ in 
+# 04:13:14.592 gdb< info program
+# 04:13:14.595 gdb< print 'producer_timer.c'::seq
+# 04:13:14.597 gdb< print kws_ring.rx
+# 04:13:14.601 gdb< continue
+# 04:13:18.606 SIGINT to gdb 3582459
+# 04:13:18.816 gwait ok: SIGINT
+# 04:13:18.819 gdb< print 'producer_timer.c'::seq
+# 04:13:18.821 gdb< print kws_ring.rx
+# 04:13:18.823 gdb< detach
+# 04:13:18.825 gdb< quit
+# 04:13:18.831 gdb ended
+# 04:13:21.907 listening: :3334 :4445 
+# 04:13:21.911 server alive after disconnect: yes
+# 04:13:21.913 second connection to :3333 without restarting the server
+# 04:13:34.355 gdb2 exit 1
+# 04:13:34.412 listening: :3334 :4445 
+# 04:13:34.415 interrupt the server (SIGINT to its process group), wait up to 15 s
+# 04:13:49.527 server still running 15 s after SIGINT: SIGTERM
+# 04:13:51.534 server alive: no
+# 04:13:51.586 listening: 
+# 04:13:51.590 server: west debugserver -d build/app-frdm -r pyocd --no-rebuild
+# 04:13:52.101 server pid 3598729: pyOCD GDB server running on port 3333
+# 04:13:52.167 listening: 
+# 04:13:52.177 gdb: arm-zephyr-eabi-gdb build/app-frdm/zephyr/zephyr.elf -ex 'target remote :3333' (commands on stdin) -> 11a-gdb3.log
+# 04:13:54.271 gwait ok: Remote debugging|0x[0-9a-f]+ in 
+# 04:13:54.297 gdb< print 'producer_timer.c'::seq
+# 04:13:54.320 gdb< print kws_ring.rx
+# 04:13:54.370 gdb< continue
+# 04:13:58.421 SIGINT to gdb 3598818
+# 04:13:58.251 gwait ok: SIGINT
+# 04:13:58.254 gdb< print 'producer_timer.c'::seq
+# 04:13:58.256 gdb< print kws_ring.rx
+# 04:13:58.258 gdb< detach
+# 04:13:58.259 gdb< quit
+# 04:13:58.264 gdb ended
+# 04:14:00.321 listening: :3334 :4445 
+# 04:14:00.324 server stop (SIGINT to group 3598729)
+# 04:14:15.490 server needed SIGTERM
+# 04:14:15.543 listening: 
+# 04:14:20.550 part a end

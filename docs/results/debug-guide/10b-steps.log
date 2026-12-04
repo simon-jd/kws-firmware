@@ -1,0 +1,24 @@
+# 04:11:04.349 head 324396779995 dirty 0; elf sha256 804c87ad9bab6789
+# 04:11:04.857 bash scripts/flash.sh --reset (image check before)
+# 04:11:06.914 reset exit 0
+# 04:11:07.127 cwait ok: KWS R w=2 
+# 04:11:07.133 west debug -d build/app-frdm -r pyocd --tool-opt=-Oreset_type=hardware (stdin: FIFO) -> 10b-west-debug.log
+# 04:11:07.135 gdb< set pagination off
+# 04:11:07.137 gdb< set confirm off
+# 04:11:09.191 gwait ok: Transfer rate|Start address|Load failed|Error|error|Remote debugging
+# 04:11:14.200 gdb< info program
+# 04:11:14.202 gdb< bt
+# 04:11:14.205 gdb< print 'producer_timer.c'::seq
+# 04:11:14.207 gdb< print kws_ring.head - kws_ring.tail
+# 04:11:14.211 gdb< continue
+# 04:11:26.255 gdb pid 3539109; SIGINT
+# 04:11:26.464 gwait ok: SIGINT|0x[0-9a-f]+ in 
+# 04:11:27.472 gdb< bt
+# 04:11:27.476 gdb< print 'producer_timer.c'::seq
+# 04:11:27.480 gdb< print 'consumer.c'::sched.st
+# 04:11:27.484 gdb< print kws_ring
+# 04:11:27.488 gdb< detach
+# 04:11:27.491 gdb< quit
+# 04:11:28.581 west debug exit 0
+# 04:11:28.348 processes left: 0
+# 04:11:43.413 item 10 (10b) end

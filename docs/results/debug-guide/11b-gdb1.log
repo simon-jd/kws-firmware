@@ -1,0 +1,43 @@
+Reading symbols from build/app-frdm-stream-vcom/zephyr/zephyr.elf...
+Remote debugging using :3333
+__enable_irq ()
+    at <workspace>/external/modules/hal/cmsis_6/CMSIS/Core/Include/cmsis_gcc.h:803
+803	    __ASM volatile ("cpsie i" : : : "memory");
+(gdb) Last stopped for thread 1 (Thread 1).
+	`<checkout>/build/app-frdm-stream-vcom/zephyr/zephyr.elf', file type elf32-littlearm.
+	Entry point: 0x100033f8
+	0x10000000 - 0x100002b0 is rom_start
+	0x100002b0 - 0x10020e7c is text
+	0x10020e7c - 0x10020e84 is .ARM.exidx
+	0x10020e84 - 0x10020f64 is initlevel
+	0x10020f64 - 0x100211e8 is device_area
+	0x100211e8 - 0x100216c8 is sw_isr_table
+	0x100216c8 - 0x10021770 is device_api_area
+	0x10021770 - 0x10021774 is tbss
+	0x10021770 - 0x10047fdc is rodata
+	0x30000000 - 0x30000180 is datas
+	0x30000180 - 0x300001b0 is device_states
+	0x300001b0 - 0x300001dc is k_msgq_area
+	0x300001dc - 0x300001fc is k_sem_area
+	0x100481d8 - 0x100481dc is .last_section
+	0x30000200 - 0x3000d81e is bss
+	0x3000d820 - 0x30013060 is noinit
+Program stopped at 0x1001cf64.
+It stopped with signal SIGTRAP, Trace/breakpoint trap.
+Type "info stack" or "info registers" for more information.
+(gdb) $1 = {buf = '\000' <repeats 337 times>, len = 0, overflow = false, ok = 0, 
+  crc = 0, proto = 0, size = 0, cobs = 0, overrun = 0}
+(gdb) $2 = 0
+(gdb) Continuing.
+
+Program received signal SIGINT, Interrupt.
+arch_cpu_idle ()
+    at <workspace>/external/zephyr/arch/arm/core/cortex_m/cpu_idle.c:104
+104		__enable_irq();
+(gdb) $3 = {buf = '\000' <repeats 337 times>, len = 0, overflow = false, ok = 0, 
+  crc = 0, proto = 0, size = 0, cobs = 0, overrun = 0}
+(gdb) $4 = 0
+(gdb) Detaching from program: <checkout>/build/app-frdm-stream-vcom/zephyr/zephyr.elf, Remote target
+Ending remote debugging.
+[Inferior 1 (Remote target) detached]
+(gdb) 

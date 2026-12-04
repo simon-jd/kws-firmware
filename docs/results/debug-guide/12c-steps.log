@@ -1,0 +1,24 @@
+# 03:22:31.685 part c start; head 324396779995; elf sha256 155aadf364d3a212
+# 03:22:32.194 bash scripts/flash.sh --reset
+# 03:22:34.343 reset exit 0
+# 03:22:34.964 cwait ok: KWS R w=2 
+# 03:22:34.967 untraced interval: 40 s
+# 03:23:14.972 server: west debugserver -d build/app-frdm-mcuboot --domain app -r pyocd --no-rebuild
+# 03:23:15.486 server pid 2239397: pyOCD GDB server running on port 3333
+# 03:23:15.509 gdb: arm-zephyr-eabi-gdb build/app-frdm-mcuboot/app/zephyr/zephyr.elf -ex 'target remote :3333' (commands on stdin) -> 12c-gdb.log
+# 03:23:17.160 gwait ok: Remote debugging|0x[0-9a-f]+ in 
+# 03:23:17.163 gdb< break kws_sched_on_frame if s->have_seq && seq != s->next_seq
+# 03:23:17.165 gdb< info breakpoints
+# 03:23:17.170 gdb< continue
+# 03:23:17.173 conditional breakpoint armed, running 40 s
+# 03:23:57.178 SIGINT to gdb 2239496
+# 03:23:57.388 gwait ok: SIGINT|0x[0-9a-f]+ in 
+# 03:23:57.391 gdb< info breakpoints
+# 03:23:57.393 gdb< delete
+# 03:23:57.396 gdb< detach
+# 03:23:57.397 gdb< quit
+# 03:23:57.402 gdb ended
+# 03:23:57.404 server stop (SIGINT to group 2239397)
+# 03:24:12.493 server needed SIGTERM
+# 03:24:12.496 detached: 40 s after
+# 03:24:52.504 part c end

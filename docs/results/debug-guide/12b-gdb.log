@@ -1,0 +1,284 @@
+Reading symbols from build/app-frdm-mcuboot/app/zephyr/zephyr.elf...
+Remote debugging using :3333
+arm_nn_divide_by_power_of_two (dividend=-146, exponent=8)
+    at <workspace>/external/modules/lib/cmsis-nn/Include/arm_nnsupportfunctions.h:1646
+1646	    int32_t remainder = remainder_mask & dividend;
+(gdb) Debugger's willingness to use watchpoint hardware is 1.
+(gdb) Hardware watchpoint 1: kws_ring.drop
+(gdb) Hardware watchpoint 2: 'consumer.c'::sched.st.lost_seq
+(gdb) Hardware watchpoint 3: report_lost
+(gdb) Hardware watchpoint 4: inject_ms
+(gdb) Hardware watchpoint 5: kws_ring.hwm
+(gdb) Hardware watchpoint 6: 'producer_timer.c'::seq
+(gdb) Num     Type           Disp Enb Address    What
+1       hw watchpoint  keep y              kws_ring.drop
+2       hw watchpoint  keep y              'consumer.c'::sched.st.lost_seq
+3       hw watchpoint  keep y              report_lost
+4       hw watchpoint  keep y              inject_ms
+5       hw watchpoint  keep y              kws_ring.hwm
+6       hw watchpoint  keep y              'producer_timer.c'::seq
+(gdb) Continuing.
+Warning:
+Could not insert hardware watchpoint 3.
+Could not insert hardware watchpoint 6.
+Could not insert hardware breakpoints:
+You may have requested too many hardware breakpoints/watchpoints.
+
+Command aborted.
+(gdb) Num     Type           Disp Enb Address    What
+1       hw watchpoint  keep y              kws_ring.drop
+2       hw watchpoint  keep y              'consumer.c'::sched.st.lost_seq
+3       hw watchpoint  keep y              report_lost
+4       hw watchpoint  keep y              inject_ms
+5       hw watchpoint  keep y              kws_ring.hwm
+6       hw watchpoint  keep y              'producer_timer.c'::seq
+(gdb) (gdb) Breakpoint 7 at 0x1003fe08: file <checkout>/lib/kwscore/src/ring.c, line 58.
+Note: automatically using hardware breakpoints for read-only addresses.
+(gdb) Continuing.
+
+Breakpoint 7, kws_ring_produce_drop (r=0x3000ad60 <kws_ring>, 
+    seq=seq@entry=992)
+    at <checkout>/lib/kwscore/src/ring.c:58
+58		if (r->drop == 0) {
+(gdb) #0  kws_ring_produce_drop (r=0x3000ad60 <kws_ring>, seq=seq@entry=992)
+    at <checkout>/lib/kwscore/src/ring.c:58
+#1  0x10016de2 in tick (t=<optimized out>)
+    at <checkout>/app/src/producer_timer.c:22
+#2  0x10037498 in z_timer_expiration_handler (t=0x300004c0 <frame_timer>)
+    at <checkout>/external/zephyr/kernel/timer.c:129
+#3  0x100373bc in sys_clock_announce_locked (ticks=<optimized out>, key=...)
+    at <checkout>/external/zephyr/kernel/timeout.c:401
+#4  0x1001fc5a in timer_core_announce_from (key=..., key@entry=...)
+    at <checkout>/external/zephyr/drivers/timer/system_timer_generic.h:705
+#5  0x1001fd18 in sys_clock_isr ()
+    at <checkout>/external/zephyr/drivers/timer/cortex_m_systick.c:340
+#6  <signal handler called>
+#7  0x1003ab86 in arch_cpu_idle ()
+    at <workspace>/external/zephyr/arch/arm/core/cortex_m/cpu_idle.c:106
+#8  0x10035714 in k_cpu_idle ()
+    at <checkout>/external/zephyr/include/zephyr/kernel.h:7070
+#9  idle (unused1=<optimized out>, unused2=<optimized out>, 
+    unused3=<optimized out>)
+    at <checkout>/external/zephyr/kernel/idle.c:78
+#10 0x1001b032 in z_thread_entry (entry=0x100356f9 <idle>, 
+    p1=0x30008e68 <_kernel>, p2=0x0, p3=0x0)
+    at <checkout>/external/zephyr/kernel/sys/thread_entry.c:60
+(gdb) r = 0x3000ad60 <kws_ring>
+seq = 992
+(gdb) $1 = 992
+(gdb) $2 = (struct kws_ring *) 0x3000ad60 <kws_ring>
+(gdb) $3 = {slots = 0x3000ad8c <slots>, mask = 31, head = 992, tail = 960, rx = 992, 
+  drop = 0, drop_first_seq = 0, drop_last_seq = 0, hwm = 32, tail_base = 0, 
+  producing = false, consuming = false}
+(gdb) $4 = 0
+(gdb) (gdb) Breakpoint 8 at 0x1004000a: file <checkout>/lib/kwscore/src/sched.c, line 109.
+(gdb) Continuing.
+
+Breakpoint 8, kws_sched_decide (s=s@entry=0x3000ad0c <sched>, 
+    full=full@entry=1, backlog=23, last_seq=last_seq@entry=969)
+    at <checkout>/lib/kwscore/src/sched.c:109
+109		if (full == 0) {
+(gdb) #0  kws_sched_decide (s=s@entry=0x3000ad0c <sched>, full=full@entry=1, 
+    backlog=23, last_seq=last_seq@entry=969)
+    at <checkout>/lib/kwscore/src/sched.c:109
+#1  0x10016556 in handle_frame (f=0x3000b938 <slots+2988>)
+    at <checkout>/app/src/consumer.c:360
+(More stack frames follow...)
+(gdb) s = 0x3000ad0c <sched>
+full = 1
+backlog = 23
+last_seq = 969
+(gdb) $5 = 23
+(gdb) $6 = 1
+(gdb) $7 = 10
+(gdb) (gdb) Breakpoint 9 at 0x1003fec0: file <checkout>/lib/kwscore/src/sched.c, line 34.
+(gdb) Continuing.
+
+Breakpoint 9, kws_sched_on_frame (s=s@entry=0x3000ad0c <sched>, seq=993)
+    at <checkout>/lib/kwscore/src/sched.c:34
+34		struct kws_frame_verdict v = {0};
+(gdb) #0  kws_sched_on_frame (s=s@entry=0x3000ad0c <sched>, seq=993)
+    at <checkout>/lib/kwscore/src/sched.c:34
+#1  0x100164d2 in handle_frame (f=0x3000ad8c <slots>)
+    at <checkout>/app/src/consumer.c:330
+(More stack frames follow...)
+(gdb) s = 0x3000ad0c <sched>
+seq = 993
+(gdb) $8 = 1
+(gdb) $9 = 993
+(gdb) $10 = 992
+(gdb) (gdb) Hardware watchpoint 10: kws_ring.drop
+(gdb) Continuing.
+
+Program received signal SIGTRAP, Trace/breakpoint trap.
+kws_ring_produce_drop (r=0x3000ad60 <kws_ring>, seq=seq@entry=1054)
+    at <checkout>/lib/kwscore/src/ring.c:63
+63		r->rx++;
+(gdb) $11 = 992
+(gdb) $12 = 1054
+(gdb) #0  kws_ring_produce_drop (r=0x3000ad60 <kws_ring>, seq=seq@entry=1054)
+    at <checkout>/lib/kwscore/src/ring.c:63
+#1  0x10016de2 in tick (t=<optimized out>)
+    at <checkout>/app/src/producer_timer.c:22
+#2  0x10037498 in z_timer_expiration_handler (t=0x300004c0 <frame_timer>)
+    at <checkout>/external/zephyr/kernel/timer.c:129
+(More stack frames follow...)
+(gdb) (gdb) Hardware watchpoint 11: 'consumer.c'::sched.st.lost_seq
+(gdb) Continuing.
+
+Program received signal SIGTRAP, Trace/breakpoint trap.
+kws_sched_on_frame (s=s@entry=0x3000ad0c <sched>, seq=1025)
+    at <checkout>/lib/kwscore/src/sched.c:69
+69				s->st.gaps++;
+(gdb) $13 = 1023
+(gdb) $14 = 992
+(gdb) #0  kws_sched_on_frame (s=s@entry=0x3000ad0c <sched>, seq=1025)
+    at <checkout>/lib/kwscore/src/sched.c:69
+#1  0x100164d2 in handle_frame (f=0x3000d474 <slots+9960>)
+    at <checkout>/app/src/consumer.c:330
+#2  consumer (a=<optimized out>, b=<optimized out>, c=<optimized out>)
+    at <checkout>/app/src/consumer.c:380
+(More stack frames follow...)
+(gdb) (gdb) Breakpoint 12 at 0x10016dc8: file <checkout>/app/src/producer_timer.c, line 19.
+(gdb) Continuing.
+
+Breakpoint 12, tick (t=0x300004c0 <frame_timer>)
+    at <checkout>/app/src/producer_timer.c:19
+19		struct kws_frame *f = kws_ring_produce_begin(&kws_ring);
+(gdb) #0  tick (t=0x300004c0 <frame_timer>)
+    at <checkout>/app/src/producer_timer.c:19
+#1  0x10037498 in z_timer_expiration_handler (t=0x300004c0 <frame_timer>)
+    at <checkout>/external/zephyr/kernel/timer.c:129
+#2  0x100373bc in sys_clock_announce_locked (ticks=<optimized out>, key=...)
+    at <checkout>/external/zephyr/kernel/timeout.c:401
+(More stack frames follow...)
+(gdb) (gdb) Breakpoint 13 at 0x1001655a: file <checkout>/app/src/consumer.c, line 266.
+(gdb) Continuing.
+
+Breakpoint 13, run_window (seq=<optimized out>, t_rx=<optimized out>)
+    at <checkout>/app/src/consumer.c:266
+266		struct kws_msg m = {.type = KWS_MSG_RESULT};
+(gdb) #0  run_window (seq=<optimized out>, t_rx=<optimized out>)
+    at <checkout>/app/src/consumer.c:266
+#1  handle_frame (f=0x3000ca14 <slots+7304>)
+    at <checkout>/app/src/consumer.c:361
+#2  consumer (a=<optimized out>, b=<optimized out>, c=<optimized out>)
+    at <checkout>/app/src/consumer.c:380
+(More stack frames follow...)
+(gdb) seq = <optimized out>
+t_rx = <optimized out>
+(gdb) (gdb) Breakpoint 14 at 0x10016ce0: file <checkout>/app/src/infer_tflm.cpp, line 59.
+(gdb) Continuing.
+
+Breakpoint 14, kws_infer_run (
+    in=in@entry=0x3000e0de <in_q> "\275)\0364')(',*\261-%.')(+))\2530(/(**)*,\2540'/)+-,)*\2460'.*++*)+\2450)/++****\244.(+*,+,,+\2430)-+-,-+*\241/(-,+**+*\236/+-+*++**\2400*+),*(*+\237/),*+)()*\233-(,***+*-\2340**(+*++,\230-(*((**+*\2362+.),+,+*\2320,-***)++\2310*+*+**),\2301--*+++++\2271+,*++,-,"..., 
+    out=out@entry=0x3000e0d2 <out_q> "\200\266\200\200\213\200\202\203\200/\210\202\275)\0364')(',*\261-%.')(+))\2530(/(**)*,\2540'/)+-,)*\2460'.*++*)+\2450)/++****\244.(+*,+,,+\2430)-+-,-+*\241/(-,+**+*\236/+-+*++**\2400*+),*(*+\237/),*+)()*\233-(,***+*-\2340**(+*++,\230-(*((**+*\2362+.),+,+*\2320,-***)++\2310*+*+**),\2301--*+++"...)
+    at <checkout>/app/src/infer_tflm.cpp:59
+59		if (interp == nullptr) {
+(gdb) #0  kws_infer_run (
+    in=in@entry=0x3000e0de <in_q> "\275)\0364')(',*\261-%.')(+))\2530(/(**)*,\2540'/)+-,)*\2460'.*++*)+\2450)/++****\244.(+*,+,,+\2430)-+-,-+*\241/(-,+**+*\236/+-+*++**\2400*+),*(*+\237/),*+)()*\233-(,***+*-\2340**(+*++,\230-(*((**+*\2362+.),+,+*\2320,-***)++\2310*+*+**),\2301--*+++++\2271+,*++,-,"..., 
+    out=out@entry=0x3000e0d2 <out_q> "\200\266\200\200\213\200\202\203\200/\210\202\275)\0364')(',*\261-%.')(+))\2530(/(**)*,\2540'/)+-,)*\2460'.*++*)+\2450)/++****\244.(+*,+,,+\2430)-+-,-+*\241/(-,+**+*\236/+-+*++**\2400*+),*(*+\237/),*+)()*\233-(,***+*-\2340**(+*++,\230-(*((**+*\2362+.),+,+*\2320,-***)++\2310*+*+**),\2301--*+++"...)
+    at <checkout>/app/src/infer_tflm.cpp:59
+#1  0x1001661c in run_window (seq=<optimized out>, t_rx=<optimized out>)
+    at <checkout>/app/src/consumer.c:282
+#2  handle_frame (f=<optimized out>)
+    at <checkout>/app/src/consumer.c:361
+(More stack frames follow...)
+(gdb) (gdb) Breakpoint 15 at 0x100164c8: file <checkout>/app/src/consumer.c, line 330.
+(gdb) Continuing.
+
+Breakpoint 15, handle_frame (f=0x3000cb60 <slots+7636>)
+    at <checkout>/app/src/consumer.c:330
+330		struct kws_frame_verdict v = kws_sched_on_frame(&sched, f->seq);
+(gdb) #0  handle_frame (f=0x3000cb60 <slots+7636>)
+    at <checkout>/app/src/consumer.c:330
+#1  consumer (a=<optimized out>, b=<optimized out>, c=<optimized out>)
+    at <checkout>/app/src/consumer.c:380
+#2  0x1001b032 in z_thread_entry (entry=0x10016499 <consumer>, p1=0x0, p2=0x0, 
+    p3=0x0)
+    at <checkout>/external/zephyr/kernel/sys/thread_entry.c:60
+(gdb) (gdb) Dprintf 16 at 0x1003fe08: file <checkout>/lib/kwscore/src/ring.c, line 58.
+(gdb) Continuing.
+drop seq=1116 drop=9
+drop seq=1117 drop=10
+drop seq=1118 drop=11
+drop seq=1145 drop=12
+drop seq=1146 drop=13
+drop seq=1147 drop=14
+drop seq=1148 drop=15
+drop seq=1149 drop=16
+drop seq=1150 drop=17
+drop seq=1178 drop=18
+drop seq=1179 drop=19
+drop seq=1180 drop=20
+drop seq=1181 drop=21
+drop seq=1206 drop=22
+drop seq=1207 drop=23
+drop seq=1208 drop=24
+drop seq=1209 drop=25
+drop seq=1210 drop=26
+drop seq=1211 drop=27
+drop seq=1212 drop=28
+drop seq=1213 drop=29
+drop seq=1240 drop=30
+drop seq=1241 drop=31
+drop seq=1242 drop=32
+drop seq=1243 drop=33
+drop seq=1244 drop=34
+drop seq=1302 drop=35
+drop seq=1303 drop=36
+drop seq=1304 drop=37
+drop seq=1305 drop=38
+drop seq=1306 drop=39
+drop seq=1307 drop=40
+drop seq=1308 drop=41
+drop seq=1339 drop=42
+drop seq=1363 drop=43
+drop seq=1364 drop=44
+drop seq=1365 drop=45
+drop seq=1366 drop=46
+drop seq=1367 drop=47
+drop seq=1368 drop=48
+drop seq=1369 drop=49
+drop seq=1370 drop=50
+drop seq=1371 drop=51
+drop seq=1401 drop=52
+drop seq=1402 drop=53
+drop seq=1434 drop=54
+drop seq=1463 drop=55
+drop seq=1464 drop=56
+drop seq=1465 drop=57
+drop seq=1466 drop=58
+drop seq=1496 drop=59
+drop seq=1497 drop=60
+drop seq=1524 drop=61
+drop seq=1525 drop=62
+drop seq=1526 drop=63
+drop seq=1527 drop=64
+drop seq=1528 drop=65
+drop seq=1529 drop=66
+drop seq=1558 drop=67
+drop seq=1559 drop=68
+drop seq=1560 drop=69
+
+Program received signal SIGINT, Interrupt.
+arch_cpu_idle ()
+    at <workspace>/external/zephyr/arch/arm/core/cortex_m/cpu_idle.c:104
+104		__enable_irq();
+(gdb) Num     Type           Disp Enb Address    What
+16      dprintf        keep y   0x1003fe08 in kws_ring_produce_drop 
+                                           at <checkout>/lib/kwscore/src/ring.c:58
+	breakpoint already hit 61 times
+        printf "drop seq=%u drop=%u\n",seq,r->drop
+(gdb) (gdb) Continuing.
+
+Program received signal SIGINT, Interrupt.
+arch_cpu_idle ()
+    at <workspace>/external/zephyr/arch/arm/core/cortex_m/cpu_idle.c:104
+104		__enable_irq();
+(gdb) $15 = {proc = 4517, lost_seq = 152, seq_old = 0, restarts = 0, gaps = 35, 
+  win_run = 372, win_skip = 85, win_miss = 42}
+(gdb) Detaching from program: <checkout>/build/app-frdm-mcuboot/app/zephyr/zephyr.elf, Remote target
+Ending remote debugging.
+[Inferior 1 (Remote target) detached]
+(gdb) 

@@ -1,0 +1,10 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: <home>
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 26 items / 22 deselected / 4 selected
+
+tests/board/test_m2_realtime.py ....                                     [100%]
+
+================= 4 passed, 22 deselected in 154.24s (0:02:34) =================

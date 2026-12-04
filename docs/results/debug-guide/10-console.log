@@ -1,0 +1,46 @@
+# 2026-12-04T04:09:46Z open /dev/ttyACM0 115200 Bd for 150 s; sends []
+04:09:46.986  R w=714 seq=7239 top=5 lbl=down score=30 t_last=72425007 t_res=72483472 inf_us=57819 gap=0 miss=0
+04:09:46.986 KWS R w=715 seq=7249 top=9 lbl=off score=38 t_last=72525007 t_res=72583471 inf_us=57818 gap=0 miss=0
+04:09:46.986 KWS R w=716 seq=7259 top=9 lbl=off score=18 t_last=72625007 t_res=72683474 inf_us=57822 gap=0 miss=0
+04:09:46.986 KWS R w=717 seq=7269 top=5 lbl=down score=108 t_last=72725007 t_res=72783474 inf_us=57822 gap=0 miss=0
+04:09:46.986 KWS R w=718 seq=7279 top=5 lbl=down score=47 t_last=72825007 t_res=72883474 inf_us=57822 gap=0 miss=0
+04:09:46.986 KWS R w=719 seq=7289 top=0 lbl=_silence_ score=127 t_last=72925007 t_res=72983475 inf_us=57822 gap=0 miss=0
+04:09:47.036 KWS S rx=7295 proc=7290 drop=0 lvl=5 lost=0 hwm=5 run=720 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=72983604 t_busy=51198709 t_fe=1782610 t_inf=41622769 t_rep=7679941
+04:09:47.086 KWS R w=720 seq=7299 top=0 lbl=_silence_ score=127 t_last=73025007 t_res=73083443 inf_us=57790 gap=0 miss=0
+04:09:47.186 KWS R w=721 seq=7309 top=0 lbl=_silence_ score=127 t_last=73125007 t_res=73183461 inf_us=57809 gap=0 miss=0
+04:09:47.287 KWS R w=722 seq=7319 top=5 lbl=down score=63 t_last=73225007 t_res=73283473 inf_us=57821 gap=0 miss=0
+04:09:47.387 KWS R w=723 seq=7329 top=5 lbl=down score=121 t_last=73325007 t_res=73383474 inf_us=57822 gap=0 miss=0
+04:09:47.487 KWS R w=724 seq=7339 top=2 lbl=yes score=125 t_last=73425007 t_res=73483474 inf_us=57821 gap=0 miss=0
+04:09:47.587 KWS R w=725 seq=7349 top=2 lbl=yes score=127 t_last=73525007 t_res=73583471 inf_us=57819 gap=0 miss=0
+04:09:47.687 KWS R w=726 seq=7359 top=2 lbl=yes score=127 t_last=73625007 t_res=73683465 inf_us=57812 gap=0 miss=0
+04:09:47.788 KWS R w=727 seq=7369 top=2 lbl=yes score=127 t_last=73725007 t_res=73783464 inf_us=57811 gap=0 miss=0
+04:09:47.888 KWS R w=728 seq=7379 top=2 lbl=yes score=127 t_last=73825007 t_res=73883466 inf_us=57813 gap=0 miss=0
+04:09:47.988 KWS R w=729 seq=7389 top=2 lbl=yes score=127 t_last=73925007 t_res=73983471 inf_us=57818 gap=0 miss=0
+04:09:47.988 KWS S rx=7395 proc=7390 drop=0 lvl=5 lost=0 hwm=5 run=730 skip=0 miss=0 ram_arena=23028 stack_min=2212 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=73983600 t_busy=51910277 t_fe=1807086 t_inf=42200909 t_rep=7787814
+04:09:48.088 KWS R w=730 seq=7399 top=2 lbl=yes score=127 t_last=74025007 t_res=74083465 inf_us=57812 gap=0 miss=0
+04:09:48.189 KWS R w=731 seq=7409 top=2 lbl=yes score=127 t_last=74125007 t_res=74183471 inf_us=57818 gap=0 miss=0
+04:09:48.289 KWS R w=732 seq=7419 top=2 lbl=yes score=127 t_last=74225007 t_res=74283471 inf_us=57818 gap=0 miss=0
+04:09:48.389 KWS R w=733 seq=7429 top=1 lbl=_unknown_ score=-49 t_last=74325007 t_res=74383474 inf_us=57821 gap=0 miss=0
+04:09:48.489 KWS R w=734 seq=7439 top=0 lbl=_silence_ score=-87 t_last=74425007 t_res=74483472 inf_us=57819 gap=0 miss=0
+04:09:48.589 KWS R w=735 seq=7449 top=0 lbl=_silence_ score=-48 t_last=74525007 t_res=74583475 inf_us=57823 gap=0 miss=0
+04:09:48.690 KWS R w=736 seq=7459 top=1 lbl=_unknown_ score=-54 t_last=74625007 t_res=74683473 inf_us=57820 gap=0 miss=0
+04:09:49.391 *** Booting Zephyr OS build 41d10b597304 ***
+04:09:49.391 KWS V fw=0.1.0 git=324396779995 slot=-1 img=none clk=150000000 model=6d36665f clip=9f9772db slots=32
+04:09:49.391 [m
+04:09:52.597 [1;32mkws> [m***** HARD FAULT *****
+04:09:52.597   Fault escalation (see below)
+04:09:52.597 ***** USAGE FAULT *****
+04:09:52.597   Stack overflow (context area not valid)
+04:09:52.597 r0/a1:  0xaaaaaaaa  r1/a2:  0xaaaaaaaa  r2/a3:  0xaaaaaaaa
+04:09:52.597 r3/a4:  0xaaaaaaaa r12/ip:  0xaaaaaaaa r14/lr:  0xaaaaaaaa
+04:09:52.597  xpsr:  0xaaaaaa00
+04:09:52.597 No EXC_RETURN available; assuming extended FP stack frame
+04:09:52.597 s[ 0]:  0xaaaaaaaa  s[ 1]:  0xaaaaaaaa  s[ 2]:  0xaaaaaaaa  s[ 3]:  0xaaaaaaaa
+04:09:52.597 s[ 4]:  0xaaaaaaaa  s[ 5]:  0xaaaaaaaa  s[ 6]:  0xaaaaaaaa  s[ 7]:  0xaaaaaaaa
+04:09:52.647 s[ 8]:  0xaaaaaaaa  s[ 9]:  0xaaaaaaaa  s[10]:  0xaaaaaaaa  s[11]:  0xaaaaaaaa
+04:09:52.647 s[12]:  0xaaaaaaaa  s[13]:  0xaaaaaaaa  s[14]:  0xaaaaaaaa  s[15]:  0xaaaaaaaa
+04:09:52.647 fpscr:  0xaaaaaaaa
+04:09:52.647 Faulting instruction address (r15/pc): 0xaaaaaaaa
+04:09:52.647 >>> ZEPHYR FATAL ERROR 2: Stack overflow on CPU 0
+04:09:52.647 Current thread: 0x300086e0 (idle)
+04:09:52.647 Halting system

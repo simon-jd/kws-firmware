@@ -1,0 +1,103 @@
+# 03:15:36.143 part b start; head 324396779995; elf sha256 155aadf364d3a212
+# 03:15:36.649 bash scripts/flash.sh --reset
+# 03:15:38.927 reset exit 0
+# 03:15:39.545 cwait ok: KWS R w=2 
+# 03:15:39.548 server: west debugserver -d build/app-frdm-mcuboot --domain app -r pyocd --no-rebuild
+# 03:15:40.553 server pid 1952901: pyOCD GDB server running on port 3333
+# 03:15:40.614 gdb: arm-zephyr-eabi-gdb build/app-frdm-mcuboot/app/zephyr/zephyr.elf -ex 'target remote :3333' (commands on stdin) -> 12b-gdb.log
+# 03:15:41.913 gwait ok: Remote debugging|0x[0-9a-f]+ in 
+# 03:15:41.915 gdb< show can-use-hw-watchpoints
+# 03:15:41.917 gdb< watch kws_ring.drop
+# 03:15:41.919 gdb< watch 'consumer.c'::sched.st.lost_seq
+# 03:15:41.921 gdb< watch report_lost
+# 03:15:41.923 gdb< watch inject_ms
+# 03:15:41.926 gdb< watch kws_ring.hwm
+# 03:15:41.928 gdb< watch 'producer_timer.c'::seq
+# 03:15:41.930 gdb< info watchpoints
+# 03:15:41.934 gdb< continue
+# 03:15:42.143 gwait ok: Could not insert|SIGTRAP|Old value|Cannot
+# 03:15:43.147 gdb< info watchpoints
+# 03:15:43.149 gdb< delete
+# 03:15:43.151 gdb< break kws_ring_produce_drop
+# 03:15:43.154 gdb< continue
+# 03:15:45.162 console send: kws inject 250
+# 03:15:49.687 cwait ok: inject 250
+# 03:15:50.511 gwait ok: Breakpoint [0-9]+, .*kws_ring_produce_drop
+# 03:15:51.516 gdb< bt
+# 03:15:51.519 gdb< info args
+# 03:15:51.521 gdb< print seq
+# 03:15:51.523 gdb< print r
+# 03:15:51.525 gdb< print *r
+# 03:15:51.528 gdb< print kws_ring.drop
+# 03:15:51.530 gdb< delete
+# 03:15:51.532 gdb< break kws_sched_decide if full > 0 && backlog > s->skip_backlog
+# 03:15:51.537 gdb< continue
+# 03:15:51.746 gwait ok: Breakpoint [0-9]+, .*kws_sched_decide
+# 03:15:52.750 gdb< bt 2
+# 03:15:52.752 gdb< info args
+# 03:15:52.754 gdb< print backlog
+# 03:15:52.756 gdb< print full
+# 03:15:52.758 gdb< print s->skip_backlog
+# 03:15:52.760 gdb< delete
+# 03:15:52.762 gdb< break kws_sched_on_frame if s->have_seq && seq != s->next_seq
+# 03:15:52.766 gdb< continue
+# 03:15:54.607 gwait ok: Breakpoint [0-9]+, .*kws_sched_on_frame
+# 03:15:55.613 gdb< bt 2
+# 03:15:55.616 gdb< info args
+# 03:15:55.618 gdb< print seq - s->next_seq
+# 03:15:55.621 gdb< print seq
+# 03:15:55.624 gdb< print s->next_seq
+# 03:15:55.626 gdb< delete
+# 03:15:55.629 gdb< watch kws_ring.drop
+# 03:15:55.634 gdb< continue
+# 03:15:56.721 gwait ok: Old value|SIGTRAP
+# 03:15:57.873 gdb< print kws_ring.drop_first_seq
+# 03:15:57.896 gdb< print kws_ring.drop_last_seq
+# 03:15:57.919 gdb< bt 3
+# 03:15:57.941 gdb< delete
+# 03:15:57.964 gdb< watch 'consumer.c'::sched.st.lost_seq
+# 03:15:57.100 gdb< continue
+# 03:15:57.307 gwait ok: Old value|SIGTRAP
+# 03:15:58.312 gdb< print 'consumer.c'::sched.next_seq
+# 03:15:58.315 gdb< print 'consumer.c'::sched.last_gap_seq
+# 03:15:58.317 gdb< bt 3
+# 03:15:58.319 gdb< delete
+# 03:15:58.321 gdb< break tick
+# 03:15:58.325 gdb< continue
+# 03:15:58.534 gwait ok: Breakpoint [0-9]+, .*tick
+# 03:15:59.539 gdb< bt 3
+# 03:15:59.541 gdb< delete
+# 03:15:59.543 gdb< break run_window
+# 03:15:59.547 gdb< continue
+# 03:15:59.754 gwait ok: Breakpoint [0-9]+, .*run_window
+# 03:16:00.759 gdb< bt 3
+# 03:16:00.762 gdb< info args
+# 03:16:00.765 gdb< delete
+# 03:16:00.768 gdb< break kws_infer_run
+# 03:16:00.772 gdb< continue
+# 03:16:00.981 gwait ok: Breakpoint [0-9]+, .*kws_infer_run
+# 03:16:01.986 gdb< bt 3
+# 03:16:01.987 gdb< delete
+# 03:16:01.990 gdb< break handle_frame
+# 03:16:01.994 gdb< continue
+# 03:16:02.407 gwait ok: Breakpoint [0-9]+, .*handle_frame
+# 03:16:03.411 gdb< bt 3
+# 03:16:03.413 gdb< delete
+# 03:16:03.415 gdb< dprintf kws_ring_produce_drop,"drop seq=%u drop=%u\n",seq,r->drop
+# 03:16:03.419 gdb< continue
+# 03:16:11.424 SIGINT to gdb 1953066
+# 03:16:11.634 gwait ok: SIGINT|0x[0-9a-f]+ in 
+# 03:16:11.636 gdb< info breakpoints
+# 03:16:11.639 gdb< delete
+# 03:16:11.643 gdb< continue
+# 03:16:13.651 console send: kws inject 0
+# 03:16:17.572 cwait ok: inject 0
+# 03:16:42.579 SIGINT to gdb 1953066
+# 03:16:42.787 gwait ok: SIGINT|0x[0-9a-f]+ in 
+# 03:16:42.789 gdb< print 'consumer.c'::sched.st
+# 03:16:42.790 gdb< detach
+# 03:16:42.792 gdb< quit
+# 03:16:42.796 gdb ended
+# 03:16:42.798 server stop (SIGINT to group 1952901)
+# 03:16:57.883 server needed SIGTERM
+# 03:17:07.891 part b end

@@ -1,0 +1,11 @@
+info program
+bt
+print kws_ring
+print kws_ring.head - kws_ring.tail
+print 'consumer.c'::sched.st
+print 'consumer.c'::sched.inflight_seq
+print inject_ms
+print report_q.used_msgs
+print 'producer_timer.c'::seq
+detach
+quit
