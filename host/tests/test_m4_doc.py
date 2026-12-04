@@ -44,6 +44,7 @@ RESULT = M4 / "2026-12-03T224313Z-test_cpu_stage_timing.log"
 SECOND = M4 / "2026-12-03T224433Z-test_cpu_stage_timing.log"
 EARLY = M4 / "2026-12-03T203204Z-test_cpu_stage_timing.log"
 M2_LOG = ROOT / "docs" / "results" / "m2" / "2026-12-02T182005Z-test_inference_and_latency.log"
+M2_PAGE = ROOT / "docs" / "results" / "m2.md"
 IMAGE = M4 / "2026-12-03T224220Z-image.log"
 BUILD = M4 / "2026-12-03T224220Z-build.log"
 EXPECTED = ROOT / "app" / "audio" / "expected_results.csv"
@@ -779,11 +780,6 @@ def _short_git(git: str) -> str:
     return git[:_SHORT_GIT]
 
 
-def _whole_pct(breakdown: dict) -> str:
-    """Busy share rounded to a whole percent. The ratio is the one busy_pct uses."""
-    return str(round(100 * breakdown["busy_us"] / breakdown["up_us"]))
-
-
 def _ms(us: float) -> str:
     return one_dec(us / 1000)
 
@@ -912,13 +908,46 @@ def check_npu_unmeasured(page: str) -> None:
     must(text, BUILD.name, "build log")
 
 
+def m2_run_end(text: str | None = None) -> tuple[int, dict]:
+    """Window count of M2's run (its timing note) and the S line printed at that run."""
+    text = read_text(M2_LOG) if text is None else text
+    n = timing_note(text)["n"]
+    hits = []
+    for _timestamp, body in console_lines(text):
+        record = device_record(body)
+        if record is not None and record[0] == "S" and record[1]["run"] == n:
+            hits.append(record[1])
+    if len(hits) != 1:
+        raise AssertionError(f"S lines with run={n}: {len(hits)}")
+    return n, hits[0]
+
+
 def check_busy_makeup(page: str) -> None:
     m2 = _load_path(str(M2_LOG))
     result = _load_path(str(RESULT))
     per_window = result.breakdown["per_window_us"]
     stride_ms = round(result.breakdown["up_us"] / result.breakdown["windows"] / 1000)
-    text = paragraph(page, "M2 left open")
-    must(text, f"what the {_whole_pct(m2.breakdown)} % busy time", "M2 busy share")
+    n, end = m2_run_end()
+    # M2's own page states the since-boot totals at the end of the run.
+    m2_page = " ".join(M2_PAGE.read_text(encoding="utf-8").split())
+    must(
+        m2_page,
+        f"`t_busy` {commas(end['t_busy'])} of `t_up` {commas(end['t_up'])}",
+        "M2 page totals",
+    )
+    text = paragraph(page, "M2 recorded the busy time")
+    must(text, "but left open what it is made of", "M2 left open")
+    must(
+        text,
+        f"{one_dec(100 * end['t_busy'] / end['t_up'])} % of the time since boot",
+        "M2 busy share since boot",
+    )
+    must(text, f"the end of the {commas(n)}-window run", "M2 run length")
+    must(
+        text,
+        f"{busy_pct(m2.breakdown)} % over the {m2.breakdown['windows']} windows",
+        "M2 busy share over the cut",
+    )
     must(text, f"about {_ms(per_window['inf'])} ms of every {stride_ms} ms", "inference")
     must(text, f"about {_ms(per_window['rep'])} ms", "report")
     must(text, f"(ratio {result.ratio})", "uart ratio")
@@ -940,6 +969,8 @@ def check_m2_quiet(page: str, log_text: str | None = None) -> None:
     rel = M2_LOG.relative_to(ROOT).as_posix()
     must(intro, f"the S lines of `run={RUN0}` and `run={RUN1}`", "window range")
     must(intro, f"`{rel}`", "M2 log")
+    n, _end = m2_run_end(text)
+    must(intro, f"M2's is its {commas(n)}-window run", "M2 run length")
     must(intro, "which sent no console command in this range", "no console command")
 
 
@@ -1211,8 +1242,14 @@ def _busy_makeup_edit(case: str) -> tuple[str, str]:
     m2 = _load_path(str(M2_LOG))
     result = _load_path(str(RESULT))
     per_window = result.breakdown["per_window_us"]
+    n, end = m2_run_end()
+    since_boot = one_dec(100 * end["t_busy"] / end["t_up"])
     edits = {
-        "71": (f"what the {_whole_pct(m2.breakdown)} % busy", "what the 0 % busy"),
+        "70.4": (f"{since_boot} % of the time since boot", "0.0 % of the time since boot"),
+        "1,000": (f"of the {commas(n)}-window run", "of the 2,000-window run"),
+        "70.98": (f"and {busy_pct(m2.breakdown)} % over the", "and 0.00 % over the"),
+        "200": (f"over the {m2.breakdown['windows']} windows compared", "over the 100 windows compared"),
+        "left open": ("but left open what it is made of", "and showed what it is made of"),
         "57.8": (f"about {_ms(per_window['inf'])} ms", "about 0.0 ms"),
         "10.6": (f"about {_ms(per_window['rep'])} ms", "about 0.0 ms"),
         "0.968": (f"(ratio {result.ratio})", "(ratio 0.000)"),
@@ -1224,7 +1261,9 @@ def _busy_makeup_edit(case: str) -> tuple[str, str]:
     return edits[case]
 
 
-@pytest.mark.parametrize("case", ["71", "57.8", "10.6", "0.968", "2.4", "0.1"])
+@pytest.mark.parametrize(
+    "case", ["70.4", "1,000", "70.98", "200", "left open", "57.8", "10.6", "0.968", "2.4", "0.1"]
+)
 def test_changed_busy_makeup_is_caught(case):
     page = PAGE.read_text(encoding="utf-8")
     check_busy_makeup(page)
@@ -1271,6 +1310,27 @@ def test_m2_console_command_in_the_range_is_caught():
     forged = _with_request_in_range(log)
     with pytest.raises(AssertionError, match="kws stats"):
         check_m2_quiet(page, forged)
+
+
+def test_changed_m2_run_length_is_caught():
+    page = PAGE.read_text(encoding="utf-8")
+    check_m2_quiet(page)
+    n, _end = m2_run_end()
+    changed = _edit(page, f"M2's is its {commas(n)}-window run", "M2's is its 2,000-window run")
+    with pytest.raises(AssertionError, match="M2 run length"):
+        check_m2_quiet(changed)
+
+
+def test_m2_run_end_needs_the_s_line_of_the_last_window():
+    text = read_text(M2_LOG)
+    n, _end = m2_run_end(text)
+    dropped = "".join(
+        line
+        for line in text.splitlines(keepends=True)
+        if not (line[:1].isdigit() and "KWS S " in line and f" run={n} " in line)
+    )
+    with pytest.raises(AssertionError, match=rf"run={n}: 0"):
+        m2_run_end(dropped)
 
 
 def test_m2_check_fails_without_the_window_s_lines():
