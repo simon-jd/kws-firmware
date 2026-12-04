@@ -301,8 +301,16 @@ static void run_window(uint32_t seq, uint32_t t_rx)
 	}
 	if (infer_rc != 0) {
 		/* No result: these scores were not produced for this window.
-		 * The scheduler and the periodic stats line still run.
+		 * The scheduler and the periodic stats line still run. The
+		 * failure is posted before that line so the report thread sees
+		 * this window, then its S line. The self-test counts it as a
+		 * mismatch; there is still no KWS R line.
 		 */
+		struct kws_msg fail = {.type = KWS_MSG_INFER_FAIL};
+
+		fail.r.w = window_index(seq);
+		fail.r.seq = seq;
+		kws_report_post(&fail);
 		(void)kws_sched_on_result(&sched, t_rx, (uint32_t)t1,
 					  k_us_to_cyc_ceil32(KWS_DEADLINE_US));
 		if (CONFIG_KWS_STATS_EVERY > 0 && (sched.st.win_run % CONFIG_KWS_STATS_EVERY) == 0U) {

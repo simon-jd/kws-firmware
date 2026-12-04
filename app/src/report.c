@@ -129,6 +129,11 @@ static void print(const struct kws_msg *m)
 		}
 	} else if (m->type == KWS_MSG_FEATURES) {
 		print_features();
+	} else if (m->type == KWS_MSG_INFER_FAIL) {
+		/* The E line was printed by the consumer. Nothing else is printed here. */
+		if (IS_ENABLED(CONFIG_KWS_SELFTEST)) {
+			kws_selftest_on_failed(m);
+		}
 	} else {
 		/* Stage times, microseconds over one interval: the last `kws reset`
 		 * (or boot) to this snapshot, taken in the consumer.

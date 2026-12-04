@@ -169,6 +169,18 @@ ZTEST(kws_wire, test_errors)
 	zassert_equal(kws_wire_decode(bad_cobs, sizeof(bad_cobs), &f), -EILSEQ, "truncated COBS block");
 }
 
+/* Code byte 0x04 claims three data bytes, but n stops after two (0x01, 0x02). The 0x09 sits one past n.
+ * The one_short vector is the same block with a zero in that position, which a decoder that reads in[n]
+ * still rejects. This one is accepted by that off-by-one and must be rejected without looking past n.
+ */
+ZTEST(kws_wire, test_cobs_one_short_does_not_read_past_n)
+{
+	const uint8_t in[] = {0x04, 0x01, 0x02, 0x09};
+	uint8_t out[8];
+
+	zassert_equal(kws_cobs_decode(in, 3, out, sizeof(out)), -EILSEQ);
+}
+
 /* Feed a whole buffer in chunks; collect decoded frames. */
 static int feed_all(struct kws_wire_rx *rx, const uint8_t *d, size_t n, size_t chunk, struct kws_wire_frame *out,
 		    int max)
