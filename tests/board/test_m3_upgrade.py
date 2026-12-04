@@ -44,7 +44,11 @@ UPLOAD_CUT = 0.5  # test_reset_during_upload resets the board once the upload ha
 def _image(ctx, name):
     d = ctx.build_dir.parent / f"app-{name}"
     if not (d / "app/zephyr/zephyr.signed.bin").exists():
-        pytest.skip(f"{d} not built (bash scripts/build.sh {name})")
+        msg = f"{d} not built (bash scripts/build.sh {name})"
+        # QEMU never runs the upgrade. On the board a missing image is a failed milestone.
+        if ctx.qemu:
+            pytest.skip(msg)
+        pytest.fail(msg)
     return d
 
 

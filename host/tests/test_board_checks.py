@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests" / "board"))
 
 import checks  # noqa: E402
+from kwshost.constants import SCORE_TOL, STRIDE_FRAMES, WINDOW_FRAMES  # noqa: E402
 from kwshost.seqcheck import check_accounting  # noqa: E402
 
 # Drained snapshots: lost below drop, lost above drop, and holes with no ring drops.
@@ -270,3 +271,18 @@ def test_swap_cut_reports_a_boot_that_did_not_resume_the_swap():
     lines = _timed(_MCUBOOT + [checks.SWAP_START] + _MCUBOOT[:2] + [checks.MCUBOOT_JUMP])
     got = checks.swap_cut(lines)
     assert isinstance(got, checks.SwapCut) and got.resumed is False and got.boots == 1
+
+
+def _scored(w: int, top: int, score: int) -> str:
+    seq = STRIDE_FRAMES * w + (WINDOW_FRAMES - 1)
+    return (f"KWS R w={w} seq={seq} top={top} lbl=x score={score} "
+            f"t_last=1 t_res=2 inf_us=3 gap=0 miss=0")
+
+
+def test_score_tolerance_accepts_the_limit_and_rejects_one_past_it():
+    """Exactly SCORE_TOL passes; SCORE_TOL + 1 fails. `>` changed to `>=` fails the first."""
+    expected = [{"w": "0", "top_index": "2", "score": "40"}]
+    _c, err = checks.labels([_scored(0, 2, 40 + SCORE_TOL)], expected)
+    assert err == []
+    _c, err = checks.labels([_scored(0, 2, 40 + SCORE_TOL + 1)], expected)
+    assert err == [f"score differs by {SCORE_TOL + 1} > {SCORE_TOL}"]

@@ -222,18 +222,21 @@ KWS I stream=ready
   | `rx_bad` `rx_ovr` | stream path: frames the wire decoder rejected, bytes the UART ISR could not store; 0 on the timer path; since boot (`kws reset` keeps them) |
   | `old` | frames discarded as old or duplicate (at most one window behind) |
   | `rst` | stream restarts (a frame more than one window behind) |
-  | `rep_lost` | report-queue messages (results, S lines, feature dumps) for which no slot freed within `KWS_REPORT_WAIT_MS`; since boot |
+  | `rep_lost` | report-queue messages (results, inference-failure messages, S lines, feature dumps) for which no slot freed within `KWS_REPORT_WAIT_MS`; since boot |
   | `dfirst` `dlast` | first and newest dropped seq; 0 when `drop` is 0 |
   | `t_up` `t_busy` `t_fe` `t_inf` `t_rep` | stage timing, µs over the same interval (`KWS_STAGE_TIMING`, default on; all 0 when off). `t_up` wall time; `t_busy` CPU time of every thread except idle (an interrupt counts with the thread it interrupted); `t_fe` consumer wall time in the front end (MFCC columns, silence fill, quantising the window); `t_inf` consumer wall time in `kws_infer_run` (`Invoke` plus the input and output copies; a failing call returns before the copies that follow the failure) plus, when it fails, the error print; not the inject delay, not the arg-max; `t_rep` report-thread execution time printing lines. `t_fe` and `t_inf` include interrupts and the stream thread that preempt the consumer. The three do not overlap; `t_busy - t_fe - t_inf - t_rep` is the rest (consumer bookkeeping and posting, the shell, the stream thread while the consumer waits, the report thread outside printing, the scheduler, interrupts landing in those). The timer producer is an interrupt, so it falls mostly in idle or in `t_fe`/`t_inf`. |
 
 - **U** (images with `KWS_SELFTEST`, once decided, and on `kws selftest`): the upgrade self-test over the first
-  30 non-gap windows. `act`: `confirmed` (pass on an unconfirmed MCUboot image), `confirm_failed` (pass, but
+  30 counted windows: non-gap windows with a result, and every window whose inference failed, which counts as a
+  mismatch with `got=255`. `act`: `confirmed` (pass on an unconfirmed MCUboot image), `confirm_failed` (pass, but
   `boot_write_img_confirmed()` returned `err`), `reboot` (fail on an unconfirmed image with
   `KWS_SELFTEST_REBOOT`: MCUboot reverts), `unconfirmed` (fail without `KWS_SELFTEST_REBOOT`, so the image reverts
   at the next reset; every MCUboot image here builds with it on), `none` (image already confirmed, or no MCUboot).
 - **F** (after `kws features`): the INT8 model input of window w, 49 columns × 10 coefficients, oldest column first.
 - **E**: free text, a device-side failure (init or producer start, model schema, arena or I/O,
-  `infer failed seq=<seq>`). `kwshost check` fails on it.
+  `infer failed seq=<seq>`: that window posts no R line, and the upgrade self-test counts it as a mismatch with
+  `got=255`; a deadline miss of that window shows only in the S line's `miss` count). `kwshost check`
+  fails on it.
 - **I**: printed once by stream images when the stream UART's RX is enabled; the host must not send before it.
 
 `#` lines in harness logs are notes the parsers skip. A KWS line may follow the shell prompt on the same console
@@ -519,7 +522,10 @@ As built:
 - [x] Flash hello_world; then tflm_neutron sample (record its output and inference time); MCUboot sample.
 - [x] Flash MCUboot + app (signed) + `audio` partition once; then **cold boot without the host loading anything**
   (power-cycle via `pyocd reset` is not enough: also ask the probe to reset with no flash and read the banner; record
-  that the banner reports the expected version). Note whether a true unplug was done (done by hand).
+  that the banner reports the expected version). Note whether a true unplug was done (done by hand). Ticked for
+  the start from flash after probe resets; the start after a physical power cycle is the next box.
+- [ ] Cold start after a physical power cycle (unplug and replug by hand, then `board-test.sh m0-power -m m0
+  --attach`); needs a person at the board.
 - [ ] USB CDC ACM: does the board enumerate as CDC ACM with `usbd`? Measure host→board throughput with
   `kwshost throughput`; if < 64,000 B/s or not working, test MCU-Link VCOM at increasing baud and record the result.
 - [x] Write `docs/results/m0.md` (conclusions, layout as flashed). Commit `h2: milestone 0 on board`.
@@ -555,6 +561,8 @@ As run (details and logs in `docs/results/m1.md`):
 - Path 2 went over the MCU-Link VCOM at 921600 Bd (`frdm-stream-vcom`, no shell), because the USB1 connector for CDC
   ACM was not cabled then: `board-test.sh m1 -m m1 --stream-transport vcom`. With no `kws stats`, the harness takes the
   final S line from the periodic ones (it continues the stream with exactly the frames that bring the next one).
+  Path 2 over CDC ACM, the default transport, is still to run: USB1 is cabled since 2026-12-03, and the run waits for
+  the udev rule that lets the host user open the port (`docs/review/h2.md`, remaining board work).
 - The first harness run failed path 2: the stream UART ISR woke the decoder thread for every byte, which on the VCOM's
   LPUART (one interrupt per byte) took most of the CPU (1x: 1,614 deadline misses, 8 ring drops, 864 report lines
   lost in 10 min). The ISR now wakes it on a frame delimiter or a half-full byte ring; after that 1x had no drop, no
@@ -609,7 +617,7 @@ As run (details and logs in `docs/results/m2.md`; firmware `3cc1d38`, `SystemCor
 
 As built:
 - Self-test verdict in `lib/kwscore` (`kws/selftest.h`, ztest `kws.core.selftest`); app glue `app/src/selftest.c`
-  in the report thread: first 30 non-gap windows vs `expected_top.inc` (generated from `app/audio/expected_results.csv`),
+  in the report thread: first 30 counted windows (non-gap results, and failed inferences as mismatches) vs `expected_top.inc` (generated from `app/audio/expected_results.csv`),
   max 2 mismatches; prints `KWS U st=pass|fail ... act=confirmed|confirm_failed|reboot|unconfirmed|none` (the
   Interfaces U line); `kws selftest` re-prints it.
   On an unconfirmed MCUboot image, pass calls `boot_write_img_confirmed()` and fail reboots (`KWS_SELFTEST_REBOOT`).
@@ -632,7 +640,8 @@ As built:
   the probe. That row also notes `reset_call_s=<host s>`, the length of the reset call: minus it, the times are
   lower bounds.
 
-As run (details and logs in `docs/results/m3.md`; checkout `de558c5`, the three images built from it):
+As run (details and logs in `docs/results/m3.md`; checkout `de558c5`, the three images built from it; `de558c5` is a
+work-branch commit, `dce5e72` on main, whose firmware differs from it only in two comments):
 - `bash scripts/board-test.sh m3 -m m3`: 5 of 5 passed in one session (2026-12-03). 0.1.1 booted in test mode,
   passed the self-test and confirmed itself, and stayed confirmed after a probe reset; the faulty 0.1.2 failed its
   self-test (`act=reboot`) and MCUboot went back to 0.1.1, confirmed. Recovery times per reboot are in the results.

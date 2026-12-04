@@ -1,0 +1,6 @@
+07d11edde98cfa0f8127da8b5940cf0ec4adf9cef3f4248506d86878c32957b9  build/app-frdm-mcuboot/app/zephyr/zephyr.signed.bin
+de558c5c875e
+dd280705f2c03c44dfcb636e75afba3e1c8430dd9f37922090359a8448d6e3bc  build/app-frdm-mcuboot-next/app/zephyr/zephyr.signed.bin
+de558c5c875e
+cff15701727392cde9ef5db5449cf61e2d5d476d73db71919eff3b6c617ca8bc  build/app-frdm-mcuboot-fault/app/zephyr/zephyr.signed.bin
+de558c5c875e

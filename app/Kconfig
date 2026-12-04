@@ -90,6 +90,14 @@ config KWS_SELFTEST_FAULT
 
 endif
 
+config KWS_TEST_INFER_FAIL_EVERY
+	int "Fail inference every N windows (0: off)"
+	default 0
+	help
+	  For tests only. When N is greater than 0, kws_infer_run returns -EIO on every Nth
+	  window, before the output copy, as a failed Invoke does. The default 0 compiles that
+	  path out, so a normal image is unchanged.
+
 config KWS_CLIP_SAMPLES
 	int "Clip length in samples (multiple of 160)"
 	default 192000

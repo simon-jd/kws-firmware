@@ -267,6 +267,7 @@ static void run_window(uint32_t seq, uint32_t t_rx)
 	uint64_t t0, t1, t_last;
 	uint32_t ms;
 	atomic_val_t req;
+	int infer_rc;
 
 	build_input();
 	/* Copy before t0, same window as the result posted below. Printing stays on the
@@ -279,7 +280,8 @@ static void run_window(uint32_t seq, uint32_t t_rx)
 		atomic_or(&ctl, CTL_FEATURES);
 	}
 	t0 = k_cycle_get_64();
-	if (kws_infer_run(in_q, out_q) != 0) {
+	infer_rc = kws_infer_run(in_q, out_q);
+	if (infer_rc != 0) {
 		printk("KWS E infer failed seq=%u\n", seq);
 	}
 	t1 = k_cycle_get_64();
@@ -296,6 +298,25 @@ static void run_window(uint32_t seq, uint32_t t_rx)
 	if (ms > 0U) {
 		k_msleep(ms); /* debug: a slow consumer, so the ring backs up */
 		t1 = k_cycle_get_64();
+	}
+	if (infer_rc != 0) {
+		/* No result: these scores were not produced for this window.
+		 * The scheduler and the periodic stats line still run. The
+		 * failure is posted before that line so the report thread sees
+		 * this window, then its S line. The self-test counts it as a
+		 * mismatch; there is still no KWS R line.
+		 */
+		struct kws_msg fail = {.type = KWS_MSG_INFER_FAIL};
+
+		fail.r.w = window_index(seq);
+		fail.r.seq = seq;
+		kws_report_post(&fail);
+		(void)kws_sched_on_result(&sched, t_rx, (uint32_t)t1,
+					  k_us_to_cyc_ceil32(KWS_DEADLINE_US));
+		if (CONFIG_KWS_STATS_EVERY > 0 && (sched.st.win_run % CONFIG_KWS_STATS_EVERY) == 0U) {
+			post_stats();
+		}
+		return;
 	}
 	t_last = extend(t1, t_rx);
 

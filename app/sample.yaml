@@ -51,6 +51,34 @@ tests:
       regex:
         - "KWS U st=fail checked=3 bad=3 first_bad_w=\\d+ got=\\d+ want=\\d+ act=none err=0"
     timeout: 120
+  kws.app.infer_fail:
+    # Every 5th window, kws_infer_run fails. That window prints KWS E and no KWS R.
+    # tests/infer_fail (not tests/app: the pipeline scenario runs every test there).
+    extra_configs:
+      - CONFIG_KWS_TEST_INFER_FAIL_EVERY=5
+    platform_allow:
+      - mps2/an521/cpu0
+    integration_platforms:
+      - mps2/an521/cpu0
+    harness: pytest
+    harness_config:
+      pytest_root:
+        - "../tests/infer_fail"
+    timeout: 240
+  kws.app.infer_fail_all:
+    # Every window, kws_infer_run fails. No KWS R line; the self-test fails on the third window.
+    # Same pytest root as kws.app.infer_fail: the test reads CONFIG_KWS_TEST_INFER_FAIL_EVERY.
+    extra_configs:
+      - CONFIG_KWS_TEST_INFER_FAIL_EVERY=1
+    platform_allow:
+      - mps2/an521/cpu0
+    integration_platforms:
+      - mps2/an521/cpu0
+    harness: pytest
+    harness_config:
+      pytest_root:
+        - "../tests/infer_fail"
+    timeout: 240
   kws.app.build.frdm:
     build_only: true
     platform_allow:
