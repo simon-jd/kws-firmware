@@ -34,7 +34,8 @@ found the M3 upgrade image running, so the cold-start check is still open. [Boar
 remaining board work](docs/review/h2.md)
 
 The hands-on debugging exercise is pending. Its guide shows how to locate the first missing frame and replay the
-same clip to compare the counters after a fix. [Debugging guide](docs/review/debug-episode-guide.md)
+same clip to compare the counters after a fix; its board commands were checked on the board, except the CDC stream
+and LinkServer ones. [Debugging guide](docs/review/debug-episode-guide.md)
 
 ## Designed here
 
