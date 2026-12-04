@@ -174,8 +174,11 @@ What ran there: `bash scripts/ci.sh fast`, `twister`, `ml` and `board-selftest`,
 the eight targets (`qemu-m33`, `qemu-m33-stream`, `frdm`, `frdm-stream`, `frdm-stream-vcom`, `frdm-mcuboot`,
 `frdm-mcuboot-next`, `frdm-mcuboot-fault`), each pristine.
 
-Results (2026-12-02, tree of `h2: refactor summary`, every step passed on its first run; the logs are in the build
-host's evidence archive):
+Results (2026-12-02, tree of `h2: refactor summary`, every step passed on its first run). The logs are in
+[`docs/results/refactor/`](../results/refactor/), worktree path shortened to `.`: `2026-12-02T180351Z-regress.log` is
+the run's summary (each step's result lines and the eight builds), and `…-ci-host.log`, `…-ci-fast-ztest.log`,
+`…-ci-twister.log`, `…-ci-ml.log` and `…-board-selftest.log` are the steps' outputs. The eight whole build logs stay
+in the build host's evidence archive.
 
 | Step | Result |
 |---|---|

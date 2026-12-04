@@ -1,0 +1,19 @@
+INFO    - Using Ninja..
+INFO    - Zephyr version: 41d10b597304
+INFO    - Using 'zephyr/gnu' toolchain variant.
+INFO    - Building initial testsuite list...
+INFO    - Built testsuite list in 0.00 seconds
+INFO    - Writing JSON report build/twister-fast/testplan.json
+INFO    - JOBS: 32
+INFO    - Adding tasks to the queue...
+INFO    - Added initial list of jobs to queue
+INFO    - Total complete:    1/  12   8%  built (not run):    0, filtered:    0, failed:    0, error:    0INFO    - Total complete:    2/  12  16%  built (not run):    0, filtered:    0, failed:    0, error:    0INFO    - Total complete:    3/  12  25%  built (not run):    0, filtered:    0, failed:    0, error:    0INFO    - Total complete:    4/  12  33%  built (not run):    0, filtered:    0, failed:    0, error:    0INFO    - Total complete:    5/  12  41%  built (not run):    0, filtered:    0, failed:    0, error:    0INFO    - Total complete:    6/  12  50%  built (not run):    0, filtered:    0, failed:    0, error:    0INFO    - Total complete:    7/  12  58%  built (not run):    0, filtered:    0, failed:    0, error:    0INFO    - Total complete:    8/  12  66%  built (not run):    0, filtered:    0, failed:    0, error:    0INFO    - Total complete:    9/  12  75%  built (not run):    0, filtered:    0, failed:    0, error:    0INFO    - Total complete:   10/  12  83%  built (not run):    0, filtered:    0, failed:    0, error:    0INFO    - Total complete:   11/  12  91%  built (not run):    0, filtered:    0, failed:    0, error:    0INFO    - Total complete:   12/  12  100%  built (not run):    0, filtered:    0, failed:    0, error:    0
+INFO    - 6 test scenarios (12 configurations) selected, 0 configurations filtered (0 by static filter, 0 at runtime).
+INFO    - 12 of 12 executed test configurations passed (100.00%), 0 built (not run), 0 failed, 0 errored, with no warnings in 26.27 seconds.
+INFO    - 74 of 74 executed test cases passed (100.00%) on 2 out of total 1784 platforms (0.11%).
+INFO    - 12 test configurations executed on platforms, 0 test configurations were only built.
+INFO    - Saving reports...
+INFO    - Writing JSON report ./build/twister-fast/twister.json
+INFO    - Writing xunit report ./build/twister-fast/twister.xml...
+INFO    - Writing xunit report ./build/twister-fast/twister_report.xml...
+INFO    - Run completed
