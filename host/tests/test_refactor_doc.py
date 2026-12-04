@@ -7,10 +7,14 @@ ztest twister run, ``ci.sh twister``, ``ci.sh ml``, the QEMU board self-test, an
 the ``build.sh`` targets named just above the table. The regress summary must
 repeat those result lines, its ``head=`` commit's first 7 hex digits must be the
 refactor-summary commit in ``docs/results/footprint/README.md``, and its closing
-lines must include ``regress rc=0``. The logs named in the results paragraph must
-be exactly the files in the directory, and none of those files may contain
-``/home/``. Twister logs are read as UTF-8 and CR is stripped so a progress line
-does not break ``re.M`` anchors. Nothing is built or written.
+lines must include ``regress rc=0``. The regress log's first line contains
+`` dirty=0`` and its one line starting with ``# end `` ends with `` dirty=0``.
+Step 3 contains "The worktree had no changes after the run" exactly once. The
+results paragraph contains ``[`docs/results/refactor/`](../results/refactor/)``
+exactly once. The logs named in the results paragraph must be exactly the files in
+the directory, and none of those files may contain ``/home/``. Twister logs are
+read as UTF-8 and CR is stripped so a progress line does not break ``re.M``
+anchors. Nothing is built or written.
 """
 
 import re
@@ -41,6 +45,8 @@ _CFG = re.compile(
 )
 _CASES = re.compile(r"^INFO\s+- (\d+) of (\d+) executed test cases passed\b.*$", re.M)
 _PYTEST_SKIP = re.compile(r"^(?:=+\s*)?(\d+) passed, (\d+) skipped\b.*$", re.M)
+_RESULTS_LINK = "[`docs/results/refactor/`](../results/refactor/)"
+_CLEAN_TREE = "The worktree had no changes after the run"
 
 
 def read_log(path: Path) -> str:
@@ -73,7 +79,11 @@ def results_paragraph(section: str) -> str:
     )
     if len(starts) != 1:
         raise AssertionError(f"results paragraph: {len(starts)} matches, expected 1")
-    return re.split(r"\n\s*\n", section[starts[0].start() :], maxsplit=1)[0]
+    paragraph = re.split(r"\n\s*\n", section[starts[0].start() :], maxsplit=1)[0]
+    found = paragraph.count(_RESULTS_LINK)
+    if found != 1:
+        raise AssertionError(f"results directory link: {found} matches, expected 1")
+    return paragraph
 
 
 def named_logs(section: str) -> set[str]:
@@ -289,6 +299,16 @@ def check_rc(regress: str) -> None:
     tail = regress.splitlines()[-4:]
     if "regress rc=0" not in tail:
         raise AssertionError(f"regress log does not end with regress rc=0: {tail!r}")
+    lines = regress.splitlines()
+    first = lines[0] if lines else ""
+    if " dirty=0" not in first:
+        raise AssertionError(f"regress first line does not contain dirty=0: {first!r}")
+    ends = [line for line in lines if line.startswith("# end ")]
+    if len(ends) != 1 or not ends[0].endswith(" dirty=0"):
+        raise AssertionError(f"regress # end line must end with dirty=0: {ends!r}")
+    found = step3(PAGE.read_text(encoding="utf-8")).count(_CLEAN_TREE)
+    if found != 1:
+        raise AssertionError(f"{_CLEAN_TREE!r} in Step 3: {found} matches, expected 1")
 
 
 def check_named(page: str) -> None:
@@ -425,3 +445,41 @@ def test_changed_board_passed_line_is_caught():
     changed = board.replace("16 passed, 6 skipped", "15 passed, 7 skipped", 1)
     with pytest.raises(AssertionError, match="board-selftest"):
         check_board(page, changed)
+
+
+def test_changed_regress_first_dirty_is_caught():
+    page = PAGE.read_text(encoding="utf-8")
+    regress = load(page)["regress"]
+    lines = regress.splitlines()
+    assert lines[0].count(" dirty=0") == 1
+    lines[0] = lines[0].replace(" dirty=0", " dirty=1", 1)
+    changed = "\n".join(lines) + ("\n" if regress.endswith("\n") else "")
+    assert changed.splitlines()[0] != regress.splitlines()[0]
+    assert [line for line in changed.splitlines() if line.startswith("# end ")] == [
+        line for line in regress.splitlines() if line.startswith("# end ")
+    ]
+    with pytest.raises(AssertionError, match="dirty=0"):
+        check_rc(changed)
+
+
+def test_changed_regress_end_dirty_is_caught():
+    page = PAGE.read_text(encoding="utf-8")
+    regress = load(page)["regress"]
+    lines = regress.splitlines()
+    ends = [i for i, line in enumerate(lines) if line.startswith("# end ")]
+    assert len(ends) == 1 and lines[ends[0]].endswith(" dirty=0")
+    lines[ends[0]] = lines[ends[0]][: -len(" dirty=0")] + " dirty=1"
+    changed = "\n".join(lines) + ("\n" if regress.endswith("\n") else "")
+    assert changed.splitlines()[0] == regress.splitlines()[0]
+    with pytest.raises(AssertionError, match="dirty=0"):
+        check_rc(changed)
+
+
+def test_changed_results_link_is_caught():
+    page = PAGE.read_text(encoding="utf-8")
+    new = "[`docs/results/refactor/`](../results/m2/)"
+    assert page.count(_RESULTS_LINK) == 1
+    changed = page.replace(_RESULTS_LINK, new, 1)
+    assert changed != page
+    with pytest.raises(AssertionError, match="results directory link"):
+        results_paragraph(step3(changed))

@@ -8,11 +8,16 @@ sentence names those two commits (``built at `<A>` and at `<B>```) and says the
 ``.config`` files are identical. The ids must equal the log's two
 ``build-frdm-mcuboot.log`` section headers and its
 ``identical after replacing <A> with <B>: True`` line, in that order, and the log must
-keep ``.config identical: True``. Each ``offsets START..END`` run is a half-open byte
-range (END exclusive); the widths must sum to the differing-byte count. The log must
-say the images match after the git id swap. Nothing is built or written.
+keep ``.config identical: True``. Each ``offsets START..END`` run is inclusive (first
+and last differing byte; a run may contain single equal bytes). The literals are the
+run with 4 bytes of context on each side. The differing positions counted from the
+literals must sum to ``differing bytes``. The log does not contain the images, so a
+uniform shift of both START and END by the same amount cannot be detected from the log
+alone (it is checked only that the numbers are consistent with the quoted bytes). The
+log must say the images match after the git id swap. Nothing is built or written.
 """
 
+import ast
 import re
 from pathlib import Path
 
@@ -22,14 +27,72 @@ BINCMP = ROOT / "docs" / "results" / "m2" / "2026-12-02T193712Z-bincmp.log"
 
 INT = r"\d{1,3}(?:,\d{3})*"
 
+# Python repr of a bytes object: b'...' or b"...", with backslash escapes.
+_BYTES_LIT = r"b'(?:\\.|[^'\\])*'" + r'|b"(?:\\.|[^"\\])*"'
+_OFFSETS = re.compile(
+    r"^  offsets (\d+)\.\.(\d+): (" + _BYTES_LIT + r") vs (" + _BYTES_LIT + r")$"
+)
+
+
+def offsets_cover(text: str) -> int:
+    """Differing bytes counted from inclusive ``offsets START..END`` literals.
+
+    START is the first differing byte and END the last; a run may contain single equal
+    bytes. Each literal is that run with 4 bytes of context on each side, so its length
+    is ``END - START + 9``. The log does not contain the images, so a uniform shift of
+    both START and END by the same amount cannot be detected from the log alone; only
+    consistency with the quoted bytes is checked. Every failure message contains
+    ``offsets``.
+    """
+    total = 0
+    prev_end = None
+    for line in text.splitlines():
+        if not line.startswith("  offsets "):
+            continue
+        match = _OFFSETS.match(line)
+        if match is None:
+            raise AssertionError(f"offsets line is not START..END with two bytes literals: {line!r}")
+        start, end = int(match.group(1)), int(match.group(2))
+        if start > end or start < 4:
+            raise AssertionError(f"offsets {start}..{end} is not an inclusive run at or after byte 4")
+        try:
+            left = ast.literal_eval(match.group(3))
+            right = ast.literal_eval(match.group(4))
+        except (SyntaxError, ValueError) as err:
+            raise AssertionError(f"offsets {start}..{end} literals do not parse: {err}") from err
+        if not isinstance(left, bytes) or not isinstance(right, bytes):
+            raise AssertionError(f"offsets {start}..{end} literals are not bytes")
+        expect = end - start + 9
+        if len(left) != expect or len(right) != expect:
+            raise AssertionError(
+                f"offsets {start}..{end} literal length {len(left)} and {len(right)}, expected {expect}"
+            )
+        run_left, run_right = left[4:len(left) - 4], right[4:len(right) - 4]
+        if run_left[0] == run_right[0] or run_left[-1] == run_right[-1]:
+            raise AssertionError(f"offsets {start}..{end} first or last byte does not differ")
+        # Two equal bytes in a row would have split the run (a single equal byte does not).
+        for index in range(len(run_left) - 1):
+            if run_left[index] == run_right[index] and run_left[index + 1] == run_right[index + 1]:
+                raise AssertionError(f"offsets {start}..{end} has two equal bytes in a row")
+        if prev_end is not None and start <= prev_end + 2:
+            raise AssertionError(
+                f"offsets {start}..{end} is not more than two bytes after {prev_end}"
+            )
+        prev_end = end
+        total += sum(byte_l != byte_r for byte_l, byte_r in zip(run_left, run_right))
+    return total
+
 
 def log_figures(text: str) -> dict:
     """Image size, differing bytes and the two commit ids; raises if the log does not support the claim.
 
     Header ids, in order, must be the ``<A>`` and ``<B>`` of the identical-after-replacing
-    line. Offset runs are half-open: ``offsets START..END`` covers ``END - START`` bytes
-    (324483 - 324473 is 10). The quoted blobs are the bytes around each run, so their
-    length is not the width. The widths must sum to ``differing bytes``.
+    line. ``offsets START..END`` is inclusive (first and last differing byte; a run may
+    contain single equal bytes). The literals are the run with 4 bytes of context on each
+    side. The differing positions counted from the literals must sum to ``differing bytes``.
+    The log does not contain the images, so a uniform shift of both START and END by the
+    same amount cannot be detected from the log alone (it is checked only that the numbers
+    are consistent with the quoted bytes).
     """
     flash = [int(v) for v in re.findall(r"^\s+FLASH:\s+(\d+) B\s+769898 B", text, re.M)]
     sizes = re.findall(r"^zephyr\.bin sizes: (\d+) B and (\d+) B$", text, re.M)
@@ -50,16 +113,15 @@ def log_figures(text: str) -> dict:
     replaced = swaps[0]
     if tuple(headers) != replaced:
         raise AssertionError(f"bincmp log header ids {tuple(headers)} != identical-after {replaced}")
-    ranges = re.findall(r"^  offsets (\d+)\.\.(\d+):", text, re.M)
-    covered = 0
-    for start, end in ranges:
-        width = int(end) - int(start)
-        if width < 0:
-            raise AssertionError(f"bincmp offsets {start}..{end} run backwards")
-        covered += width
     diff_n = int(diff[0])
+    covered = offsets_cover(text)
+    n_offsets = sum(1 for line in text.splitlines() if line.startswith("  offsets "))
+    if diff_n > 0 and n_offsets < 1:
+        raise AssertionError(f"offsets missing for differing bytes {diff_n}")
+    if diff_n == 0 and n_offsets != 0:
+        raise AssertionError(f"offsets present but differing bytes is {diff_n}")
     if covered != diff_n:
-        raise AssertionError(f"bincmp offsets cover {covered} B, differing bytes {diff_n}")
+        raise AssertionError(f"bincmp offsets cover {covered} differing bytes, log says {diff_n}")
     return {"size": size_a, "diff": diff_n, "ids": replaced}
 
 
@@ -161,3 +223,116 @@ def test_removed_offsets_line_is_caught():
         assert "offsets" in str(err)
         return
     raise AssertionError("accepted a log missing an offsets line")
+
+
+def _assert_offsets_rejected(text: str) -> None:
+    try:
+        log_figures(text)
+    except AssertionError as err:
+        assert "offsets" in str(err), err
+        return
+    raise AssertionError("accepted a log whose offsets do not match the quoted bytes")
+
+
+def test_widened_offsets_run_is_caught():
+    log = BINCMP.read_text(encoding="utf-8")
+    assert log.count("324473..324483") == 1
+    changed = log.replace("324473..324483", "324473..324484", 1)
+    _assert_offsets_rejected(changed)
+
+
+def test_narrowed_offsets_run_is_caught():
+    log = BINCMP.read_text(encoding="utf-8")
+    assert log.count("324473..324483") == 1
+    changed = log.replace("324473..324483", "324474..324483", 1)
+    _assert_offsets_rejected(changed)
+
+
+def test_changed_offsets_byte_is_caught():
+    log = BINCMP.read_text(encoding="utf-8")
+    old = r"b'08x\x00d178f50ee852\x000.'"
+    new = r"b'08x\x003178f50ee852\x000.'"
+    assert log.count(old) == 1
+    _assert_offsets_rejected(log.replace(old, new, 1))
+
+
+def test_swapped_offsets_lines_are_caught():
+    log = BINCMP.read_text(encoding="utf-8")
+    lines = log.splitlines(keepends=True)
+    found = [i for i, line in enumerate(lines) if line.startswith("  offsets ")]
+    assert len(found) == 2 and found[1] == found[0] + 1
+    lines[found[0]], lines[found[1]] = lines[found[1]], lines[found[0]]
+    _assert_offsets_rejected("".join(lines))
+
+
+def _images(differ: list[int]) -> tuple[bytes, bytes]:
+    left = bytes(range(200))
+    right = bytearray(left)
+    for index in differ:
+        right[index] ^= 0xFF
+    return left, bytes(right)
+
+
+def _run_line(start: int, end: int, left: bytes, right: bytes) -> str:
+    return f"  offsets {start}..{end}: {left[start - 4:end + 5]!r} vs {right[start - 4:end + 5]!r}"
+
+
+def _replace_runs(log: str, diff_n: int, runs: list[str]) -> str:
+    """Keep the ``zephyr.bin sizes`` line; replace the differing-bytes and offsets lines."""
+    lines = log.splitlines()
+    out = []
+    index = 0
+    replaced = False
+    while index < len(lines):
+        out.append(lines[index])
+        if not replaced and lines[index].startswith("zephyr.bin sizes:"):
+            index += 1
+            while index < len(lines) and (
+                lines[index].startswith("differing bytes:") or lines[index].startswith("  offsets ")
+            ):
+                index += 1
+            out.append(f"differing bytes: {diff_n}")
+            out.extend(runs)
+            replaced = True
+            continue
+        index += 1
+    if not replaced:
+        raise AssertionError("bincmp log has no zephyr.bin sizes line")
+    text = "\n".join(out)
+    if log.endswith("\n"):
+        text += "\n"
+    return text
+
+
+def test_contiguous_offsets_run_is_accepted():
+    # Ten contiguous differing bytes: END - START is 9, so a half-open width check rejects it.
+    differ = list(range(100, 110))
+    left, right = _images(differ)
+    assert [i for i in range(len(left)) if left[i] != right[i]] == differ
+    text = _replace_runs(BINCMP.read_text(encoding="utf-8"), 10, [_run_line(100, 109, left, right)])
+    assert offsets_cover(text) == 10
+    assert log_figures(text)["diff"] == 10
+
+
+def test_offsets_run_with_one_equal_byte_is_accepted():
+    # Differ at 100..104 and 106..110: one equal byte inside, still one run, ten differences.
+    differ = list(range(100, 105)) + list(range(106, 111))
+    left, right = _images(differ)
+    assert [i for i in range(len(left)) if left[i] != right[i]] == differ
+    text = _replace_runs(BINCMP.read_text(encoding="utf-8"), 10, [_run_line(100, 110, left, right)])
+    assert offsets_cover(text) == 10
+    assert log_figures(text)["diff"] == 10
+
+
+def test_offsets_run_with_two_equal_bytes_is_rejected():
+    # Differ at 100..104 and 107..111. Two equal bytes inside must not be one offsets 100..111 run.
+    differ = list(range(100, 105)) + list(range(107, 112))
+    left, right = _images(differ)
+    assert [i for i in range(len(left)) if left[i] != right[i]] == differ
+    text = _replace_runs(BINCMP.read_text(encoding="utf-8"), 10, [_run_line(100, 111, left, right)])
+    try:
+        offsets_cover(text)
+    except AssertionError as err:
+        assert "offsets" in str(err), err
+        return
+    raise AssertionError("accepted a run with two equal bytes in a row")
