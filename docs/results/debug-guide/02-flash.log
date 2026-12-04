@@ -1,0 +1,23 @@
++ timeout 300 pyocd flash --no-wait -t mcxn947 -Oreset_type=hardware -Oload.pre_reset=hardware --base-address 0x194000 app/audio/clip.bin
+0001020 I Loading <checkout>/app/audio/clip.bin at 0x00194000 [load_cmd]
+0001023 I Erasing... [loader]
+[---|---|---|---|---|---|---|---|---|----]
+[========================================]
+0001307 I Programming... [loader]
+[---|---|---|---|---|---|---|---|---|----]
+[========================================]
+0011191 I Erased 385024 bytes (47 sectors), programmed 384000 bytes (750 pages), identical 0 bytes (0 pages) at 36.88 kB/s [loader]
++ timeout 600 west flash -d build/app-frdm -r pyocd --flash-opt=-Oreset_type=hardware --flash-opt=-Oload.pre_reset=hardware
+-- west flash: rebuilding
+[0/2] Re-checking globbed directories...
+[1/9] Recording the source commit for the banner
+-- west flash: using runner pyocd
+Flashing file: build/app-frdm/zephyr/zephyr.bin
+0000989 I Loading <checkout>/build/app-frdm/zephyr/zephyr.bin at 0x10000000 [load_cmd]
+0000991 I Erasing... [loader]
+[---|---|---|---|---|---|---|---|---|----]
+[========================================]
+0001236 I Programming... [loader]
+[---|---|---|---|---|---|---|---|---|----]
+[========================================]
+0009740 I Erased 335872 bytes (41 sectors), programmed 328704 bytes (642 pages), identical 0 bytes (0 pages) at 36.69 kB/s [loader]

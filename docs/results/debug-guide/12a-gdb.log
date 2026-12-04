@@ -1,0 +1,334 @@
+Reading symbols from build/app-frdm-mcuboot/app/zephyr/zephyr.elf...
+Remote debugging using :3333
+0x1002f1be in arm_nn_doubling_high_mult_no_sat (m1=<optimized out>, 
+    m2=<optimized out>)
+    at <workspace>/external/modules/lib/cmsis-nn/Include/arm_nnsupportfunctions.h:1605
+1605	    result = (int32_t)(mult.long_long >> 31);
+(gdb) (gdb) (gdb) Copying output to <log-dir>/12a-producer-before.txt.
+Copying debug output to <log-dir>/12a-producer-before.txt.
+(gdb) Dprintf 1 at 0x100350d4: file <checkout>/lib/kwscore/src/ring.c, line 42.
+Note: automatically using hardware breakpoints for read-only addresses.
+(gdb) Dprintf 2 at 0x1003fe08: file <checkout>/lib/kwscore/src/ring.c, line 58.
+(gdb) Hardware watchpoint 3: 'consumer.c'::sched.st.lost_seq
+(gdb) Num     Type           Disp Enb Address    What
+1       dprintf        keep y   0x100350d4 in kws_ring_produce_commit at <checkout>/lib/kwscore/src/ring.c:42
+        printf "commit seq=%u\n",r->slots[r->head & r->mask].seq
+2       dprintf        keep y   0x1003fe08 in kws_ring_produce_drop at <checkout>/lib/kwscore/src/ring.c:58
+        printf "drop seq=%u drop=%u\n",seq,r->drop
+3       hw watchpoint  keep y              'consumer.c'::sched.st.lost_seq
+(gdb) Continuing.
+commit seq=245
+commit seq=246
+commit seq=247
+commit seq=248
+commit seq=249
+commit seq=250
+commit seq=251
+commit seq=252
+commit seq=253
+commit seq=254
+commit seq=255
+commit seq=256
+commit seq=257
+commit seq=258
+commit seq=259
+commit seq=260
+commit seq=261
+commit seq=262
+commit seq=263
+commit seq=264
+commit seq=265
+commit seq=266
+commit seq=267
+commit seq=268
+commit seq=269
+commit seq=270
+commit seq=271
+commit seq=272
+commit seq=273
+commit seq=274
+commit seq=275
+commit seq=276
+commit seq=277
+commit seq=278
+commit seq=279
+commit seq=280
+commit seq=281
+commit seq=282
+commit seq=283
+commit seq=284
+commit seq=285
+commit seq=286
+commit seq=287
+commit seq=288
+commit seq=289
+commit seq=290
+commit seq=291
+commit seq=292
+commit seq=293
+commit seq=294
+commit seq=295
+commit seq=296
+commit seq=297
+commit seq=298
+commit seq=299
+commit seq=300
+commit seq=301
+commit seq=302
+commit seq=303
+commit seq=304
+commit seq=305
+commit seq=306
+commit seq=307
+commit seq=308
+commit seq=309
+commit seq=310
+commit seq=311
+commit seq=312
+commit seq=313
+commit seq=314
+commit seq=315
+commit seq=316
+commit seq=317
+commit seq=318
+commit seq=319
+commit seq=320
+commit seq=321
+commit seq=322
+commit seq=323
+commit seq=324
+commit seq=325
+commit seq=326
+commit seq=327
+commit seq=328
+commit seq=329
+commit seq=330
+commit seq=331
+commit seq=332
+commit seq=333
+commit seq=334
+commit seq=335
+commit seq=336
+commit seq=337
+commit seq=338
+commit seq=339
+commit seq=340
+commit seq=341
+commit seq=342
+commit seq=343
+commit seq=344
+commit seq=345
+commit seq=346
+commit seq=347
+commit seq=348
+commit seq=349
+commit seq=350
+commit seq=351
+commit seq=352
+commit seq=353
+commit seq=354
+commit seq=355
+commit seq=356
+commit seq=357
+commit seq=358
+commit seq=359
+commit seq=360
+commit seq=361
+commit seq=362
+commit seq=363
+commit seq=364
+commit seq=365
+commit seq=366
+commit seq=367
+commit seq=368
+commit seq=369
+commit seq=370
+commit seq=371
+commit seq=372
+commit seq=373
+commit seq=374
+commit seq=375
+commit seq=376
+commit seq=377
+commit seq=378
+commit seq=379
+commit seq=380
+commit seq=381
+commit seq=382
+commit seq=383
+commit seq=384
+commit seq=385
+commit seq=386
+commit seq=387
+commit seq=388
+commit seq=389
+commit seq=390
+commit seq=391
+commit seq=392
+commit seq=393
+commit seq=394
+commit seq=395
+commit seq=396
+commit seq=397
+commit seq=398
+commit seq=399
+commit seq=400
+commit seq=401
+commit seq=402
+commit seq=403
+commit seq=404
+commit seq=405
+commit seq=406
+commit seq=407
+commit seq=408
+commit seq=409
+commit seq=410
+commit seq=411
+commit seq=412
+commit seq=413
+commit seq=414
+commit seq=415
+commit seq=416
+commit seq=417
+commit seq=418
+commit seq=419
+commit seq=420
+commit seq=421
+commit seq=422
+commit seq=423
+commit seq=424
+commit seq=425
+commit seq=426
+commit seq=427
+commit seq=428
+commit seq=429
+commit seq=430
+commit seq=431
+commit seq=432
+commit seq=433
+commit seq=434
+commit seq=435
+commit seq=436
+commit seq=437
+commit seq=438
+commit seq=439
+commit seq=440
+commit seq=441
+commit seq=442
+commit seq=443
+commit seq=444
+commit seq=445
+commit seq=446
+commit seq=447
+commit seq=448
+commit seq=449
+commit seq=450
+commit seq=451
+commit seq=452
+commit seq=453
+commit seq=454
+commit seq=455
+commit seq=456
+commit seq=457
+commit seq=458
+commit seq=459
+commit seq=460
+commit seq=461
+commit seq=462
+commit seq=463
+commit seq=464
+commit seq=465
+commit seq=466
+commit seq=467
+commit seq=468
+commit seq=469
+commit seq=470
+commit seq=471
+commit seq=472
+commit seq=473
+commit seq=474
+commit seq=475
+commit seq=476
+commit seq=477
+commit seq=478
+commit seq=479
+commit seq=480
+commit seq=481
+drop seq=482 drop=0
+drop seq=483 drop=1
+commit seq=484
+commit seq=485
+commit seq=486
+commit seq=487
+commit seq=488
+commit seq=489
+commit seq=490
+commit seq=491
+commit seq=492
+commit seq=493
+commit seq=494
+commit seq=495
+commit seq=496
+commit seq=497
+commit seq=498
+commit seq=499
+commit seq=500
+commit seq=501
+commit seq=502
+commit seq=503
+commit seq=504
+commit seq=505
+commit seq=506
+commit seq=507
+commit seq=508
+commit seq=509
+commit seq=510
+commit seq=511
+commit seq=512
+commit seq=513
+drop seq=514 drop=2
+
+Program received signal SIGTRAP, Trace/breakpoint trap.
+kws_sched_on_frame (s=s@entry=0x3000ad0c <sched>, seq=484) at <checkout>/lib/kwscore/src/sched.c:69
+69				s->st.gaps++;
+(gdb) #0  kws_sched_on_frame (s=s@entry=0x3000ad0c <sched>, seq=484) at <checkout>/lib/kwscore/src/sched.c:69
+#1  0x100164d2 in handle_frame (f=0x3000b024 <slots+664>) at <checkout>/app/src/consumer.c:330
+#2  consumer (a=<optimized out>, b=<optimized out>, c=<optimized out>) at <checkout>/app/src/consumer.c:380
+#3  0x1001b032 in z_thread_entry (entry=0x10016499 <consumer>, p1=0x0, p2=0x0, p3=0x0) at <checkout>/external/zephyr/kernel/sys/thread_entry.c:60
+(gdb) $1 = {proc = 482, lost_seq = 2, seq_old = 0, restarts = 0, gaps = 0, win_run = 33, win_skip = 6, win_miss = 4}
+(gdb) $2 = 482
+(gdb) $3 = 0
+(gdb) $4 = {slots = 0x3000ad8c <slots>, mask = 31, head = 512, tail = 482, rx = 515, drop = 3, drop_first_seq = 482, drop_last_seq = 514, hwm = 32, tail_base = 0, producing = false, consuming = true}
+(gdb) $5 = 30
+(gdb) $6 = 479
+(gdb) $7 = 250
+(gdb) $8 = 0
+(gdb) $9 = 484
+(gdb) $10 = 513
+(gdb) $11 = 732601491
+(gdb) $12 = 0
+(gdb) $13 = 515
+(gdb) Num     Type           Disp Enb Address    What
+1       dprintf        keep y   0x100350d4 in kws_ring_produce_commit at <checkout>/lib/kwscore/src/ring.c:42
+	breakpoint already hit 267 times
+        printf "commit seq=%u\n",r->slots[r->head & r->mask].seq
+2       dprintf        keep y   0x1003fe08 in kws_ring_produce_drop at <checkout>/lib/kwscore/src/ring.c:58
+	breakpoint already hit 3 times
+        printf "drop seq=%u drop=%u\n",seq,r->drop
+3       hw watchpoint  keep y              'consumer.c'::sched.st.lost_seq
+(gdb) Done logging to <log-dir>/12a-producer-before.txt.
+(gdb) (gdb) Continuing.
+
+Program received signal SIGINT, Interrupt.
+arch_cpu_idle ()
+    at <workspace>/external/zephyr/arch/arm/core/cortex_m/cpu_idle.c:104
+104		__enable_irq();
+(gdb) $14 = {proc = 3617, lost_seq = 92, seq_old = 0, restarts = 0, gaps = 21, 
+  win_run = 308, win_skip = 53, win_miss = 27}
+(gdb) $15 = {slots = 0x3000ad8c <slots>, mask = 31, head = 3617, tail = 3617, 
+  rx = 3709, drop = 92, drop_first_seq = 482, drop_last_seq = 1176, hwm = 32, 
+  tail_base = 0, producing = false, consuming = false}
+(gdb) Detaching from program: <checkout>/build/app-frdm-mcuboot/app/zephyr/zephyr.elf, Remote target
+Ending remote debugging.
+[Inferior 1 (Remote target) detached]
+(gdb) 

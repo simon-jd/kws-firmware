@@ -1,0 +1,53 @@
+# 04:18:01.885 head 324396779995 dirty 0; build/app-frdm-stream-vcom/zephyr/zephyr.elf sha256 1afd8eb533d9cc56
+# 04:18:01.890 logger: the guide's 3.3 reader (07-logger.sh) | tee 07-run-before.log
+# 04:18:03.396 bash scripts/flash.sh --reset
+# 04:18:05.472 reset exit 0
+# 04:18:05.476 lwait ok: KWS V 
+# 04:18:05.479 lwait ok: KWS I stream=ready
+# 04:18:05.482 server: west debugserver -d build/app-frdm-stream-vcom -r pyocd --no-rebuild
+# 04:18:05.992 server pid 3706126: pyOCD GDB server running on port 3333
+# 04:18:06.303 gdb: arm-zephyr-eabi-gdb build/app-frdm-stream-vcom/zephyr/zephyr.elf -ex 'target remote :3333' (commands on stdin) -> 07-gdb.log
+# 04:18:07.649 gwait ok: Remote debugging|0x[0-9a-f]+ in 
+# 04:18:07.652 gdb< set logging file <log-dir>/07-producer-before.txt
+# 04:18:07.654 gdb< set logging overwrite on
+# 04:18:07.656 gdb< set logging enabled on
+# 04:18:07.657 gdb< dprintf kws_ring_produce_commit,"commit seq=%u\n",r->slots[r->head & r->mask].seq
+# 04:18:07.659 gdb< dprintf kws_ring_produce_drop,"drop seq=%u drop=%u\n",seq,r->drop
+# 04:18:07.661 gdb< watch 'consumer.c'::sched.st.lost_seq
+# 04:18:07.664 gdb< info breakpoints
+# 04:18:07.669 gdb< continue
+# 04:18:09.674 sender: (cd host && python -m kwshost send --port "$port" --baud 921600 --clip ../app/audio/clip.bin --rate 2.0)
+# 04:18:10.878 gwait ok: SIGTRAP|Old value|Hardware watchpoint [0-9]+:.*lost_seq
+# 04:18:11.926 gdb< bt
+# 04:18:11.951 gdb< print 'consumer.c'::sched.st
+# 04:18:11.974 gdb< print 'consumer.c'::sched.next_seq
+# 04:18:11.989 gdb< print 'consumer.c'::sched.last_gap_seq
+# 04:18:11.100 gdb< info args
+# 04:18:11.102 gdb< print kws_ring
+# 04:18:11.104 gdb< print kws_ring.head - kws_ring.tail
+# 04:18:11.106 gdb< print wire
+# 04:18:11.108 gdb< print 'producer_stream.c'::rx_ovr
+# 04:18:11.111 gdb< print kws_ring.slots[kws_ring.tail & kws_ring.mask].seq
+# 04:18:11.113 gdb< print kws_ring.slots[(kws_ring.head - 1) & kws_ring.mask].seq
+# 04:18:11.115 gdb< print kws_ring.slots[kws_ring.tail & kws_ring.mask].flags
+# 04:18:11.117 gdb< info breakpoints
+# 04:18:11.119 gdb< set logging enabled off
+# 04:18:11.120 gdb< delete
+# 04:18:11.125 gdb< continue
+# 04:18:11.127 waiting for the sender
+# 04:18:15.720 sender exit 0: sent frames=1200 bytes=405710 duration_s=5.995 bytes_per_s=67674 late_max_ms=17.57 
+# 04:18:35.738 server alive: yes; gdb alive: yes
+# 04:18:35.748 SIGINT to gdb 3706473
+# 04:18:35.968 gwait ok: SIGINT
+# 04:18:35.975 gdb< info program
+# 04:18:35.981 gdb< print 'consumer.c'::sched.st
+# 04:18:35.991 gdb< print kws_ring
+# 04:18:36.132 gdb< print wire
+# 04:18:36.113 gdb< print 'producer_stream.c'::rx_ovr
+# 04:18:36.181 gdb< detach
+# 04:18:36.255 gdb< quit
+# 04:18:36.448 gdb ended
+# 04:18:36.563 server stop (SIGINT to group 3706126)
+# 04:18:51.247 server needed SIGTERM
+# 04:18:54.252 logger stop
+# 04:18:54.287 item 7 end

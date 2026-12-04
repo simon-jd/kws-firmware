@@ -1,0 +1,12 @@
+# 04:08:30.870 kws_vcom_port -> /dev/serial/by-id/usb-NXP_Semiconductors_MCU-LINK_FRDM-MCXN947__r0E7__CMSIS-DAP_V3.128_K2PZMCWNYNPM2-if02
+# 04:08:30.873 screen -dmS kwsdbg -L -Logfile 04-run-before.log /dev/serial/by-id/usb-NXP_Semiconductors_MCU-LINK_FRDM-MCXN947__r0E7__CMSIS-DAP_V3.128_K2PZMCWNYNPM2-if02 115200 (the guide's command, started detached)
+There is a screen on:
+	3484642.kwsdbg	(12/03/2026 08:08:30 PM)	(Detached)
+1 Socket in /run/screen/S-<user>.
+# 04:08:32.897 bash scripts/flash.sh --reset
+# 04:08:35.422 reset exit 0
+# 04:08:43.476 screen stuff: kws version
+# 04:08:45.582 screen stuff: kws stats
+# 04:08:51.724 screen quit
+# 04:08:52.950 clip crc in repository: 9f9772db
+# 04:08:52.971 item 2/4 end

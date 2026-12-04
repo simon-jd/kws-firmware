@@ -1,0 +1,21 @@
+# 04:09:46.918 head 324396779995 dirty 0; elf sha256 804c87ad9bab6789
+# 04:09:47.426 west debug -d build/app-frdm -r pyocd (stdin: FIFO) -> 10-west-debug.log
+# 04:09:47.429 gdb< set pagination off
+# 04:09:47.431 gdb< set confirm off
+# 04:09:50.511 gwait ok: Transfer rate|Start address|Load failed|Error|error
+# 04:09:52.518 gdb< info program
+# 04:09:52.520 gdb< bt
+# 04:09:52.523 gdb< print 'producer_timer.c'::seq
+# 04:09:52.526 gdb< print kws_ring.head - kws_ring.tail
+# 04:09:52.533 gdb< continue
+# 04:10:04.585 gdb pid 3515645; SIGINT
+# 04:10:04.591 gwait ok: SIGINT|0x[0-9a-f]+ in 
+# 04:10:05.596 gdb< bt
+# 04:10:05.599 gdb< print 'producer_timer.c'::seq
+# 04:10:05.601 gdb< print 'consumer.c'::sched.st
+# 04:10:05.603 gdb< print kws_ring
+# 04:10:05.605 gdb< detach
+# 04:10:05.607 gdb< quit
+# 04:10:06.115 west debug exit 0
+# 04:10:06.145 processes left: 1
+# 04:10:21.152 item 10 end

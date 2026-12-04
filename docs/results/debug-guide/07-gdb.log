@@ -1,0 +1,90 @@
+Reading symbols from build/app-frdm-stream-vcom/zephyr/zephyr.elf...
+Remote debugging using :3333
+__enable_irq ()
+    at <workspace>/external/modules/hal/cmsis_6/CMSIS/Core/Include/cmsis_gcc.h:803
+803	    __ASM volatile ("cpsie i" : : : "memory");
+(gdb) (gdb) (gdb) Copying output to <log-dir>/07-producer-before.txt.
+Copying debug output to <log-dir>/07-producer-before.txt.
+(gdb) Dprintf 1 at 0x10019894: file <checkout>/lib/kwscore/src/ring.c, line 42.
+Note: automatically using hardware breakpoints for read-only addresses.
+(gdb) Dprintf 2 at 0x10020582: file <checkout>/lib/kwscore/src/ring.c, line 58.
+(gdb) Hardware watchpoint 3: 'consumer.c'::sched.st.lost_seq
+(gdb) Num     Type           Disp Enb Address    What
+1       dprintf        keep y   0x10019894 in kws_ring_produce_commit at <checkout>/lib/kwscore/src/ring.c:42
+        printf "commit seq=%u\n",r->slots[r->head & r->mask].seq
+2       dprintf        keep y   0x10020582 in kws_ring_produce_drop at <checkout>/lib/kwscore/src/ring.c:58
+        printf "drop seq=%u drop=%u\n",seq,r->drop
+3       hw watchpoint  keep y              'consumer.c'::sched.st.lost_seq
+(gdb) Continuing.
+commit seq=0
+commit seq=11
+
+Program received signal SIGTRAP, Trace/breakpoint trap.
+0x10020762 in kws_sched_on_frame (s=s@entry=0x3000a484 <sched>, seq=11) at <checkout>/lib/kwscore/src/sched.c:69
+69				s->st.gaps++;
+(gdb) #0  0x10020762 in kws_sched_on_frame (s=s@entry=0x3000a484 <sched>, seq=11) at <checkout>/lib/kwscore/src/sched.c:69
+#1  0x10001d66 in handle_frame (f=0x3000a650 <slots+332>) at <checkout>/app/src/consumer.c:330
+#2  consumer (a=<optimized out>, b=<optimized out>, c=<optimized out>) at <checkout>/app/src/consumer.c:380
+#3  0x10002bf2 in z_thread_entry (entry=0x10001d31 <consumer>, p1=0x0, p2=0x0, p3=0x0) at <checkout>/external/zephyr/kernel/sys/thread_entry.c:60
+(gdb) $1 = {proc = 1, lost_seq = 10, seq_old = 0, restarts = 0, gaps = 0, win_run = 0, win_skip = 0, win_miss = 0}
+(gdb) $2 = 1
+(gdb) $3 = 0
+(gdb) s = 0x3000a484 <sched>
+seq = 11
+(gdb) $4 = {slots = 0x3000a504 <slots>, mask = 31, head = 2, tail = 1, rx = 2, drop = 0, drop_first_seq = 0, drop_last_seq = 0, hwm = 1, tail_base = 0, producing = false, consuming = true}
+(gdb) $5 = 1
+(gdb) $6 = {buf = "\006KF\001\001\f\001\001\003\270\377\001\002\2407\022\352\264\364\377\327tذݶ\340\356ָ\325\036\322\005\337\372\272;\330\035\271\240\326t\320\006\260#\2627\306x͞\265\300\356\241\307\a\325\346\277\341\273?\312_\333!\300\237\273\207\260(\273\344\306ذ\230\271\244\265\262\265\375\300A\2641\306X\250\001\273\vɷ\273\225\277\341\314@\277\331\306E\2758Ǌ\257\024\263קy\260\301\254v\242\256\246\001\234Cû\301\226\310u\307\345\307\023\323\177\311\003Ȍ\305JƢ\301\004\302\363\314oؐ\311sִ\3322\313\340\301\233\267\\\311M\314\362Ŷ\322%\343\311\347\207\343g\315\032\3151\322\376\303F\277\211\316\330©\270\206\262\265\313\362\325<\340\233Ӫ\320nݝ\375e\340"..., len = 35, overflow = false, ok = 2, crc = 0, proto = 0, size = 0, cobs = 1, overrun = 0}
+(gdb) $7 = 0
+(gdb) $8 = 11
+(gdb) $9 = 11
+(gdb) $10 = 1
+(gdb) Num     Type           Disp Enb Address    What
+1       dprintf        keep y   0x10019894 in kws_ring_produce_commit at <checkout>/lib/kwscore/src/ring.c:42
+	breakpoint already hit 2 times
+        printf "commit seq=%u\n",r->slots[r->head & r->mask].seq
+2       dprintf        keep y   0x10020582 in kws_ring_produce_drop at <checkout>/lib/kwscore/src/ring.c:58
+        printf "drop seq=%u drop=%u\n",seq,r->drop
+3       hw watchpoint  keep y              'consumer.c'::sched.st.lost_seq
+(gdb) Done logging to <log-dir>/07-producer-before.txt.
+(gdb) (gdb) Continuing.
+
+Program received signal SIGINT, Interrupt.
+arch_cpu_idle ()
+    at <workspace>/external/zephyr/arch/arm/core/cortex_m/cpu_idle.c:104
+104		__enable_irq();
+(gdb) Last stopped for thread 1 (Thread 1).
+	`<checkout>/build/app-frdm-stream-vcom/zephyr/zephyr.elf', file type elf32-littlearm.
+	Entry point: 0x100033f8
+	0x10000000 - 0x100002b0 is rom_start
+	0x100002b0 - 0x10020e7c is text
+	0x10020e7c - 0x10020e84 is .ARM.exidx
+	0x10020e84 - 0x10020f64 is initlevel
+	0x10020f64 - 0x100211e8 is device_area
+	0x100211e8 - 0x100216c8 is sw_isr_table
+	0x100216c8 - 0x10021770 is device_api_area
+	0x10021770 - 0x10021774 is tbss
+	0x10021770 - 0x10047fdc is rodata
+	0x30000000 - 0x30000180 is datas
+	0x30000180 - 0x300001b0 is device_states
+	0x300001b0 - 0x300001dc is k_msgq_area
+	0x300001dc - 0x300001fc is k_sem_area
+	0x100481d8 - 0x100481dc is .last_section
+	0x30000200 - 0x3000d81e is bss
+	0x3000d820 - 0x30013060 is noinit
+Program stopped at 0x1001cf64.
+It stopped with signal SIGINT, Interrupt.
+Type "info stack" or "info registers" for more information.
+(gdb) $11 = {proc = 919, lost_seq = 281, seq_old = 0, restarts = 0, gaps = 2, 
+  win_run = 51, win_skip = 60, win_miss = 44}
+(gdb) $12 = {slots = 0x3000a504 <slots>, mask = 31, head = 919, tail = 919, 
+  rx = 919, drop = 0, drop_first_seq = 0, drop_last_seq = 0, hwm = 28, 
+  tail_base = 0, producing = false, consuming = false}
+(gdb) $13 = {
+  buf = "\aKF\001\001\257\004\001\004.z[\002\240\034\277\001\305\001\277\001\265\001\262\001\247\001\227\001\205\001y\001i\001Q\0012\001\004\001\341\002\301\002\241\002\205\002\\\002;\002\026d\364\377\317\377\242\377~\377[\377<\377'\377\024\377\363\376\306\376\261\376\270\376\264\376\262\376\241\376\217\376\235\376\245\376\254\376\260\376\271\376\302\376\277\376\271\376\303\376\323\376\325\376\337\376\342\376\356\376\003\377\034\3772\377=\377K\377M\377R\377^\377^\377l\377z\377\212\377\236\377\233\377\236\377\250\377\275\377\331\377\351\377\001\002\036\002:\002Q\002c\002s\002w\002x\002\216\002\245\002\276\002\332\002\342\002\350\002\360*\005\001\035\001?\001N\001N\001b\001]\001a\001h"..., len = 0, 
+  overflow = false, ok = 919, crc = 0, proto = 0, size = 0, cobs = 2, 
+  overrun = 0}
+(gdb) $14 = 0
+(gdb) Detaching from program: <checkout>/build/app-frdm-stream-vcom/zephyr/zephyr.elf, Remote target
+Ending remote debugging.
+[Inferior 1 (Remote target) detached]
+(gdb) 

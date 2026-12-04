@@ -1,0 +1,17 @@
+# 04:17:13.998 round 1: on a pty: . scripts/env.sh && exec west debugserver -d build/app-frdm-stream-vcom -r pyocd --no-rebuild (pid 3689497)
+# 04:17:13.998 server SigIgn:	0000000001001000
+# 04:17:15.187 listening: 3333 3334 4444 4445
+# 04:17:15.415 gdb batch exit 0: $1 = {buf = '\000' <repeats 337 times>, len = 0, overflow = false, ok = 0, crc = 0, proto = 0, size = 0, cobs = 0, overrun = 0} | [Inferior 1 (Remote target) detached]
+# 04:17:17.895 after detach, listening: 3334 4445
+# 04:17:17.895 type Ctrl-C (0x03) into the server's pty
+# 04:17:18.158 server exited 0.3 s after Ctrl-C, wait status 2 (exit code -2)
+# 04:17:18.174 after exit, listening: 
+# 04:17:19.175 round 2: on a pty: . scripts/env.sh && exec west debugserver -d build/app-frdm-stream-vcom -r pyocd --no-rebuild (pid 3690952)
+# 04:17:19.175 server SigIgn:	0000000001001000
+# 04:17:20.454 listening: 3333 3334 4444 4445
+# 04:17:20.684 gdb batch exit 0: $1 = {buf = '\000' <repeats 337 times>, len = 0, overflow = false, ok = 0, crc = 0, proto = 0, size = 0, cobs = 0, overrun = 0} | [Inferior 1 (Remote target) detached]
+# 04:17:23.346 after detach, listening: 3334 4445
+# 04:17:23.346 type Ctrl-C (0x03) into the server's pty
+# 04:17:23.562 server exited 0.2 s after Ctrl-C, wait status 2 (exit code -2)
+# 04:17:23.577 after exit, listening: 
+# 04:17:24.577 end

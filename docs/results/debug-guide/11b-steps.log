@@ -1,0 +1,49 @@
+# 04:15:22.781 part b head 324396779995 dirty 0; build/app-frdm-stream-vcom/zephyr/zephyr.elf sha256 1afd8eb533d9cc56
+# 04:15:23.285 bash scripts/flash.sh build/app-frdm-stream-vcom
+# 04:15:33.335 flash exit 0
+# 04:16:03.836 cwait timeout: KWS I stream=ready
+# 04:16:05.842 server: west debugserver -d build/app-frdm-stream-vcom -r pyocd --no-rebuild
+# 04:16:06.352 server pid 3666294: pyOCD GDB server running on port 3333
+# 04:16:06.418 listening: 
+# 04:16:06.428 gdb: arm-zephyr-eabi-gdb build/app-frdm-stream-vcom/zephyr/zephyr.elf -ex 'target remote :3333' (commands on stdin) -> 11b-gdb1.log
+# 04:16:08.279 gwait ok: Remote debugging|0x[0-9a-f]+ in 
+# 04:16:08.281 gdb< info program
+# 04:16:08.282 gdb< print wire
+# 04:16:08.284 gdb< print 'producer_stream.c'::rx_ovr
+# 04:16:08.288 gdb< continue
+# 04:16:12.293 SIGINT to gdb 3666377
+# 04:16:12.501 gwait ok: SIGINT
+# 04:16:12.504 gdb< print wire
+# 04:16:12.506 gdb< print 'producer_stream.c'::rx_ovr
+# 04:16:12.507 gdb< detach
+# 04:16:12.509 gdb< quit
+# 04:16:12.514 gdb ended
+# 04:16:15.573 listening: :3334 :4445 
+# 04:16:15.576 server alive after disconnect: yes
+# 04:16:15.579 second connection to :3333 without restarting the server
+# 04:16:28.300 gdb2 exit 1
+# 04:16:28.976 listening: :3334 :4445 
+# 04:16:28.100 interrupt the server (SIGINT to its process group), wait up to 15 s
+# 04:16:43.203 server still running 15 s after SIGINT: SIGTERM
+# 04:16:45.209 server alive: no
+# 04:16:45.264 listening: 
+# 04:16:45.268 server: west debugserver -d build/app-frdm-stream-vcom -r pyocd --no-rebuild
+# 04:16:45.779 server pid 3678793: pyOCD GDB server running on port 3333
+# 04:16:45.839 listening: 
+# 04:16:45.851 gdb: arm-zephyr-eabi-gdb build/app-frdm-stream-vcom/zephyr/zephyr.elf -ex 'target remote :3333' (commands on stdin) -> 11b-gdb3.log
+# 04:16:47.492 gwait ok: Remote debugging|0x[0-9a-f]+ in 
+# 04:16:47.495 gdb< print wire
+# 04:16:47.497 gdb< print 'producer_stream.c'::rx_ovr
+# 04:16:47.501 gdb< continue
+# 04:16:51.506 SIGINT to gdb 3678956
+# 04:16:51.715 gwait ok: SIGINT
+# 04:16:51.718 gdb< print wire
+# 04:16:51.720 gdb< print 'producer_stream.c'::rx_ovr
+# 04:16:51.722 gdb< detach
+# 04:16:51.725 gdb< quit
+# 04:16:51.730 gdb ended
+# 04:16:53.787 listening: :3334 :4445 
+# 04:16:53.790 server stop (SIGINT to group 3678793)
+# 04:17:08.879 server needed SIGTERM
+# 04:17:08.939 listening: 
+# 04:17:13.947 part b end
