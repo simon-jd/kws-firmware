@@ -15,9 +15,9 @@ Conventions:
   `scripts/board-test.sh` and the Zephyr `west` runners for this board (`pyocd`, `linkserver`, `jlink`). Each
   section says which of them were run on an FRDM-MCXN947 for this guide and what happened, with the board logs in
   `docs/results/debug-guide/` (its README lists them; like the results in section 6, read the logs after the
-  episode). The ones not run need what the build host did not have: the USB1 data cable with the udev rule that
-  `scripts/board-detect.sh` prints for the CDC stream port, or NXP LinkServer. pyOCD is in the repository's
-  `.venv`; NXP LinkServer is a separate install from NXP.
+  episode). The ones not run need what the build host did not have: the udev rule that `scripts/board-detect.sh`
+  prints for the CDC stream port on the USB1 connector (the cable is connected and the port enumerates), or NXP
+  LinkServer. pyOCD is in the repository's `.venv`; NXP LinkServer is a separate install from NXP.
 - **(QEMU)** marks a command exercised on the QEMU build (`mps2/an521/cpu0`, `qemu-m33` and `qemu-m33-stream`).
   Use the board for timing measurements. Unmarked commands run on the
   build host alone (building, the host checks on a saved log).
@@ -262,7 +262,7 @@ bash scripts/board-test.sh m1 -m m1 --stream-transport vcom -k test_stream_2x
 
 The `--stream-transport vcom` run passed on the board, and its log has the `2x: sent` note and the final S line
 (`docs/results/debug-guide/07h-board-test-m1.log`, `07h-test_stream_2x.log`). The CDC run (the line without
-`--stream-transport`) and the `--sent` check of a CDC log were not run: no data cable and udev rule.
+`--stream-transport`) and the `--sent` check of a CDC log were not run: no udev rule for the CDC port.
 
 On QEMU, start the stream image in terminal 1. In terminal 2, use the pty named in
 `char device redirected to /dev/pts/<n> (label hostS0)`. Run `. scripts/env.sh` in both terminals.
@@ -484,7 +484,7 @@ and `continue` booted it (`10b-west-debug.log`, `10b-console.log`). The separate
 well; see the reconnect paragraph below.
 
 **Board streamed clip over USB CDC (`frdm-stream`).** Choose one method for the CDC image flashed in section 2.
-These were not run on the board for this guide (no data cable and udev rule for the CDC port).
+These were not run on the board for this guide (no udev rule for the CDC port).
 
 ```bash
 # (board) attach with LinkServer

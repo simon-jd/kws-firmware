@@ -675,5 +675,10 @@ no NPU build and no comparison; `test_m4_npu` skipped.
   what instrumentation exists (counters, first/last dropped seq, timestamps, `kws stats`, ring head/tail symbols to
   watch, breakpoints and watchpoints to set with pyocd gdbserver / LinkServer + `west debug`), how to decide receive vs
   queue vs inference, and how to rerun the same audio after a fix and compare accounting.
-- [ ] `docs/review/h2.md` (one page): what works, numbers, what is reused vs ours, open items.
-- [ ] `STATE: WAITING-USER`. Commit `h2: debug episode guide and review page`.
+- [x] `docs/review/h2.md` (one page): what works, numbers, what is reused vs ours, open items.
+- [x] `STATE: WAITING-USER`. Commit `h2: debug episode guide and review page`.
+
+As run: the guide's board commands were run on the FRDM-MCXN947, except the CDC stream versions (no udev rule for
+the CDC port) and the LinkServer ones (not installed); the guide says which, with the board logs in
+`docs/results/debug-guide/`. `docs/review/h2.md` links the board results and lists the open board items. The
+debugging episode itself is done by hand, outside this task.
