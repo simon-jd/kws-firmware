@@ -5,6 +5,14 @@ with M2 and the earlier M4 checkout are recomputed from the stage-timing logs.
 The image table is checked against the build's image log, and the harness
 table against each session's banner, pytest result and flash note.
 docs/results/m4/README.md must name the log files present in that directory.
+
+The opening Result paragraph, the paragraph that says the NPU side is not
+measured (its clock time is the build log's head line), and the paragraph on
+what the busy time is made of are checked the same way. The comparison's claim
+that the M2 log sent no console command between the S lines of run 20 and run
+220 is checked against that log. docs/plan.md Task 13, up to the next task,
+checks the As run paragraph and its two bullets, and that both boxes are still
+unticked.
 Nothing is built or written.
 """
 
@@ -14,6 +22,7 @@ import ast
 import re
 import sys
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 import pytest
@@ -28,6 +37,7 @@ from kwshost.stages import stage_breakdown  # noqa: E402
 from stagecheck import report_bytes  # noqa: E402
 
 PAGE = ROOT / "docs" / "results" / "m4.md"
+PLAN = ROOT / "docs" / "plan.md"
 M4 = ROOT / "docs" / "results" / "m4"
 README = M4 / "README.md"
 RESULT = M4 / "2026-12-03T224313Z-test_cpu_stage_timing.log"
@@ -620,17 +630,26 @@ def image_facts(text: str) -> dict:
 
 
 def build_facts(text: str) -> dict:
-    head = re.findall(r"^# \S+ head=([0-9a-f]+) dirty=(\d+)\s*$", text, re.M)
+    head = re.findall(r"^# (\S+) head=([0-9a-f]+) dirty=(\d+)\s*$", text, re.M)
     after = re.findall(r"^# dirty after:\s*(\d+)\s*$", text, re.M)
     neutron = [line for line in text.splitlines() if "command -v neutron-converter:" in line]
     if len(head) != 1 or len(after) != 1 or len(neutron) != 1:
         raise AssertionError(f"head {head} dirty after {after} neutron {neutron}")
     return {
-        "head": head[0][0],
-        "dirty_before": int(head[0][1]),
+        "head": head[0][1],
+        "dirty_before": int(head[0][2]),
         "dirty_after": int(after[0]),
         "neutron": neutron[0],
+        "time": head[0][0],
     }
+
+
+def build_time_phrase(stamp: str) -> str:
+    """`YYYY-MM-DDThh:mm:ssZ` from the build log, as `YYYY-MM-DD at hh:mm:ss UTC`."""
+    matched = re.fullmatch(r"(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})Z", stamp)
+    if matched is None:
+        raise AssertionError(f"build time {stamp!r}")
+    return f"{matched.group(1)} at {matched.group(2)} UTC"
 
 
 def check_image(page: str) -> None:
@@ -726,6 +745,293 @@ def check_readme() -> None:
             raise AssertionError(f"{path.name} contains /home/")
 
 
+# The plan quotes this many leading characters of a banner git hash.
+_SHORT_GIT = 7
+_COUNT_WORD = (
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "ten",
+)
+
+
+@lru_cache(maxsize=None)
+def _load_path(name: str) -> Capture:
+    return load(Path(name))
+
+
+def _count_word(n: int) -> str:
+    if n < 0 or n >= len(_COUNT_WORD):
+        raise AssertionError(f"no word for {n}")
+    return _COUNT_WORD[n]
+
+
+def _short_git(git: str) -> str:
+    if re.fullmatch(rf"[0-9a-f]{{{_SHORT_GIT},}}", git) is None:
+        raise AssertionError(f"banner git {git!r}")
+    return git[:_SHORT_GIT]
+
+
+def _whole_pct(breakdown: dict) -> str:
+    """Busy share rounded to a whole percent. The ratio is the one busy_pct uses."""
+    return str(round(100 * breakdown["busy_us"] / breakdown["up_us"]))
+
+
+def _ms(us: float) -> str:
+    return one_dec(us / 1000)
+
+
+def _file_stamp(path: Path) -> str:
+    found = re.search(r"(\d{4}-\d{2}-\d{2})T(\d{2})(\d{2})(\d{2})Z", path.name)
+    if found is None:
+        raise AssertionError(path.name)
+    return stamp_of(*found.groups())
+
+
+def task_section(text: str, number: int) -> str:
+    marker = f"### Task {number}:"
+    lines = text.splitlines()
+    hits = [index for index, line in enumerate(lines) if line.startswith(marker)]
+    if len(hits) != 1:
+        raise AssertionError(f"{marker}: {len(hits)}")
+    start = hits[0]
+    end = next(
+        (index for index in range(start + 1, len(lines)) if lines[index].startswith("### ")),
+        len(lines),
+    )
+    return "\n".join(lines[start:end])
+
+
+def _sessions() -> dict:
+    """Timing logs grouped into the result checkout and the one earlier checkout."""
+    logs = sorted(M4.glob("*-test_cpu_stage_timing.log"))
+    loaded = [(path, _load_path(str(path))) for path in logs]
+    result_git = _load_path(str(RESULT)).git
+    same = [(path, cap) for path, cap in loaded if cap.git == result_git]
+    others = [(path, cap) for path, cap in loaded if cap.git != result_git]
+    gits = {cap.git for _path, cap in others}
+    if not same or len(gits) != 1:
+        raise AssertionError(f"{len(same)} on {result_git}, other gits {sorted(gits)}")
+    if max(_file_stamp(path) for path, _cap in others) >= min(_file_stamp(path) for path, _cap in same):
+        raise AssertionError("the other checkout is not earlier than the result checkout")
+    return {
+        "n": len(loaded),
+        "n_result": len(same),
+        "n_other": len(others),
+        "result_git": result_git,
+        "other_git": gits.pop(),
+    }
+
+
+def _session_phrase(info: dict) -> str:
+    return (
+        f"{_count_word(info['n'])} sessions "
+        f"({_count_word(info['n_result'])} on `{_short_git(info['result_git'])}`, "
+        f"{_count_word(info['n_other'])} earlier on `{_short_git(info['other_git'])}`)"
+    )
+
+
+def _request_lines(text: str) -> list[tuple[str, str]]:
+    """Lines whose text after the timestamp starts with '> '.
+
+    A command the harness sent is '# <time> > <command>'. The same words on a
+    device line are '<time> > <command>'.
+    """
+    found = []
+    for raw in text.splitlines():
+        body = raw[2:] if raw.startswith("# ") else raw
+        matched = _TS.match(body)
+        if matched is not None and matched.group(2).startswith("> "):
+            found.append((matched.group(1), matched.group(2)))
+    return found
+
+
+def _commands_between(text: str, s0_ts: str, s1_ts: str) -> list[str]:
+    if not s0_ts < s1_ts:
+        raise AssertionError(f"S times {s0_ts} .. {s1_ts}")
+    return [f"{stamp} {body}" for stamp, body in _request_lines(text) if s0_ts < stamp < s1_ts]
+
+
+def check_result_summary(page: str) -> None:
+    cap = _load_path(str(RESULT))
+    second = _load_path(str(SECOND))
+    build = build_facts(read_text(BUILD))
+    if build["dirty_before"] != 0 or build["dirty_after"] != 0:
+        raise AssertionError(f"dirty {build['dirty_before']} then {build['dirty_after']}")
+    if not build["head"].startswith(cap.git):
+        raise AssertionError(f"head {build['head']} banner {cap.git}")
+    if second.git != cap.git:
+        raise AssertionError(f"second git {second.git} result {cap.git}")
+    if second.texts != cap.texts:
+        raise AssertionError("second session R lines differ from the result session")
+    for key in ("up_us", "fe_us", "inf_us", "rest_us"):
+        if second.breakdown[key] != cap.breakdown[key]:
+            raise AssertionError(f"{key}: result {cap.breakdown[key]} second {second.breakdown[key]}")
+    diff = second.breakdown["rep_us"] - cap.breakdown["rep_us"]
+    if diff == 0:
+        raise AssertionError("report thread time did not differ")
+    per_window = one_dec(abs(diff) / second.breakdown["windows"])
+    breakdown = cap.breakdown
+    misses = sum(record["miss"] for record in cap.recs)
+    if misses != 0:
+        raise AssertionError(f"{misses} deadlines missed")
+    labels = cap.labels
+    if labels.mismatches or labels.matches != labels.windows or labels.windows != breakdown["windows"]:
+        raise AssertionError(f"labels {labels.matches} of {labels.windows}, windows {breakdown['windows']}")
+    text = paragraph(page, "**Result.**")
+    must(text, f"clean checkout of `{cap.git}`", "checkout")
+    must(text, f"over {breakdown['windows']} consecutive windows", "windows")
+    must(text, f"the CPU was busy {busy_pct(breakdown)} %", "busy")
+    must(text, f"inference {per(breakdown, 'inf')} {MICRO}s", "inference")
+    must(text, f"the report thread printing {per(breakdown, 'rep')} {MICRO}s", "report")
+    must(text, f"the front end {per(breakdown, 'fe')} {MICRO}s", "front end")
+    must(text, f"everything else {per(breakdown, 'rest')} {MICRO}s", "rest")
+    must(text, f"{commas(cap.lat_min)} to {commas(cap.stats['lat_max_us'])} {MICRO}s", "latency")
+    must(text, f"(P50 {commas(cap.stats['lat_p50_us'])} {MICRO}s)", "P50")
+    must(text, "no deadline was missed", "deadline")
+    must(text, f"all {labels.matches} labels match", "labels")
+    must(text, "same R lines", "R lines")
+    must(text, "differed only in the report thread's time", "report thread")
+    must(text, f"({per_window} {MICRO}s per window)", "report difference")
+
+
+def check_npu_unmeasured(page: str) -> None:
+    build = build_facts(read_text(BUILD))
+    if "<none>" not in build["neutron"]:
+        raise AssertionError(build["neutron"])
+    text = paragraph(page, "**The NPU side is not measured.**")
+    must(text, "found nothing", "neutron missing")
+    must(text, build_time_phrase(build["time"]), "build time")
+    must(text, BUILD.name, "build log")
+
+
+def check_busy_makeup(page: str) -> None:
+    m2 = _load_path(str(M2_LOG))
+    result = _load_path(str(RESULT))
+    per_window = result.breakdown["per_window_us"]
+    stride_ms = round(result.breakdown["up_us"] / result.breakdown["windows"] / 1000)
+    text = paragraph(page, "M2 left open")
+    must(text, f"what the {_whole_pct(m2.breakdown)} % busy time", "M2 busy share")
+    must(text, f"about {_ms(per_window['inf'])} ms of every {stride_ms} ms", "inference")
+    must(text, f"about {_ms(per_window['rep'])} ms", "report")
+    must(text, f"(ratio {result.ratio})", "uart ratio")
+    must(text, f"The front end is {_ms(per_window['fe'])} ms", "front end")
+    must(text, f"the rest {_ms(per_window['rest'])} ms", "rest")
+
+
+def check_m2_quiet(page: str, log_text: str | None = None) -> None:
+    text = read_text(M2_LOG) if log_text is None else log_text
+    # Same S0/S1 cut as the other checks. No S line for that run fails here.
+    cap = parse_console(text, session_clock(M2_LOG))
+    commands = _commands_between(text, cap.s0_ts, cap.s1_ts)
+    if commands:
+        raise AssertionError(f"console command in the {RUN0}..{RUN1} range: {commands[0]}")
+    intro = paragraph(
+        section(page, "Against M2 and the earlier M4 session"),
+        f"The same {cap.breakdown['windows']} windows",
+    )
+    rel = M2_LOG.relative_to(ROOT).as_posix()
+    must(intro, f"the S lines of `run={RUN0}` and `run={RUN1}`", "window range")
+    must(intro, f"`{rel}`", "M2 log")
+    must(intro, "which sent no console command in this range", "no console command")
+
+
+def check_task13(plan: str) -> None:
+    m2 = _load_path(str(M2_LOG))
+    early = _load_path(str(EARLY))
+    result = _load_path(str(RESULT))
+    if m2.texts != early.texts:
+        raise AssertionError("M2 and the earlier M4 R lines differ")
+    for key in ("fe_us", "inf_us", "rest_us"):
+        if m2.breakdown[key] != early.breakdown[key]:
+            raise AssertionError(f"{key}: M2 {m2.breakdown[key]} early {early.breakdown[key]}")
+    if m2.breakdown["rep_us"] == early.breakdown["rep_us"]:
+        raise AssertionError("report thread time is the same")
+    if len(early.lat) != len(result.lat):
+        raise AssertionError(f"latency windows {len(early.lat)} and {len(result.lat)}")
+    body = task_section(plan, 13)
+    boxes = [line for line in body.splitlines() if re.match(r"- \[[ xX]\] ", line)]
+    if len(boxes) != 2 or any(not line.startswith("- [ ]") for line in boxes):
+        raise AssertionError(f"Task 13 boxes are not both unticked: {boxes}")
+    if not any("neutron-converter" in line for line in boxes):
+        raise AssertionError("no box for converting the model")
+    if not any("CPU" in line and "NPU" in line for line in boxes):
+        raise AssertionError("no box for the CPU-vs-NPU comparison")
+    build_text = read_text(BUILD)
+    build = build_facts(build_text)
+    if "<none>" not in build["neutron"]:
+        raise AssertionError(build["neutron"])
+    if "build frdm-mcuboot OK" not in build_text:
+        raise AssertionError("build log did not build frdm-mcuboot")
+    for path in sorted(M4.glob("*-test_cpu_stage_timing.log")):
+        board = path.with_name(path.name.replace("test_cpu_stage_timing", "board-test-m4"))
+        board_text = read_text(board)
+        if "1 passed, 1 skipped" not in board_text or "test_m4_npu" not in board_text:
+            raise AssertionError(f"{board.name} is not a skipped NPU comparison")
+    if "CONFIG_KWS_INPUT_TIMER=y" not in image_facts(read_text(IMAGE))["options"]:
+        raise AssertionError("timer input is not in the image")
+    mhz = result.banner["clk"] // 1_000_000
+    if result.banner["clk"] != mhz * 1_000_000:
+        raise AssertionError(f"clk {result.banner['clk']}")
+    misses = sum(record["miss"] for record in result.recs)
+    if misses != 0:
+        raise AssertionError(f"{misses} misses")
+    labels = result.labels
+    if labels.mismatches or labels.matches != labels.windows or labels.windows != result.breakdown["windows"]:
+        raise AssertionError(f"labels {labels.matches} of {labels.windows}")
+    info = _sessions()
+    breakdown = result.breakdown
+    fe_delta = breakdown["per_window_us"]["fe"] - early.breakdown["per_window_us"]["fe"]
+    amount, word = us_change(fe_delta).split(f" {MICRO}s ")
+    lat_delta = [later - earlier for earlier, later in zip(early.lat, result.lat)]
+    text = paragraph(body, "As run")
+    must(text, f"checkout `{_short_git(result.git)}`", "checkout")
+    must(text, "`frdm-mcuboot`", "target")
+    must(text, "timer input", "timer input")
+    must(text, f"{mhz} MHz", "clock")
+    must(text, "Neither box is ticked", "boxes")
+    must(text, "no converted model", "converted model")
+    must(text, "no comparison", "comparison")
+    must(text, "`test_m4_npu` skipped", "npu skip")
+    must(text, _session_phrase(info), "sessions")
+    must(text, f"{breakdown['windows']} windows after {RUN0} warm-up results", "windows")
+    must(text, f"CPU busy {busy_pct(breakdown)} %", "busy")
+    must(text, f"inference {per(breakdown, 'inf')} {MICRO}s", "inference")
+    must(text, f"report printing {per(breakdown, 'rep')} {MICRO}s", "report")
+    must(text, f"({result.ratio} of the UART line time at {BAUD} Bd)", "uart ratio")
+    must(text, f"front end {per(breakdown, 'fe')} {MICRO}s", "front end")
+    must(text, f"rest {per(breakdown, 'rest')} {MICRO}s", "rest")
+    must(
+        text,
+        (
+            f"P50 {commas(result.stats['lat_p50_us'])} / "
+            f"P99 {commas(result.stats['lat_p99_us'])} / "
+            f"max {commas(result.stats['lat_max_us'])} {MICRO}s"
+        ),
+        "latency",
+    )
+    must(text, "no miss", "no miss")
+    must(text, f"{labels.matches} of {labels.windows} labels match", "labels")
+    must(text, f"M2's run (`{_short_git(m2.git)}`)", "M2 checkout")
+    must(
+        text,
+        (
+            f"`{_short_git(early.git)}` gives the same R lines and stage times "
+            "except the report thread"
+        ),
+        "earlier checkout",
+    )
+    must(text, f"the front end {amount} {MICRO}s per window {word}", "front end change")
+    must(text, f"last frame to result {span(lat_delta)} per window", "latency change")
+
+
 def _edit(page: str, old: str, new: str) -> str:
     if page.count(old) != 1:
         raise AssertionError(f"{old!r} appears {page.count(old)} times")
@@ -796,3 +1102,270 @@ def test_a_note_quoting_an_s_line_does_not_move_the_window():
     assert cut.s0_ts == real.s0_ts
     assert cut.s1_ts == real.s1_ts
     assert cut.texts == real.texts
+
+
+def test_result_summary_matches_the_opening():
+    check_result_summary(PAGE.read_text(encoding="utf-8"))
+
+
+def test_npu_paragraph_matches_the_build_log():
+    check_npu_unmeasured(PAGE.read_text(encoding="utf-8"))
+
+
+def test_busy_makeup_matches_the_logs():
+    check_busy_makeup(PAGE.read_text(encoding="utf-8"))
+
+
+def test_m2_sent_no_console_command():
+    check_m2_quiet(PAGE.read_text(encoding="utf-8"))
+
+
+def test_task13_as_run_matches_the_logs():
+    check_task13(PLAN.read_text(encoding="utf-8"))
+
+
+def _result_summary_edit(case: str) -> tuple[str, str]:
+    cap = _load_path(str(RESULT))
+    second = _load_path(str(SECOND))
+    breakdown = cap.breakdown
+    diff = one_dec(abs(second.breakdown["rep_us"] - breakdown["rep_us"]) / second.breakdown["windows"])
+    edits = {
+        "busy": (f"the CPU was busy {busy_pct(breakdown)} %", "the CPU was busy 0.00 %"),
+        "inference": (f"inference {per(breakdown, 'inf')} {MICRO}s", f"inference 0.0 {MICRO}s"),
+        "report": (
+            f"the report thread printing {per(breakdown, 'rep')} {MICRO}s",
+            f"the report thread printing 0.0 {MICRO}s",
+        ),
+        "front end": (f"the front end {per(breakdown, 'fe')} {MICRO}s", f"the front end 0.0 {MICRO}s"),
+        "rest": (f"everything else {per(breakdown, 'rest')} {MICRO}s", f"everything else 0.0 {MICRO}s"),
+        "latency": (
+            f"{commas(cap.lat_min)} to {commas(cap.stats['lat_max_us'])} {MICRO}s",
+            f"0 to {commas(cap.stats['lat_max_us'])} {MICRO}s",
+        ),
+        "p50": (
+            f"(P50 {commas(cap.stats['lat_p50_us'])} {MICRO}s)",
+            f"(P50 0 {MICRO}s)",
+        ),
+        "rep diff": (f"time ({diff} {MICRO}s per window)", f"time (0.0 {MICRO}s per window)"),
+        "labels": (f"all {cap.labels.matches} labels match", "all 0 labels match"),
+        "windows": (
+            f"over {breakdown['windows']} consecutive windows",
+            "over 0 consecutive windows",
+        ),
+        "checkout": (f"On a clean checkout of `{cap.git}`", "On a clean checkout of `000000000000`"),
+        "deadline": ("deadline was missed", "deadline was kept"),
+    }
+    if case not in edits:
+        raise AssertionError(case)
+    return edits[case]
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "busy",
+        "inference",
+        "report",
+        "front end",
+        "rest",
+        "latency",
+        "p50",
+        "rep diff",
+        "labels",
+        "windows",
+        "checkout",
+        "deadline",
+    ],
+)
+def test_changed_result_summary_is_caught(case):
+    page = PAGE.read_text(encoding="utf-8")
+    check_result_summary(page)
+    old, new = _result_summary_edit(case)
+    changed = _edit(page, old, new)
+    with pytest.raises(AssertionError):
+        check_result_summary(changed)
+
+
+def _npu_edit(case: str) -> tuple[str, str]:
+    phrase = build_time_phrase(build_facts(read_text(BUILD))["time"])
+    edits = {
+        "time": (phrase, "1999-01-01 at 00:00:00 UTC"),
+        "build log": (f"{phrase}\n(`{BUILD.name}`)", f"{phrase}\n(`19990101T000000Z-build.log`)"),
+    }
+    if case not in edits:
+        raise AssertionError(case)
+    return edits[case]
+
+
+@pytest.mark.parametrize("case", ["time", "build log"])
+def test_changed_npu_paragraph_is_caught(case):
+    page = PAGE.read_text(encoding="utf-8")
+    check_npu_unmeasured(page)
+    old, new = _npu_edit(case)
+    changed = _edit(page, old, new)
+    with pytest.raises(AssertionError):
+        check_npu_unmeasured(changed)
+
+
+def _busy_makeup_edit(case: str) -> tuple[str, str]:
+    m2 = _load_path(str(M2_LOG))
+    result = _load_path(str(RESULT))
+    per_window = result.breakdown["per_window_us"]
+    edits = {
+        "71": (f"what the {_whole_pct(m2.breakdown)} % busy", "what the 0 % busy"),
+        "57.8": (f"about {_ms(per_window['inf'])} ms", "about 0.0 ms"),
+        "10.6": (f"about {_ms(per_window['rep'])} ms", "about 0.0 ms"),
+        "0.968": (f"(ratio {result.ratio})", "(ratio 0.000)"),
+        "2.4": (f"The front end is {_ms(per_window['fe'])} ms", "The front end is 0.0 ms"),
+        "0.1": (f"the rest {_ms(per_window['rest'])} ms", "the rest 0.0 ms"),
+    }
+    if case not in edits:
+        raise AssertionError(case)
+    return edits[case]
+
+
+@pytest.mark.parametrize("case", ["71", "57.8", "10.6", "0.968", "2.4", "0.1"])
+def test_changed_busy_makeup_is_caught(case):
+    page = PAGE.read_text(encoding="utf-8")
+    check_busy_makeup(page)
+    old, new = _busy_makeup_edit(case)
+    changed = _edit(page, old, new)
+    with pytest.raises(AssertionError):
+        check_busy_makeup(changed)
+
+
+def _shift_ms(stamp: str, delta_ms: int) -> str:
+    hour, minute, rest = stamp.split(":")
+    second, frac = rest.split(".")
+    total = ((int(hour) * 60 + int(minute)) * 60 + int(second)) * 1000 + int(frac) + delta_ms
+    if total < 0 or total >= 24 * 60 * 60 * 1000:
+        raise AssertionError(f"{stamp} + {delta_ms} ms leaves the day")
+    total, frac = divmod(total, 1000)
+    total, second = divmod(total, 60)
+    hour, minute = divmod(total, 60)
+    return f"{hour:02d}:{minute:02d}:{second:02d}.{frac:03d}"
+
+
+def _with_request_in_range(text: str) -> str:
+    cap = parse_console(text, session_clock(M2_LOG))
+    when = _shift_ms(cap.s0_ts, 1000)
+    if not cap.s0_ts < when < cap.s1_ts:
+        raise AssertionError(f"{when} not between {cap.s0_ts} and {cap.s1_ts}")
+    lines = text.splitlines(keepends=True)
+    for index, line in enumerate(lines):
+        if (
+            line.startswith(f"{cap.s0_ts} ")
+            and f"run={RUN0}" in line
+            and "KWS S " in line
+            and line[0].isdigit()
+        ):
+            lines.insert(index + 1, f"{when} > kws stats\n")
+            return "".join(lines)
+    raise AssertionError("S0 line not found")
+
+
+def test_m2_console_command_in_the_range_is_caught():
+    page = PAGE.read_text(encoding="utf-8")
+    log = read_text(M2_LOG)
+    check_m2_quiet(page, log)
+    forged = _with_request_in_range(log)
+    with pytest.raises(AssertionError, match="kws stats"):
+        check_m2_quiet(page, forged)
+
+
+def test_m2_check_fails_without_the_window_s_lines():
+    page = PAGE.read_text(encoding="utf-8")
+    with pytest.raises(AssertionError, match=rf"run={RUN0}"):
+        check_m2_quiet(page, "18:20:45.000 hello\n")
+
+
+def _task13_edit(case: str) -> tuple[str, str]:
+    m2 = _load_path(str(M2_LOG))
+    early = _load_path(str(EARLY))
+    result = _load_path(str(RESULT))
+    info = _sessions()
+    breakdown = result.breakdown
+    fe_delta = breakdown["per_window_us"]["fe"] - early.breakdown["per_window_us"]["fe"]
+    amount, word = us_change(fe_delta).split(f" {MICRO}s ")
+    lat_delta = [later - earlier for earlier, later in zip(early.lat, result.lat)]
+    percentiles = (
+        f"P50 {commas(result.stats['lat_p50_us'])} / "
+        f"P99 {commas(result.stats['lat_p99_us'])} / "
+        f"max {commas(result.stats['lat_max_us'])} {MICRO}s"
+    )
+    edits = {
+        "busy": (f"CPU busy {busy_pct(breakdown)} %", "CPU busy 0.00 %"),
+        "inference": (f"inference {per(breakdown, 'inf')} {MICRO}s", f"inference 0.0 {MICRO}s"),
+        "report": (f"report printing {per(breakdown, 'rep')} {MICRO}s", f"report printing 0.0 {MICRO}s"),
+        "ratio": (f"({result.ratio} of the UART", "(0.000 of the UART"),
+        "front end": (f"front end {per(breakdown, 'fe')} {MICRO}s", f"front end 0.0 {MICRO}s"),
+        "rest": (f"rest {per(breakdown, 'rest')} {MICRO}s", f"rest 0.0 {MICRO}s"),
+        "p50": (percentiles, percentiles.replace(f"P50 {commas(result.stats['lat_p50_us'])}", "P50 0", 1)),
+        "39.1": (
+            f"the front end {amount} {MICRO}s per window {word}",
+            f"the front end 0.0 {MICRO}s per window {word}",
+        ),
+        "1 to 4": (
+            f"last frame to result {span(lat_delta)} per window",
+            f"last frame to result 9 to 9 {MICRO}s lower per window",
+        ),
+        "three sessions": (
+            f"passed in each of {_count_word(info['n'])} sessions",
+            "passed in each of nine sessions",
+        ),
+        "two on": (
+            f"{_count_word(info['n_result'])} on `{_short_git(info['result_git'])}`",
+            f"nine on `{_short_git(info['result_git'])}`",
+        ),
+        "earlier": (
+            f"earlier on `{_short_git(info['other_git'])}`",
+            "earlier on `0000000`",
+        ),
+        "checkout": (f"checkout `{_short_git(result.git)}`", "checkout `0000000`"),
+        "m2": (f"M2's run (`{_short_git(m2.git)}`)", "M2's run (`0000000`)"),
+        "windows": (
+            f"{breakdown['windows']} windows after {RUN0} warm-up results",
+            "0 windows after 0 warm-up results",
+        ),
+        "labels": (
+            f"{result.labels.matches} of {result.labels.windows} labels match",
+            "0 of 0 labels match",
+        ),
+        "checkbox": ("- [ ] Convert the INT8 model", "- [x] Convert the INT8 model"),
+        "checkbox comparison": ("- [ ] Same clip on CPU and NPU", "- [x] Same clip on CPU and NPU"),
+    }
+    if case not in edits:
+        raise AssertionError(case)
+    return edits[case]
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "busy",
+        "inference",
+        "report",
+        "ratio",
+        "front end",
+        "rest",
+        "p50",
+        "39.1",
+        "1 to 4",
+        "three sessions",
+        "two on",
+        "earlier",
+        "checkout",
+        "m2",
+        "windows",
+        "labels",
+        "checkbox",
+        "checkbox comparison",
+    ],
+)
+def test_changed_task13_is_caught(case):
+    plan = PLAN.read_text(encoding="utf-8")
+    check_task13(plan)
+    old, new = _task13_edit(case)
+    changed = _edit(plan, old, new)
+    with pytest.raises(AssertionError):
+        check_task13(changed)
