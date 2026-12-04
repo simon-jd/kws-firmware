@@ -519,7 +519,10 @@ As built:
 - [x] Flash hello_world; then tflm_neutron sample (record its output and inference time); MCUboot sample.
 - [x] Flash MCUboot + app (signed) + `audio` partition once; then **cold boot without the host loading anything**
   (power-cycle via `pyocd reset` is not enough: also ask the probe to reset with no flash and read the banner; record
-  that the banner reports the expected version). Note whether a true unplug was done (done by hand).
+  that the banner reports the expected version). Note whether a true unplug was done (done by hand). Ticked for
+  the start from flash after probe resets; the start after a physical power cycle is the next box.
+- [ ] Cold start after a physical power cycle (unplug and replug by hand, then `board-test.sh m0-power -m m0
+  --attach`); needs a person at the board.
 - [ ] USB CDC ACM: does the board enumerate as CDC ACM with `usbd`? Measure host→board throughput with
   `kwshost throughput`; if < 64,000 B/s or not working, test MCU-Link VCOM at increasing baud and record the result.
 - [x] Write `docs/results/m0.md` (conclusions, layout as flashed). Commit `h2: milestone 0 on board`.
@@ -555,6 +558,8 @@ As run (details and logs in `docs/results/m1.md`):
 - Path 2 went over the MCU-Link VCOM at 921600 Bd (`frdm-stream-vcom`, no shell), because the USB1 connector for CDC
   ACM was not cabled then: `board-test.sh m1 -m m1 --stream-transport vcom`. With no `kws stats`, the harness takes the
   final S line from the periodic ones (it continues the stream with exactly the frames that bring the next one).
+  Path 2 over CDC ACM, the default transport, is still to run: USB1 is cabled since 2026-12-03, and the run waits for
+  the udev rule that lets the host user open the port (`docs/review/h2.md`, remaining board work).
 - The first harness run failed path 2: the stream UART ISR woke the decoder thread for every byte, which on the VCOM's
   LPUART (one interrupt per byte) took most of the CPU (1x: 1,614 deadline misses, 8 ring drops, 864 report lines
   lost in 10 min). The ISR now wakes it on a frame delimiter or a half-full byte ring; after that 1x had no drop, no
@@ -632,7 +637,8 @@ As built:
   the probe. That row also notes `reset_call_s=<host s>`, the length of the reset call: minus it, the times are
   lower bounds.
 
-As run (details and logs in `docs/results/m3.md`; checkout `de558c5`, the three images built from it):
+As run (details and logs in `docs/results/m3.md`; checkout `de558c5`, the three images built from it; `de558c5` is a
+work-branch commit, `dce5e72` on main, whose firmware differs from it only in two comments):
 - `bash scripts/board-test.sh m3 -m m3`: 5 of 5 passed in one session (2026-12-03). 0.1.1 booted in test mode,
   passed the self-test and confirmed itself, and stayed confirmed after a probe reset; the faulty 0.1.2 failed its
   self-test (`act=reboot`) and MCUboot went back to 0.1.1, confirmed. Recovery times per reboot are in the results.

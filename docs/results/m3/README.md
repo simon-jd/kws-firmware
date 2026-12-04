@@ -10,7 +10,12 @@ terminal control sequences, the NULs at reset and trailing padding.
 | `2026-12-03T195915Z-smp-state.log` | `smp.sh state` before any flashing on 2026-12-03 (VCOM `USEC_INITIALIZED` on its second line) |
 | `2026-12-03T200227Z-board-test-m3.log`, `2026-12-03T200227Z-test_*.log` | `board-test.sh m3 -m m3` at `4760bd5f104b`: pytest output and one log per test |
 | `2026-12-03T202115Z-board-test-m3-swap.log`, `2026-12-03T202115Z-test_reset_during_swap.log` | `board-test.sh m3-swap -m m3 -k test_reset_during_swap` at `4760bd5f104b` |
+| `2026-12-03T205326Z-build.log` | `scripts/build.sh` for `frdm-mcuboot`, `frdm-mcuboot-next` and `frdm-mcuboot-fault` at `de558c5c875e`, with the checkout's git status before and after |
+| `2026-12-03T205326Z-images.log` | SHA-256 of the three `zephyr.signed.bin` and the revision string found in each |
 | `2026-12-03T213239Z-board-test-m3.log`, `2026-12-03T213239Z-test_*.log` | `board-test.sh m3 -m m3` at `de558c5c875e`: the session the results come from |
+
+`4760bd5f104b` and `de558c5c875e` are work-branch commits that are not in main's history; on main both are `dce5e72`
+(`../m3.md`, under the session table).
 
 ## The one change: absolute paths
 
