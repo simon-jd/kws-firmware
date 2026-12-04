@@ -1,0 +1,13 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: <home>
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 26 items / 24 deselected / 2 selected
+
+tests/board/test_m4_cpu.py .                                             [ 50%]
+tests/board/test_m4_npu.py s                                             [100%]
+
+=========================== short test summary info ============================
+SKIPPED [1] tests/board/test_m4_npu.py:28: no NPU build (--npu-build-dir): none until the model is converted with neutron-converter (Task 13)
+================= 1 passed, 1 skipped, 24 deselected in 50.18s =================

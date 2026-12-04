@@ -1,0 +1,9 @@
+3670ee462c0417e451364e43e49da895f26d96a083674af9dfae8889ae885b15  build/app-frdm-mcuboot/app/zephyr/zephyr.signed.bin
+fcbc3ba1595bdbeee4661b07eee9316c5871039587ed26987d0901b43aaf9dca  build/app-frdm-mcuboot/app/zephyr/zephyr.bin
+revision strings in zephyr.bin:
+9ef9c69ff5c6
+CONFIG_KWS_INPUT_TIMER=y
+CONFIG_KWS_RING_SLOTS=32
+CONFIG_KWS_STAGE_TIMING=y
+CONFIG_KWS_FLASH_CACHE_RESTORE=y
+CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC=150000000

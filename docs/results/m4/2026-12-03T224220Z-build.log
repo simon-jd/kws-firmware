@@ -1,0 +1,6 @@
+# 2026-12-03T22:42:20Z head=9ef9c69ff5c6de5f7250a481ec9b572458b069b2 dirty=0
+# command -v neutron-converter: <none> rc=1
+build frdm-mcuboot OK (build/logs/build-frdm-mcuboot.log)
+build frdm-mcuboot exit 0 (48 s)
+# dirty after: 0
+# end 2026-12-03T22:43:08Z rc=0

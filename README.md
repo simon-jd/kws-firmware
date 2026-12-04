@@ -73,8 +73,11 @@ The design decisions, interfaces and device output formats are in the [firmware 
 
 ## NPU
 
-M4 still needs a board run to measure CPU busy time and per-stage timing under its test procedure. Comparing
-the same KWS model and clip on CPU and Neutron also requires NXP's `neutron-converter` (eIQ Toolkit, NXP login).
+On the board, M4 measured the CPU side over 200 timer-fed windows of a clean `9ef9c69` build: the CPU was busy
+70.96 % of the time, and each 100 ms window spent 57.8 ms in inference, 10.6 ms printing the result line and 2.4 ms
+in the front end. No deadline was missed. [CPU busy time and stage timing](docs/results/m4.md)
+
+Comparing the same KWS model and clip on CPU and Neutron requires NXP's `neutron-converter` (eIQ Toolkit, NXP login).
 The converter is missing on the build host, so the KWS firmware has no NPU image or measured speedup. [Milestone plan](docs/plan.md)
 
 ## Build and test

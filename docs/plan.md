@@ -658,6 +658,17 @@ As built before the board: there is no NPU build of the app. `neutron-converter`
 end-to-end latency, CPU busy time and per-stage timing from the S line (`t_up`, `t_busy`, `t_fe`, `t_inf`, `t_rep`,
 see Interfaces), with the NPU rows of `docs/results/m4.md` marked not measured.
 
+As run (details and logs in `docs/results/m4.md`; checkout `9ef9c69`, `frdm-mcuboot`, timer input, 150 MHz): the CPU
+side only. Neither box is ticked: `neutron-converter` was still not on the build host, so there is no converted model,
+no NPU build and no comparison; `test_m4_npu` skipped.
+- `bash scripts/board-test.sh m4 -m m4`: `test_cpu_stage_timing` passed in each of three sessions (two on `9ef9c69`, one
+  earlier on `e8cd4b5`). Over 200 windows after 20 warm-up results: CPU busy 70.96 %; per window, inference 57,799.9 µs,
+  report printing 10,600.3 µs (0.968 of the UART line time at 115200 Bd), front end 2,448.3 µs, rest 111.3 µs. Last
+  frame to result P50 58,450 / P99 58,461 / max 58,461 µs, no miss, 200 of 200 labels match.
+- Against the same 200 windows of M2's run (`3cc1d38`): `e8cd4b5` gives the same R lines and stage times except the
+  report thread's; `9ef9c69`, which adds the flash-cache restore, has the front end 39.1 µs per window lower and the
+  last frame to result 1 to 4 µs higher per window. The cause of each difference is not broken down.
+
 ### Task 14: User debugging episode preparation and review page [host, last]
 
 - [x] [Debugging guide](review/debug-episode-guide.md) covers how to reproduce an overload sequence gap with the same clip (commands),
