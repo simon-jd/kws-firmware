@@ -19,10 +19,14 @@ The [board results](docs/review/h2.md) also cover continuous timer and VCOM
 input, CPU inference latency, overload recovery and M3 upgrade recovery.
 M3 passed an SMP upgrade confirmed by self-test, rollback of a faulty image,
 and probe resets during an upload and an MCUboot swap. Physical power loss
-during an upgrade still needs a board operator. The USB CDC ACM port enumerates.
-Throughput and M1 measurements on that port await the host udev rule.
+during an upgrade still needs a board operator. The host now has a udev rule for
+the USB CDC ACM stream port. Tty access with the stream image, throughput and
+M1 on that port still need a board check.
 
-[M4](docs/results/m4.md) measured CPU busy time and per-stage timing over 200
-timer-fed windows. The build host now has eIQ Neutron SDK 3.3.1. Comparing
-the same KWS model on CPU and NPU still requires a converted model, the
-matching Neutron driver and firmware, and measurements on the board.
+[M4](docs/results/m4.md) compared CMSIS-NN with the Neutron backend built
+with eIQ Neutron SDK 3.3.1 on the FRDM-MCXN947. Over the same 200 timer-fed
+windows, median latency from last frame to result was 58,449 µs on the CPU
+and 4,625 µs on Neutron. CPU busy time was 70.96% and 17.15% respectively.
+The backends agreed on the top label in 195 of 200 windows. The five
+disagreements occurred at four positions in the repeating clip. Both backends
+received identical input tensors at those four positions.
