@@ -11,12 +11,12 @@ Like the earlier results named in section 6 of the guide, read them after the de
 The original guide checks used images built from commit `3243967` (banner `git=324396779995`): `bash scripts/build.sh frdm-mcuboot`, `frdm`
 and `frdm-stream-vcom` in a clean checkout. The firmware, the scripts and `tests/board/` are the same at the commit
 that adds this directory; only documents and host tests changed in between. The board was an FRDM-MCXN947 on its
-MCU-Link (CMSIS-DAP), pyOCD 0.46.1 from the repository's `.venv`. Commands were run from scripts on the build host:
+MCU-Link (CMSIS-DAP), pyOCD 0.46.1 from the repository's `.venv`. For those original checks, scripts on the build host ran the commands.
 GDB commands went in on standard input, and the `*-steps.log` files hold each command with its UTC time. Console logs
 written by that capture prefix each line with the host's UTC time; `04-run-before.log` and `07-run-before.log` are
 written by the guide's own commands (`screen`, and the 921600 Bd reader of section 3.3) and have no times.
 
-The milliseconds in the `*-steps.log` times are not reliable. They come from the build host's `date +%T.%3N`, which
+The millisecond fields in the original checks’ `*-steps.log` files are unreliable. They come from the build host's `date +%T.%3N`, which
 prints the first three digits of the nanoseconds without zero padding, so a time 0.0773 s past the second is written
 `.773`; whenever the fraction was under 0.1 s the time is off by up to almost 1 s, and a steps log can appear to go back
 in time (`07-steps.log` has `04:18:11.989` and then `04:18:11.100`). The console logs' times are correct. The figures
@@ -116,7 +116,12 @@ The `10c` files cover programming and debugging with `west debug`. The `11e` fil
 server and GDB on the same boot. In each group, the steps log pairs the GDB commands with the numbered
 values in the GDB log and records the USB1 writes after detach. The ACL log shows the effective named-user
 permissions on the resolved data tty before those writes. The console log is the separate 115200 Bd MCU-Link
-VCOM capture. The first capture setup stopped before opening VCOM because the serial library required a string
+VCOM capture. Both USB1 steps logs timestamp commands with Python's
+`datetime.now(timezone.utc).isoformat(timespec='milliseconds')`. Both console logs contain raw serial bytes
+without host timestamps. The steps logs join command arguments with spaces and omit shell quoting.
+To rerun GDB, copy the command in section 4 of the guide, including the quotes in `-ex 'target remote :3333'`.
+
+The first capture setup stopped before opening VCOM because the serial library required a string
 port name. Both debugger connections then completed without a timeout. The separate server was stopped with
 SIGINT after GDB exited. Ports 3333 and 3334 were free afterward.
 

@@ -484,7 +484,13 @@ and `continue` booted it (`10b-west-debug.log`, `10b-console.log`). The separate
 well; see the reconnect paragraph below.
 
 **Board streamed clip over USB CDC (`frdm-stream`).** Choose one method for the CDC image flashed in section 2.
-Both pyOCD methods below were exercised on CPU0. LinkServer remains untested. The USB1 sender and VCOM shell use the procedure in section 3.3.
+Both pyOCD methods below were exercised on CPU0. LinkServer remains untested. Use section 3.3 to identify the USB1 data tty
+and the separate VCOM shell. The two short checks below share one boot. Before each send, check effective
+write access on the resolved data tty. Send eight frames about 10 ms apart, each encoded with
+`kwshost.frame.encode(Frame(TYPE_AUDIO, seq, seq * 10000, [0] * SAMPLES))` (2,704 wire bytes per batch).
+Use sequence numbers 0–7 after detaching from `west debug`. Keep that boot running for the separate
+server check, then send 8–15 after detaching and stopping the server. Section 3.3's five-loop clip run
+uses a separate boot.
 
 ```bash
 # (board) attach with LinkServer
