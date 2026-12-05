@@ -77,8 +77,9 @@ On the board, M4 measured the CPU side over 200 timer-fed windows of a clean `9e
 70.96 % of the time, and each 100 ms window spent 57.8 ms in inference, 10.6 ms printing the result line and 2.4 ms
 in the front end. No deadline was missed. [CPU busy time and stage timing](docs/results/m4.md)
 
-Comparing the same KWS model and clip on CPU and Neutron requires NXP's `neutron-converter` (eIQ Toolkit, NXP login).
-The converter is missing on the build host, so the KWS firmware has no NPU image or measured speedup. [Milestone plan](docs/plan.md)
+On the same clip and weights, the signed Neutron build agreed with CMSIS-NN on 195 of 200 aligned windows.
+Median last-frame-to-result latency was 4.625 ms on Neutron and 58.449 ms on CPU. CPU busy time fell
+from 70.96% to 17.15%. [Paired board measurements and differing labels](docs/results/m4.md#paired-cpu-and-neutron-run)
 
 ## Build and test
 

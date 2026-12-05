@@ -22,6 +22,7 @@ Every tool, firmware component, model and dataset used by this repo. Each task u
 | cmsis_6 / cmsis | `1c1840af7a7e757d6e2fec3ddb0e5ce0dfcc93c8` / `512cc7e895e8491696b61f7ba8066b4a182569b8` | Zephyr v4.5.0 west.yml | 2026-11-25 |
 | hal_nxp | `a8b437ef366ff9a6f9bee3377dc189c4d2623f5b` | Zephyr v4.5.0 west.yml | 2026-11-25 |
 | Neutron blobs (MCXN, BSD-3) | libNeutronDriver.a `452b1077…c358`, libNeutronFirmware.a `ae2dd4cc…37f1` (sha256, as listed in hal_nxp module.yml) | `west blobs fetch hal_nxp -l "neutron/mcxn/.*"` | 2026-11-25 |
+| eIQ Neutron SDK (KWS NPU build) | 3.3.1+0X02c4d8fe, MCXN94x compiler, driver, firmware and headers from the same release | NXP eIQ Neutron SDK for Linux, supplied via `NEUTRON_SDK_ROOT`. [Component hashes](results/m4/runtime.log) | 2026-12-05 |
 | mbedtls / tf-psa-crypto / zcbor / picolibc / segger / mldsa-native | `c43f34b9` / `765af96a` / `9164bd18` / `01254932` / `50892fdb` / `3fc19982` | Zephyr v4.5.0 west.yml | 2026-11-25 |
 | MCUboot signing key | ECDSA P-256 dev key generated locally into `.tools/keys/kws-dev-ecdsa-p256.pem` (git-ignored); sha256 of public PEM starts `a3a7bd6d116d8a2d`; MCUboot mode swap-using-offset | `imgtool.py keygen` | 2026-11-25 |
 | Speech Commands v0.02 | `speech_commands_v0.02.tar.gz` sha256 `af14739ee7dc311471de98f5f9d2c9191b18aedfe957f4a6ff791c709868ff58`; `speech_commands_test_set_v0.02.tar.gz` sha256 `cc2a00c1147c2254e9be3fa0f779d8c17421dc349b86366567a8edfa9acd51df` (CC BY 4.0) | storage.googleapis.com/download.tensorflow.org/data/ (same objects as download.tensorflow.org) | 2026-11-25 |

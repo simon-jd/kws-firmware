@@ -1,0 +1,40 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: <home>
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 26 items / 24 deselected / 2 selected
+
+tests/board/test_m4_cpu.py .                                             [ 50%]
+tests/board/test_m4_npu.py F                                             [100%]
+
+=================================== FAILURES ===================================
+_______________________________ test_cpu_vs_npu ________________________________
+
+ctx = <conftest.Ctx object at 0x756c002686e0>
+boot = <function boot.<locals>._boot at 0x756bfffb3e20>
+expected = [{'w': '0', 'end_sample': '16000', 'end_seq': '99', 'wraps': '0', ...}, {'w': '1', 'end_sample': '17600', 'end_seq': '...00', 'end_seq': '139', 'wraps': '0', ...}, {'w': '5', 'end_sample': '24000', 'end_seq': '149', 'wraps': '0', ...}, ...]
+
+    def test_cpu_vs_npu(ctx, boot, expected):
+        if ctx.npu_build_dir is None:
+            pytest.skip("pass --npu-build-dir to compare the two images")
+        model_dir = ctx.npu_build_dir / "app/neutron_model"
+        original = (ROOT / "app/model/model.sha256").read_text().split()[0]
+        assert hashlib.sha256((model_dir / "dscnn_int8.tflite").read_bytes()).hexdigest() == original
+        compiled = hashlib.sha256((model_dir / "dscnn_mcxn94x.tflite").read_bytes()).hexdigest()
+        assert compiled[:8] != original[:8]
+        clip_id = f"{zlib.crc32((ROOT / 'app/audio/clip.bin').read_bytes()):08x}"
+        _, cpu, cpu_results, errors = _run(boot, ctx.build_dir, expected, original[:8], clip_id, ctx.target.baud)
+        assert not errors, errors
+        con, npu, npu_results, _ = _run(boot, ctx.npu_build_dir, expected, compiled[:8], clip_id, ctx.target.baud)
+        for field in ("git", "clk", "slots", "slot", "img", "fw"):
+>           assert cpu[field] == npu[field], (cpu, npu)
+E           AssertionError: ({'fw': '0.1.0', 'git': '5804e5941ec0', 'slot': 0, 'img': 'confirmed', ...}, {'fw': '0.1.0', 'git': '5804e5941ec0-dirty', 'slot': 0, 'img': 'confirmed', ...})
+E           assert '5804e5941ec0' == '5804e5941ec0-dirty'
+E
+E             - 5804e5941ec0-dirty
+E             ?             ------
+E             + 5804e5941ec0
+
+tests/board/test_m4_npu.py:45: AssertionError
+============ 1 failed, 1 passed, 24 deselected in 123.01s (0:02:03) ============

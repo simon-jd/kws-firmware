@@ -1,0 +1,4 @@
+Sat Dec  5 04:37:20 UTC 2026
+5804e5941ec045bd24d32c47ac008bddbbfdc5a9
+30a1ee5c1a332a4e37a3fb47753d1d89e1c0af7db08cd2c321e1481f8cfc2fe7  build/app-frdm-mcuboot/app/zephyr/zephyr.signed.bin
+c17a9b0a044cdb91d54a4a106410836fd5036da84861cd5c2a6a9b698d858eb0  build/app-frdm-mcuboot-npu/app/zephyr/zephyr.signed.bin

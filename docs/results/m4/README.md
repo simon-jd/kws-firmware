@@ -27,3 +27,30 @@ Absolute paths of the build host are replaced, and nothing else in the files is 
 | `2026-12-03T224433Z-test_cpu_stage_timing.log` | 0 | `d59a212536cafb543dc726ce9f12a3221926fe02f14a185707a3f0cde3863ed3` |
 | `2026-12-03T203204Z-board-test-m4.log` | 1 | `a10f428a15e8aa9ff693f984c9f641a5c6c82c89024028b83c6a907d52ae4ce4` |
 | `2026-12-03T203204Z-test_cpu_stage_timing.log` | 0 | `7940425733e7e49a71606138f970d366ab09e2442635785c2312ed36997cb4a0` |
+
+## December 5 paired builds
+
+- [Model graph](model-graph.log) lists the three operators in the converted flatbuffer and the shapes and quantization of both models. Trailing spaces were removed.
+- [Compiler output](conversion.log) records the MCXN94x conversion. The compiler's cycle estimate excludes host-side stages and runtime overhead.
+- [Runtime](runtime.log) contains the compiler version, component hashes, the two archives in the NPU link map and the branch to `neutronRunBlocking` in the ELF. The SDK directory is shown as `<sdk>`.
+- [Initial compile failure](build-error.log) quotes the two diagnostics before the SDK error-code adapter.
+- [Images](images.log) records the source revision, board, signed image and bootloader hashes, clip digest and selected build options. The host's serial-device listing was omitted.
+
+December 5 pytest transcripts show the home directory as `<home>` and trim trailing blanks. The per-test UART
+logs are byte-for-byte copies of the captures. Each timestamp names the start of a pytest invocation.
+
+The first pair used `west flash` with its default rebuild. [Before](2026-12-05T043720Z-before-flash.log)
+and [after](2026-12-05T043720Z-after-flash.log) signed image hashes explain the [failed test](2026-12-05T043720Z-board-test-m4.log).
+One NPU programming attempt timed out in flash init and the automatic retry completed.
+Its [CPU stage capture](2026-12-05T043720Z-test_cpu_stage_timing.log) and
+[paired capture](2026-12-05T043720Z-test_cpu_vs_npu.log) retain the original device lines and host timestamps.
+
+The 04:41:25 run recorded the [standalone CPU interval](2026-12-05T044125Z-test_cpu_stage_timing.log).
+After the second timed interval the [diagnostic capture](2026-12-05T044125Z-test_cpu_vs_npu.log) received window
+258 when requesting window 256. The UART was still draining the long feature dump from window 253. The
+[assertion failed](2026-12-05T044125Z-board-test-m4.log) before the NPU was flashed.
+
+The 04:46:31 run used the frozen pair. [Pytest](2026-12-05T044631Z-board-test-m4.log) ·
+[Standalone CPU interval](2026-12-05T044631Z-test_cpu_stage_timing.log) ·
+[Paired capture with post-timing input dumps](2026-12-05T044631Z-test_cpu_vs_npu.log) ·
+[Window comparison and tensor hashes](window-comparison.log) · [Host optimizer diagnostic](optimizer-diagnostic.log).

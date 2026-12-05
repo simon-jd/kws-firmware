@@ -1,0 +1,3 @@
+Initial build against SDK 3.3.1 headers, before the error-code adapter
+neutron.cpp:89:10: error: 'GET_ERROR_CATEGORY' was not declared in this scope; did you mean 'GET_ERROR_CODE'?
+neutron.cpp:89:39: error: 'ERROR_CATEGORY_DRIVER_UCODE' was not declared in this scope

@@ -1,0 +1,68 @@
+Converting model with the following options:
+  Input  = dscnn_int8.tflite
+  Output = converted.tflite
+  Target = mcxn94x
+===================================================== subgraph_012 =====================================================
+Number of Kernels: 11
+Number of Jobs:    1506
+Total cycle count: 467002
+--------------------------------------------------------------------------------
+| Index | Kernel Kind | Kernel Name       | Kernel Cycles | Jobs | Job Range   |
+--------------------------------------------------------------------------------
+| 0     | 43          | Conv2DStandardV3  | 124093        | 96   | 0 : 95      |
+| 1     | 30          | Conv2DDepthwiseV1 | 51408         | 336  | 96 : 431    |
+| 2     | 34          | Conv2DPointwise   | 33752         | 16   | 432 : 447   |
+| 3     | 30          | Conv2DDepthwiseV1 | 51408         | 336  | 448 : 783   |
+| 4     | 34          | Conv2DPointwise   | 33752         | 16   | 784 : 799   |
+| 5     | 30          | Conv2DDepthwiseV1 | 51408         | 336  | 800 : 1135  |
+| 6     | 34          | Conv2DPointwise   | 33752         | 16   | 1136 : 1151 |
+| 7     | 30          | Conv2DDepthwiseV1 | 51408         | 336  | 1152 : 1487 |
+| 8     | 34          | Conv2DPointwise   | 33752         | 16   | 1488 : 1503 |
+| 9     | 46          | GlobalAvgPool     | 2043          | 1    | 1504 : 1504 |
+| 10    | 44          | FullyConnected    | 226           | 1    | 1505 : 1505 |
+--------------------------------------------------------------------------------
+Note: cycle counts indicate per-kernel pure NPU compute effort, excluding on device overhead such as register programming, CPU computation and cache coherency.
+========================================================================================================================
+Statistics for NeutronGraph "subgraph_012":
+  Operators:
+    Number of Neutron operators = 11
+    Number of builtin operators = 18
+  Memory:
+    Inputs        = 1,960 (bytes)
+    Microcode     = 1,688 (bytes)
+    Weights       = 33,756 (bytes)
+    Kernels       = 0 (bytes)
+    Outputs       = 12 (bytes)
+    Scratch       = 16,000 (bytes) (Allocation efficiency: 1)
+    Total data    = 17,972 (bytes) (Inputs + Outputs + Scratch)
+    Total weights = 35,444 (bytes) (Microcode + Weights + Kernels)
+    Total size    = 53,416 (bytes) (All)
+  Latency:
+    Cycle estimation   = 467,002 (cycles)
+    Latency estimation = inf (ms) (@ 0.000 MHz)
+========================================================================================================================
+Overall statistics for graph "main":
+  Operators:
+    Number of operators after import    = 12
+    Number of operators after optimize  = 20
+    Number of operators after extract   = 3
+      Number of Neutron graphs          = 1
+      Number of operators total         = 20
+      Number of operators converted     = 18
+      Number of operators NOT converted = 2
+    Operator conversion ratio           = 18 / 20 = 0.9
+    Operators converted                 = 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,
+  Memory:
+    Total data    = 17,984 (bytes) (Inputs + Outputs + Intermediate Variable Tensors)
+    Total weights = 35,504 (bytes) (Weights)
+    Total size    = 53,488 (bytes) (All)
+  Latency:
+    Cycle estimation   = 467,002 (cycles) (NPU only)
+    Latency estimation = inf (ms) (@ 0.000 MHz) (NPU only)
+========================================================================================================================
+Conversion time:
+  Optimization = 0.00278233 (seconds)
+  Extraction   = 0.00315389 (seconds)
+  Generation   = 0.00423993 (seconds)
+  Total        = 0.0101761 (seconds)
+========================================================================================================================
