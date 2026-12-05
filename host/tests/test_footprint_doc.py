@@ -225,24 +225,42 @@ def _samples(text: str) -> dict:
     return out
 
 
-def _arena_used() -> int:
-    """Every ``KWS S`` line in the M0 and M1 logs prints the same arena use."""
+def _arena_used(results: Path = ROOT / "docs/results") -> int:
+    """Compare device S records from the measured boots. Harness notes can quote an earlier image."""
     found = set()
     count = 0
     for mile in ("m0", "m1"):
-        for path in sorted((ROOT / "docs" / "results" / mile).glob("*.log")):
+        for path in sorted((results / mile).glob("*.log")):
             for line in path.read_text().splitlines():
                 if not re.search(r"\bKWS S\b", line):
                     continue
                 matched = re.search(r"\bram_arena=(\d+)\b", line)
                 if not matched:
                     raise AssertionError(f"KWS S line without ram_arena in {path.name}")
+                if line.startswith("#"):  # a host note, including target output quoted during programming
+                    continue
                 found.add(int(matched.group(1)))
                 count += 1
     if count == 0 or len(found) != 1:
         raise AssertionError(f"ram_arena values {found} from {count} KWS S lines")
     (used,) = found
     return used
+
+
+def test_arena_uses_measured_boot(tmp_path):
+    result_dir = tmp_path / "m0"
+    result_dir.mkdir(parents=True)
+    capture = result_dir / "capture.log"
+    quoted = "# 05:19:41.448 during flash: KWS S ram_arena=18884\n"
+    measured = "05:19:55.816 KWS S ram_arena=23028\n"
+    capture.write_text(quoted + measured)
+    assert _arena_used(tmp_path) == 23028
+    capture.write_text(quoted + measured + "05:19:57.040 KWS S ram_arena=18884\n")
+    with pytest.raises(AssertionError, match="ram_arena values"):
+        _arena_used(tmp_path)
+    capture.write_text(quoted)
+    with pytest.raises(AssertionError, match="0 KWS S lines"):
+        _arena_used(tmp_path)
 
 
 def _m2_third_path_bin(text: str) -> int:
