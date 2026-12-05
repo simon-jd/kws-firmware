@@ -37,6 +37,8 @@ the capture measured with a monotonic clock and wrote as durations.
 | `11a-steps.log`, `11a-server1.log`, `11a-gdb1.log`, `11a-gdb2.log` | `west debugserver -d build/app-frdm -r pyocd --no-rebuild` and the `frdm` GDB command; detach; a second `target remote :3333` without restarting the server; the server's listening ports after each step |
 | `11b-steps.log`, `11b-gdb1.log` | the same with `build/app-frdm-stream-vcom`, flashed with `bash scripts/flash.sh build/app-frdm-stream-vcom` |
 | `11c-steps.log`, `11c-server1.log`, `11d-steps.log` | the server on a terminal of its own (`frdm`, then `frdm-stream-vcom` for 11d): GDB connects and detaches, Ctrl-C typed in the server's terminal, the server restarted and connected again |
+| `10c-cdc-acl.log`, `10c-cdc-console.log`, `10c-cdc-gdb.log`, `10c-cdc-steps.log` | CDC image programmed by GDB, stopped on a VCOM stats request, followed by an eight-frame USB1 check after detach |
+| `11e-cdc-acl.log`, `11e-cdc-console.log`, `11e-cdc-gdb.log`, `11e-cdc-server.log`, `11e-cdc-steps.log` | CPU0 connection with the separate pyOCD server and matching CDC ELF, followed by another eight frames after detach |
 | `12a-steps.log`, `12a-gdb.log`, `12a-console.log` | the first-missing-frame trace of section 4.6 on `frdm-mcuboot` (separate server with `--domain app`), then `kws inject 250` sent to the console one character every 0.3 s |
 | `12a-try2-steps.log`, `12a-try2-console.log` | an earlier try of the same trace, in which `kws inject 250`, sent one character every 5 ms, lost characters both times it was sent |
 | `12b-steps.log`, `12b-server.log`, `12b-gdb.log` | six watchpoints at once; then, under `kws inject 250`, the breakpoints, watchpoints and `dprintf` of the table in section 4.6 one at a time |
@@ -48,7 +50,7 @@ does not show what Ctrl-C does; `11c-steps.log` and `11d-steps.log` do. `12a-ste
 line that the board never printed, so the core stayed halted for about four minutes after the watch stop; the prints
 after the stop belong to that stop.
 
-## Earlier captures and path replacements
+## The one change in the earlier captures: absolute paths
 
 The two paths in `07c-cdc-host.log` have the USB serial number and local capture directory replaced. Its VCOM console log is unchanged. In the original checks only absolute paths of the build host are replaced: the capture's log directory
 becomes `<log-dir>`, the checkout `<checkout>`, the west workspace whose `external/` the debug information points
@@ -121,14 +123,14 @@ SIGINT after GDB exited. Ports 3333 and 3334 were free afterward.
 The table gives the SHA-256 of each original. The published files replace the checkout and workspace paths,
 USB device serial numbers and the named ACL user. The two VCOM captures are byte-for-byte copies.
 
-| File | Original SHA-256 |
-|---|---|
-| [10c-cdc-steps.log](10c-cdc-steps.log) | `b3a027cb8d83ff0bb671b3972d80375c0a11ff7c3d782e45af6dd21ed27d0e49` |
-| [10c-cdc-gdb.log](10c-cdc-gdb.log) | `dc2df14a57ebb8fada098f76273aa582c58dac8088cb5f2a6c7e95945d6a1b76` |
-| [10c-cdc-console.log](10c-cdc-console.log) | `652f281338a09f55eb42827ff4ba209951a56450f96ec4c16074443dd79986e2` |
-| [10c-cdc-acl.log](10c-cdc-acl.log) | `93d293471500366e0bbe88b7e2b2ae150e78f7ec602f2ac2f8824176bb29926f` |
-| [11e-cdc-steps.log](11e-cdc-steps.log) | `0f7554975d4f8e64499e1e20e60dacb0ec6b4df8a7e17e789446961bfada7bee` |
-| [11e-cdc-gdb.log](11e-cdc-gdb.log) | `e79fe6abf44487df74c14226c84a08a9c795bf21f15344d0ad2a4b4795ce48a0` |
-| [11e-cdc-console.log](11e-cdc-console.log) | `31fc7915ae3689031bf2cf5fa52d1f13220badb080da5842140b2c67423691c3` |
-| [11e-cdc-acl.log](11e-cdc-acl.log) | `93d293471500366e0bbe88b7e2b2ae150e78f7ec602f2ac2f8824176bb29926f` |
-| [11e-cdc-server.log](11e-cdc-server.log) | `b83f6d38e53849fec1472cf3c540b6c1870f3c07b621b95cbe447acdbf5f05ed` |
+| File | Replacements | Original SHA-256 |
+|---|---:|---|
+| `10c-cdc-steps.log` | 2 | `b3a027cb8d83ff0bb671b3972d80375c0a11ff7c3d782e45af6dd21ed27d0e49` |
+| `10c-cdc-gdb.log` | 5 | `dc2df14a57ebb8fada098f76273aa582c58dac8088cb5f2a6c7e95945d6a1b76` |
+| `10c-cdc-console.log` | 0 | `652f281338a09f55eb42827ff4ba209951a56450f96ec4c16074443dd79986e2` |
+| `10c-cdc-acl.log` | 1 | `93d293471500366e0bbe88b7e2b2ae150e78f7ec602f2ac2f8824176bb29926f` |
+| `11e-cdc-steps.log` | 3 | `0f7554975d4f8e64499e1e20e60dacb0ec6b4df8a7e17e789446961bfada7bee` |
+| `11e-cdc-gdb.log` | 5 | `e79fe6abf44487df74c14226c84a08a9c795bf21f15344d0ad2a4b4795ce48a0` |
+| `11e-cdc-console.log` | 0 | `31fc7915ae3689031bf2cf5fa52d1f13220badb080da5842140b2c67423691c3` |
+| `11e-cdc-acl.log` | 1 | `93d293471500366e0bbe88b7e2b2ae150e78f7ec602f2ac2f8824176bb29926f` |
+| `11e-cdc-server.log` | 0 | `b83f6d38e53849fec1472cf3c540b6c1870f3c07b621b95cbe447acdbf5f05ed` |
