@@ -32,6 +32,7 @@ sys.path.insert(0, str(ROOT / "tests" / "board"))
 
 from checks import SCORE_TOL  # noqa: E402
 from kwshost.compare import compare, load_expected  # noqa: E402
+from kwshost.constants import CLIP_WINDOWS, FE_COEFFS, FE_COLUMNS  # noqa: E402
 from kwshost.results import MalformedLine, latency_stats, parse_line, percentile  # noqa: E402
 from kwshost.stages import stage_breakdown  # noqa: E402
 from stagecheck import report_bytes  # noqa: E402
@@ -701,7 +702,7 @@ def check_harness(page: str) -> None:
         matched = _SESSION.fullmatch(cells[0])
         if matched:
             rows.append((matched, cells))
-    logs = sorted(M4.glob("*-test_cpu_stage_timing.log"))
+    logs = sorted(M4.glob("2026-12-03T*-test_cpu_stage_timing.log"))
     stamps = {stamp_of(*matched.groups()) for matched, _cells in rows}
     file_stamps = set()
     for path in logs:
@@ -731,13 +732,14 @@ def check_harness(page: str) -> None:
         phrase = f"{calls[0]} programmer calls"
         if phrase not in cells[3]:
             raise AssertionError(f"{stamp} flashing cell {cells[3]!r}, log {phrase}")
-    for path in sorted(M4.glob("*.log")):
+    for path in sorted(M4.glob("2026-12-03T*.log")):
         if b"timed out" in path.read_bytes():
             raise AssertionError(f"{path.name} contains 'timed out'")
 
 
 def check_readme() -> None:
-    listed = set(re.findall(r"`([^`]+\.log)`", README.read_text(encoding="utf-8")))
+    text = README.read_text(encoding="utf-8")
+    listed = set(re.findall(r"`([^`]+\.log)`", text)) | set(re.findall(r"\]\(([^)]+\.log)\)", text))
     present = {path.name for path in M4.glob("*.log")}
     if listed != present:
         raise AssertionError(f"README {sorted(listed)} directory {sorted(present)}")
@@ -807,7 +809,7 @@ def task_section(text: str, number: int) -> str:
 
 def _sessions() -> dict:
     """Timing logs grouped into the result checkout and the one earlier checkout."""
-    logs = sorted(M4.glob("*-test_cpu_stage_timing.log"))
+    logs = sorted(M4.glob("2026-12-03T*-test_cpu_stage_timing.log"))
     loaded = [(path, _load_path(str(path))) for path in logs]
     result_git = _load_path(str(RESULT)).git
     same = [(path, cap) for path, cap in loaded if cap.git == result_git]
@@ -902,7 +904,7 @@ def check_npu_unmeasured(page: str) -> None:
     build = build_facts(read_text(BUILD))
     if "<none>" not in build["neutron"]:
         raise AssertionError(build["neutron"])
-    text = paragraph(page, "**The NPU side is not measured.**")
+    text = paragraph(page, "The December 3 runs measured the CPU alone.")
     must(text, "found nothing", "neutron missing")
     must(text, build_time_phrase(build["time"]), "build time")
     must(text, BUILD.name, "build log")
@@ -989,9 +991,9 @@ def check_task13(plan: str) -> None:
         raise AssertionError(f"latency windows {len(early.lat)} and {len(result.lat)}")
     body = task_section(plan, 13)
     boxes = [line for line in body.splitlines() if re.match(r"- \[[ xX]\] ", line)]
-    if len(boxes) != 2 or any(not line.startswith("- [ ]") for line in boxes):
-        raise AssertionError(f"Task 13 boxes are not both unticked: {boxes}")
-    if not any("neutron-converter" in line for line in boxes):
+    if len(boxes) != 2 or any(not line.startswith("- [x]") for line in boxes):
+        raise AssertionError(f"Task 13 boxes are not both ticked: {boxes}")
+    if not any("neutron-compiler" in line for line in boxes):
         raise AssertionError("no box for converting the model")
     if not any("CPU" in line and "NPU" in line for line in boxes):
         raise AssertionError("no box for the CPU-vs-NPU comparison")
@@ -1001,7 +1003,7 @@ def check_task13(plan: str) -> None:
         raise AssertionError(build["neutron"])
     if "build frdm-mcuboot OK" not in build_text:
         raise AssertionError("build log did not build frdm-mcuboot")
-    for path in sorted(M4.glob("*-test_cpu_stage_timing.log")):
+    for path in sorted(M4.glob("2026-12-03T*-test_cpu_stage_timing.log")):
         board = path.with_name(path.name.replace("test_cpu_stage_timing", "board-test-m4"))
         board_text = read_text(board)
         if "1 passed, 1 skipped" not in board_text or "test_m4_npu" not in board_text:
@@ -1027,7 +1029,7 @@ def check_task13(plan: str) -> None:
     must(text, "`frdm-mcuboot`", "target")
     must(text, "timer input", "timer input")
     must(text, f"{mhz} MHz", "clock")
-    must(text, "Neither box is ticked", "boxes")
+    must(text, "Both tasks were still open", "December 3 status")
     must(text, "no converted model", "converted model")
     must(text, "no comparison", "comparison")
     must(text, "`test_m4_npu` skipped", "npu skip")
@@ -1391,8 +1393,8 @@ def _task13_edit(case: str) -> tuple[str, str]:
             f"{result.labels.matches} of {result.labels.windows} labels match",
             "0 of 0 labels match",
         ),
-        "checkbox": ("- [ ] Convert the INT8 model", "- [x] Convert the INT8 model"),
-        "checkbox comparison": ("- [ ] Same clip on CPU and NPU", "- [x] Same clip on CPU and NPU"),
+        "checkbox": ("- [x] Convert the shipped INT8 model", "- [ ] Convert the shipped INT8 model"),
+        "checkbox comparison": ("- [x] Same clip on CPU and NPU", "- [ ] Same clip on CPU and NPU"),
     }
     if case not in edits:
         raise AssertionError(case)
@@ -1429,3 +1431,60 @@ def test_changed_task13_is_caught(case):
     changed = _edit(plan, old, new)
     with pytest.raises(AssertionError):
         check_task13(changed)
+
+
+def test_paired_runs_and_documented_comparison():
+    logs = sorted(M4.glob("2026-12-05T*-test_cpu_vs_npu.log"))
+    assert len(logs) == 3
+    for i, log in enumerate(logs):
+        stem = log.name.partition("-test_cpu_vs_npu.log")[0]
+        footer = read_text(M4 / f"{stem}-board-test-m4.log").splitlines()[-1]
+        assert ("2 passed, 24 deselected" if i == 2 else "1 failed, 1 passed") in footer
+        assert (M4 / f"{stem}-test_cpu_stage_timing.log").is_file()
+    assert "flash init timed out" in read_text(logs[0])
+    # The second flash separates the two post-reset streams in the accepted capture.
+    cpu_text, npu_text = re.split(r"^# [\d:.]+ flash build/app-frdm-mcuboot-npu \(pyocd\)$",
+                                  read_text(logs[-1]), flags=re.MULTILINE)
+    cpu, npu = [parse_console(text.strip(), session_clock(logs[-1])) for text in (cpu_text, npu_text)]
+    assert cpu.banner["model"] == "6d36665f" and npu.banner["model"] == "8322bf51"
+    assert cpu.git == npu.git and not cpu.git.endswith("-dirty")
+    assert cpu.banner["clip"] == npu.banner["clip"] == "9f9772db"
+    page = PAGE.read_text().split("### Timer replay, windows 20–219")[1]
+    for col, cap in enumerate((cpu, npu), start=1):
+        stayed_zero(cap)
+        b = cap.breakdown
+        assert cap.labels.windows == b["windows"] == RUN1 - RUN0
+        expected = {
+            "Top-1 matches against expected clip outputs": f"{cap.labels.matches}/{cap.labels.windows}",
+            "Last frame to result, P50 / P99 / max (µs)": " / ".join(commas(cap.stats[f"lat_{k}_us"])
+                                                                     for k in ("p50", "p99", "max")),
+            "CPU busy share": f"{busy_pct(b)}%",
+            "Total CPU busy (µs) / wall (µs)": f"{commas(b['busy_us'])} / {commas(b['up_us'])}",
+        }
+        for label, key in (("Front end", "fe"), ("Inference call", "inf"),
+                           ("Report thread", "rep"), ("Other CPU busy time", "rest")):
+            expected[f"{label}, mean µs/window"] = per(b, key)
+        for label, value in expected.items():
+            assert table_cells(page, label)[col] == value
+    agreement = sum(a["top"] == b["top"] for a, b in zip(cpu.recs, npu.recs, strict=True))
+    count = len(cpu.recs)
+    summary = f"{agreement}/{count} ({agreement / count:.1%})"
+    assert summary in page
+    assert f"top-1 agreement {agreement}/{count}" in npu_text
+
+    def features(body: str) -> dict:
+        tensors = {}
+        for _, line in console_lines(body):
+            record = device_record(line)
+            if record and record[0] == "F":
+                w = record[1]["w"]
+                assert w not in tensors
+                tensors[w] = record[1]["vals"]
+        return tensors
+
+    cpu_inputs = features(cpu_text.strip())
+    assert cpu_inputs == features(npu_text.strip())
+    mismatch_phases = {a["w"] % CLIP_WINDOWS for a, b in zip(cpu.recs, npu.recs, strict=True)
+                       if a["top"] != b["top"]}
+    assert {w % CLIP_WINDOWS for w in cpu_inputs} == mismatch_phases
+    assert all(w >= RUN1 and len(t) == FE_COEFFS * FE_COLUMNS for w, t in cpu_inputs.items())

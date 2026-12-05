@@ -660,8 +660,8 @@ work-branch commit, `dce5e72` on main, whose firmware differs from it only in tw
 - [x] Same clip on CPU and NPU: output agreement, end-to-end latency, CPU busy time (idle-thread cycle counter),
   per-stage timing (features, invoke, report). `docs/results/m4.md`. Commit `h2: milestone 4 NPU comparison`.
 
-Initial December 3 CPU baseline (details and logs in `docs/results/m4.md`; checkout `9ef9c69`,
-`frdm-mcuboot`, timer input, 150 MHz). The converter was unavailable and the NPU comparison skipped.
+As run on December 3 (details and logs in `docs/results/m4.md`; checkout `9ef9c69`,
+`frdm-mcuboot`, timer input, 150 MHz). Both tasks were still open. There was no converted model and no comparison; `test_m4_npu` skipped.
 The separate upstream `tflm_neutron` sample had already run on the board (Task 7).
 - `bash scripts/board-test.sh m4 -m m4`: `test_cpu_stage_timing` passed in each of three sessions (two on `9ef9c69`, one
   earlier on `e8cd4b5`). Over 200 windows after 20 warm-up results: CPU busy 70.96 %; per window, inference 57,799.9 µs,
