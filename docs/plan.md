@@ -526,7 +526,7 @@ As built:
   the start from flash after probe resets; the start after a physical power cycle is the next box.
 - [x] Cold start after a physical power cycle (unplug and replug by hand, then `board-test.sh m0-power -m m0
   --attach`). The signed M0 recovery image passed on 2026-12-05.
-- [ ] USB CDC ACM: does the board enumerate as CDC ACM with `usbd`? Measure host→board throughput with
+- [x] USB CDC ACM: does the board enumerate as CDC ACM with `usbd`? Measure host→board throughput with
   `kwshost throughput`; if < 64,000 B/s or not working, test MCU-Link VCOM at increasing baud and record the result.
 - [x] Write `docs/results/m0.md` (conclusions, layout as flashed). Commit `h2: milestone 0 on board`.
 
@@ -537,8 +537,8 @@ As run (details and logs in `docs/results/m0.md`):
   After both USB cables were disconnected and power restored on 2026-12-05, the attach-only check found the
   signed M0 recovery image in confirmed slot 0. Frame timing put startup within one second of VCOM enumeration.
   [Cold-start measurements and logs](results/m0.md#physical-cold-start)
-- CDC ACM box open: the high-speed USB1 connector was not cabled until 2026-12-03; since then the `frdm-stream`
-  image enumerates as CDC ACM, and a throughput run waits for a udev rule that gives the host user access.
+- USB1 enumerated on December 3. On December 5 the unpaced CDC run received 18,073 of 50,828 frames at the ring
+  (610,862 wire B/s) and processed 64. [Host writes, receiver counts and fallback comparison](results/m0.md#usb1-cdc-throughput)
   The VCOM fallback carries 91,451 B/s at 921600 Bd with no loss, and up to 193,857 B/s at 2,000,000 Bd; 3,000,000 Bd
   overflows the firmware's byte ring. With the M0 firmware the inference thread did not run while bytes arrived at
   line rate; fixed in M1 (the stream ISR wakes the decoder thread only on a frame delimiter or a half-full byte ring,
@@ -561,14 +561,14 @@ As run (details and logs in `docs/results/m1.md`):
 - Path 2 went over the MCU-Link VCOM at 921600 Bd (`frdm-stream-vcom`, no shell), because the USB1 connector for CDC
   ACM was not cabled then: `board-test.sh m1 -m m1 --stream-transport vcom`. With no `kws stats`, the harness takes the
   final S line from the periodic ones (it continues the stream with exactly the frames that bring the next one).
-  Path 2 over CDC ACM, the default transport, is still to run: USB1 is cabled since 2026-12-03, and the run waits for
-  the udev rule that lets the host user open the port (`docs/review/h2.md`, remaining board work).
+  On December 5 the CDC image received and processed all 60,000 frames in 10 minutes, with a peak ring level of 6/32.
+  The final counters came from the shell on VCOM. [USB1 CDC log and checks](results/m1.md#usb1-cdc-stream)
 - The first harness run failed path 2: the stream UART ISR woke the decoder thread for every byte, which on the VCOM's
   LPUART (one interrupt per byte) took most of the CPU (1x: 1,614 deadline misses, 8 ring drops, 864 report lines
   lost in 10 min). The ISR now wakes it on a frame delimiter or a half-full byte ring; after that 1x had no drop, no
   skip, at most two misses in 6,000 windows (both after one stall on the host side of the VCOM link) and ring HWM 8
   to 15 over three sessions (timer path: HWM 5).
-- 2x: no transport loss, no ring drop, 87 windows skipped by the scheduler, and no result lost. Before, the
+- VCOM at 2x: no transport loss, no ring drop, 87 windows skipped by the scheduler, and no result lost. Before, the
   report queue lost 82 lines at 2x: the report thread, below an inference thread that always has work at 2x, did not
   run until the stream stopped. A post that finds the queue full now waits for a slot (`KWS_REPORT_WAIT_MS`), so
   overload stays within the two written levels, and the 2x test requires `rep_lost 0` like the 1x tests.
@@ -684,7 +684,7 @@ Median end-to-end latency was 58.449 ms on CMSIS-NN and 4.625 ms on Neutron. CPU
 - [x] `docs/review/h2.md` (one page): what works, numbers, what is reused vs ours, open items.
 - [x] `STATE: WAITING-USER`. Commit `h2: debug episode guide and review page`.
 
-As run: the guide's board commands were run on the FRDM-MCXN947, except the CDC stream versions (no udev rule for
-the CDC port) and the LinkServer ones (not installed); the guide says which, with the board logs in
-`docs/results/debug-guide/`. `docs/review/h2.md` links the board results and lists the open board items. The
+The guide records the commands exercised on the board, including the December 5 CDC send, both final VCOM
+snapshots and the host check. The CDC debugger commands and LinkServer remain untried. Board logs are in
+`docs/results/debug-guide/`. `docs/review/h2.md` links the board results and lists the open items. The
 debugging episode itself is done by hand, outside this task.

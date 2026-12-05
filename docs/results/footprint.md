@@ -36,8 +36,8 @@ The known clip lives in the `audio` partition on this board, so it is **not** pa
 | TFLM arena | 23,028 B used of 32,768 B configured | ≤ 64 K | 70 % of the configured arena |
 
 The arena use is TFLM `arena_used_bytes()` printed in the `S` line (`ram_arena=`): 23,028 B on
-the board in every `S` line of the M0 and M1 logs
-(`docs/results/m0/`, `docs/results/m1/`). The peak RAM is measured in Task 11. `KWS_ARENA_SIZE` stays 32 K
+the board in every device `S` line of the measured M0 and M1 boots. The December 5 CDC capture also
+quotes the preceding NPU image during programming (18,884 B), before the stream image booted. [CDC flash and measured boot](m0/2026-12-05T051943Z-cdc-console.log). The peak RAM is measured in Task 11. `KWS_ARENA_SIZE` stays 32 K
 (≈ 9.5 K margin for kernel scratch differences).
 
 ### ROM breakdown (355,984 B in rom_report)

@@ -1,0 +1,28 @@
+# Serial number and account name replaced. Device properties shown are an excerpt.
+# USB1 and MCU-Link console are distinct. Sysfs USB1 speed: 480 Mb/s.
+Bus 001 Device 022: ID 2fe3:0004 NordicSemiconductor kws-firmware stream
+usb-Zephyr_Project_kws-firmware_stream_<serial>-if00 -> ../../ttyACM1
+E: DEVNAME=/dev/ttyACM1
+E: ID_MODEL=kws-firmware_stream
+E: ID_MODEL_ID=0004
+E: ID_VENDOR=Zephyr_Project
+E: ID_VENDOR_ID=2fe3
+E: ID_USB_DRIVER=cdc_acm
+# file: /dev/ttyACM1
+# owner: root
+# group: plugdev
+user::rw-
+user:<build-user>:rw-	#effective:rw-
+group::rw-	#effective:rw-
+mask::rw-
+other::---
+c38c9dd10608f82bcb5e13dfefdd6efbafb28c7eb9478b6b972233d3f3e7e648  build/app-frdm-stream/zephyr/zephyr.bin
+d9f21fa7b2a1c2a55333745bae3cbb9ab17767f12b69cb20353a1ace58e3e241  build/app-frdm-stream/zephyr/zephyr.elf
+{'fw': '0.1.0', 'git': '68f92db8a379', 'slot': -1, 'img': 'none', 'clk': 150000000, 'model': '6d36665f', 'clip': 'none', 'slots': 32}
+/dev/ttyACM1 user:<build-user>:rw-	#effective:rw-
+kwshost throughput --port /dev/serial/by-id/usb-Zephyr_Project_kws-firmware_stream_<serial>-if00 --seconds 10
+throughput frames=50828 bytes_per_s=1717970 need=64000 need_1x=33900 headroom=26.84x
+wire_bytes 17179864 frames 50828 elapsed_s 10.000095943920314
+sender exit 0
+post-send stats {'rx': 18073, 'proc': 64, 'drop': 18009, 'lvl': 0, 'lost': 33009, 'hwm': 32, 'run': 6, 'skip': 3292, 'miss': 6, 'ram_arena': 23028, 'stack_min': 1976, 'rx_bad': 2053, 'rx_ovr': 10177136, 'old': 0, 'rst': 0, 'rep_lost': 0, 'dfirst': 56, 'dlast': 50827, 't_up': 12306632, 't_busy': 10223227, 't_fe': 7715717, 't_inf': 346140, 't_rep': 56765}
+post-send stats {'rx': 18073, 'proc': 64, 'drop': 18009, 'lvl': 0, 'lost': 33009, 'hwm': 32, 'run': 6, 'skip': 3292, 'miss': 6, 'ram_arena': 23028, 'stack_min': 1976, 'rx_bad': 2053, 'rx_ovr': 10177136, 'old': 0, 'rst': 0, 'rep_lost': 0, 'dfirst': 56, 'dlast': 50827, 't_up': 13530160, 't_busy': 10245668, 't_fe': 7715717, 't_inf': 346140, 't_rep': 78517}

@@ -105,3 +105,7 @@ programming. Use the post-reset banner for each timed capture.
 - `5804e5941ec0` was built from `5804e5941ec045bd24d32c47ac008bddbbfdc5a9`. [Board banner](m4/2026-12-05T043720Z-test_cpu_stage_timing.log#L95)
 - `5804e5941ec0-dirty` was built from `5804e5941ec045bd24d32c47ac008bddbbfdc5a9` with local changes at flash time. [Board banner](m4/2026-12-05T043720Z-test_cpu_vs_npu.log#L369)
 - `5debb1c1e93a` was built from `5debb1c1e93aa80b65a7c46a89569eaa4cb535c0`. [Board banner](m4/2026-12-05T044125Z-test_cpu_stage_timing.log#L94)
+
+## December 5 USB1 CDC image
+
+- The stream build printed `68f92db8a379` from commit `68f92db8a379faac5b055cdc669dff31ff12a71c`. The unpaced throughput test and the paced input tests used separate boots of that image. [Post-reset banner](m0/2026-12-05T051943Z-cdc-console.log#L26)
