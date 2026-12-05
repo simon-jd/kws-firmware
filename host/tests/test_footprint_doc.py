@@ -5,7 +5,7 @@ in docs/results/footprint/. docs/results/footprint/README.md says what each file
 is and how one path prefix in each size_report tree was folded. This module also
 reads the M2 footprint log, ``docs/results/m2.md`` (the third-path image size), the M0
 reference-build log, the M0 and M1 board logs (the ``ram_arena=`` field of every
-``KWS S`` line) and ``app/audio/clip.bin``.
+measured ``KWS S`` line) and ``app/audio/clip.bin``.
 
 ``check_page`` compares each listed figure with the value taken from those files.
 It returns one error string per figure that does not match the page exactly once,
@@ -232,13 +232,11 @@ def _arena_used(results: Path = ROOT / "docs/results") -> int:
     for mile in ("m0", "m1"):
         for path in sorted((results / mile).glob("*.log")):
             for line in path.read_text().splitlines():
-                if not re.search(r"\bKWS S\b", line):
+                if line.startswith("#") or not re.search(r"\bKWS S\b", line):
                     continue
                 matched = re.search(r"\bram_arena=(\d+)\b", line)
                 if not matched:
                     raise AssertionError(f"KWS S line without ram_arena in {path.name}")
-                if line.startswith("#"):  # a host note, including target output quoted during programming
-                    continue
                 found.add(int(matched.group(1)))
                 count += 1
     if count == 0 or len(found) != 1:
@@ -253,12 +251,16 @@ def test_arena_uses_measured_boot(tmp_path):
     capture = result_dir / "capture.log"
     quoted = "# 05:19:41.448 during flash: KWS S ram_arena=18884\n"
     measured = "05:19:55.816 KWS S ram_arena=23028\n"
-    capture.write_text(quoted + measured)
+    truncated = "# 05:19:41.449 during flash: KWS S rx=1 proc=1\n"
+    capture.write_text(quoted + truncated + measured)
     assert _arena_used(tmp_path) == 23028
     capture.write_text(quoted + measured + "05:19:57.040 KWS S ram_arena=18884\n")
     with pytest.raises(AssertionError, match="ram_arena values"):
         _arena_used(tmp_path)
-    capture.write_text(quoted)
+    capture.write_text(measured + "05:19:56.000 KWS S rx=1 proc=1\n")
+    with pytest.raises(AssertionError, match="KWS S line without ram_arena"):
+        _arena_used(tmp_path)
+    capture.write_text(quoted + truncated)
     with pytest.raises(AssertionError, match="0 KWS S lines"):
         _arena_used(tmp_path)
 
