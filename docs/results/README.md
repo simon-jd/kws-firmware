@@ -81,7 +81,7 @@ Each spelling links to its first use on that page; page names are paths from the
 | `3cc1d38e6d42` | `762801a5daba18ca7383651c1864e7cad2f89dcd` | [/docs/results/m4.md:110](m4.md?plain=1#L110) |
 | `9ef9c69ff5c6` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/docs/results/m4/README.md:8](m4/README.md?plain=1#L8) |
 | `e8cd4b5ff85f` | `2e04bfe726854c356c219e670c5f6ca46972be16` | [/docs/results/m4/README.md:12](m4/README.md?plain=1#L12) |
-| `9ef9c69` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/README.md:76](../../README.md?plain=1#L76) |
+| `9ef9c69` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/README.md:77](../../README.md?plain=1#L77) |
 | `3cc1d38` | `762801a5daba18ca7383651c1864e7cad2f89dcd` | [/docs/plan.md:597](../plan.md?plain=1#L597) |
 | `dce5e72` | `d201b653fbbf901dfb6bfa2d55a615f0ab0290cf` | [/docs/plan.md:644](../plan.md?plain=1#L644) |
 | `9ef9c69` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/docs/plan.md:663](../plan.md?plain=1#L663) |
@@ -109,3 +109,5 @@ programming. Use the post-reset banner for each timed capture.
 ## December 5 USB1 CDC image
 
 - The stream build printed `68f92db8a379` from commit `68f92db8a379faac5b055cdc669dff31ff12a71c`. The unpaced throughput test and the paced input tests used separate boots of that image. [Post-reset banner](m0/2026-12-05T051943Z-cdc-console.log#L26)
+
+- The debugger checks used the USB1 stream build `4d34d7612379` from commit `4d34d7612379cd9c95128511c03bbda1400d8ef2`. Both pyOCD connections were checked on the same boot. [Stream image banner](debug-guide/10c-cdc-console.log#L2)
