@@ -685,6 +685,6 @@ Median end-to-end latency was 58.449 ms on CMSIS-NN and 4.625 ms on Neutron. CPU
 - [x] `STATE: WAITING-USER`. Commit `h2: debug episode guide and review page`.
 
 The guide records the commands exercised on the board, including the December 5 CDC send, both final VCOM
-snapshots and the host check. The CDC debugger commands and LinkServer remain untried. Board logs are in
+snapshots and the host check. Both pyOCD methods connected to CPU0 on the CDC image. LinkServer remains untried. Board logs are in
 `docs/results/debug-guide/`. `docs/review/h2.md` links the board results and lists the open items. The
 debugging episode itself is done by hand, outside this task.

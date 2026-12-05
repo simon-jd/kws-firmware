@@ -48,7 +48,7 @@ does not show what Ctrl-C does; `11c-steps.log` and `11d-steps.log` do. `12a-ste
 line that the board never printed, so the core stayed halted for about four minutes after the watch stop; the prints
 after the stop belong to that stop.
 
-## The one change: absolute paths
+## Earlier captures and path replacements
 
 The two paths in `07c-cdc-host.log` have the USB serial number and local capture directory replaced. Its VCOM console log is unchanged. In the original checks only absolute paths of the build host are replaced: the capture's log directory
 becomes `<log-dir>`, the checkout `<checkout>`, the west workspace whose `external/` the debug information points
@@ -101,3 +101,34 @@ into `<workspace>`, any other path under the home directory starts with `<home>`
 | `12b-gdb.log` | 54 | `495ff6228c2585511c382e402e35c0ea623d826af1e4631f0449e002615cda84` |
 | `12c-steps.log` | 0 | `0e444cdcc163d67beb229dcd6d4fd96ed11b4a02296f468f035e366fbe060cba` |
 | `12c-console.log` | 0 | `b626248b6771f5c1ff8ef7221a3b44b3d8d103832dafbb6e027971e222f8d5fa` |
+
+## USB1 debugger checks
+
+On December 5, `bash scripts/build.sh frdm-stream` built the CPU0 image from the clean revision
+`4d34d7612379cd9c95128511c03bbda1400d8ef2`. The [boot banner](10c-cdc-console.log#L2) identifies that revision.
+The binary SHA-256 was `ef9ef0fc6a32068e41ca4af11f7c8790796615b7853692e5daac0430e6b705d5` and
+the ELF SHA-256 was `52bb334cf2296d98b6b62d0b5c6da0c3de8e8a4e34131212227de800fab15f12`.
+Both files matched their pre-debug hashes after `west debug` and again after the separate server check.
+
+The `10c` files cover programming and debugging with `west debug`. The `11e` files cover the separate
+server and GDB on the same boot. In each group, the steps log pairs the GDB commands with the numbered
+values in the GDB log and records the USB1 writes after detach. The ACL log shows the effective named-user
+permissions on the resolved data tty before those writes. The console log is the separate 115200 Bd MCU-Link
+VCOM capture. The first capture setup stopped before opening VCOM because the serial library required a string
+port name. Both debugger connections then completed without a timeout. The separate server was stopped with
+SIGINT after GDB exited. Ports 3333 and 3334 were free afterward.
+
+The table gives the SHA-256 of each original. The published files replace the checkout and workspace paths,
+USB device serial numbers and the named ACL user. The two VCOM captures are byte-for-byte copies.
+
+| File | Original SHA-256 |
+|---|---|
+| [10c-cdc-steps.log](10c-cdc-steps.log) | `b3a027cb8d83ff0bb671b3972d80375c0a11ff7c3d782e45af6dd21ed27d0e49` |
+| [10c-cdc-gdb.log](10c-cdc-gdb.log) | `dc2df14a57ebb8fada098f76273aa582c58dac8088cb5f2a6c7e95945d6a1b76` |
+| [10c-cdc-console.log](10c-cdc-console.log) | `652f281338a09f55eb42827ff4ba209951a56450f96ec4c16074443dd79986e2` |
+| [10c-cdc-acl.log](10c-cdc-acl.log) | `93d293471500366e0bbe88b7e2b2ae150e78f7ec602f2ac2f8824176bb29926f` |
+| [11e-cdc-steps.log](11e-cdc-steps.log) | `0f7554975d4f8e64499e1e20e60dacb0ec6b4df8a7e17e789446961bfada7bee` |
+| [11e-cdc-gdb.log](11e-cdc-gdb.log) | `e79fe6abf44487df74c14226c84a08a9c795bf21f15344d0ad2a4b4795ce48a0` |
+| [11e-cdc-console.log](11e-cdc-console.log) | `31fc7915ae3689031bf2cf5fa52d1f13220badb080da5842140b2c67423691c3` |
+| [11e-cdc-acl.log](11e-cdc-acl.log) | `93d293471500366e0bbe88b7e2b2ae150e78f7ec602f2ac2f8824176bb29926f` |
+| [11e-cdc-server.log](11e-cdc-server.log) | `b83f6d38e53849fec1472cf3c540b6c1870f3c07b621b95cbe447acdbf5f05ed` |

@@ -1,0 +1,26 @@
+2026-12-05T06:07:58.518+00:00 VCOM /dev/serial/by-id/usb-NXP_Semiconductors_MCU-LINK_FRDM-MCXN947__r0E7__CMSIS-DAP_V3.128_<probe-serial>-if02 -> /dev/ttyACM0 at 115200 Bd
+2026-12-05T06:07:58.518+00:00 west debugserver -d build/app-frdm-stream -r pyocd --no-rebuild
+2026-12-05T06:07:59.640+00:00 <checkout>/.tools/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb build/app-frdm-stream/zephyr/zephyr.elf -ex target remote :3333
+2026-12-05T06:07:59.881+00:00 GDB > set pagination off
+2026-12-05T06:07:59.881+00:00 GDB > set confirm off
+2026-12-05T06:07:59.881+00:00 GDB > tbreak cmd_stats
+2026-12-05T06:07:59.881+00:00 GDB > continue
+2026-12-05T06:08:00.262+00:00 VCOM > kws stats
+2026-12-05T06:08:00.342+00:00 GDB > info program
+2026-12-05T06:08:00.342+00:00 GDB > print kws_ring
+2026-12-05T06:08:00.342+00:00 GDB > print kws_ring.head - kws_ring.tail
+2026-12-05T06:08:00.342+00:00 GDB > print 'consumer.c'::sched.st
+2026-12-05T06:08:00.342+00:00 GDB > print 'consumer.c'::sched.inflight_seq
+2026-12-05T06:08:00.342+00:00 GDB > print inject_ms
+2026-12-05T06:08:00.342+00:00 GDB > print report_q.used_msgs
+2026-12-05T06:08:00.342+00:00 GDB > print wire
+2026-12-05T06:08:00.342+00:00 GDB > print 'producer_stream.c'::rx_ovr
+2026-12-05T06:08:00.342+00:00 GDB > detach
+2026-12-05T06:08:00.342+00:00 GDB > quit
+2026-12-05T06:08:00.374+00:00 debugger exit 0
+2026-12-05T06:08:00.374+00:00 interrupt separate server after detach
+2026-12-05T06:08:00.638+00:00 server exit -2
+2026-12-05T06:08:00.639+00:00 CDC /dev/serial/by-id/usb-Zephyr_Project_kws-firmware_stream_<usb-serial>-if00 -> /dev/ttyACM1, effective user ACL rw-
+2026-12-05T06:08:00.724+00:00 CDC wrote 8 normal audio frames, seq 8..15, 2704 wire bytes
+2026-12-05T06:08:01.124+00:00 VCOM > kws stats
+2026-12-05T06:08:01.205+00:00 post-detach VCOM counters verified

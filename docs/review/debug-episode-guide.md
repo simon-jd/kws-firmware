@@ -484,7 +484,7 @@ and `continue` booted it (`10b-west-debug.log`, `10b-console.log`). The separate
 well; see the reconnect paragraph below.
 
 **Board streamed clip over USB CDC (`frdm-stream`).** Choose one method for the CDC image flashed in section 2.
-The following CDC-image debugger commands have not been exercised on the board for this guide. The USB1 sender and VCOM shell use the procedure in section 3.3.
+Both pyOCD methods below were exercised on CPU0. LinkServer remains untested. The USB1 sender and VCOM shell use the procedure in section 3.3.
 
 ```bash
 # (board) attach with LinkServer
@@ -495,6 +495,17 @@ west debug -d build/app-frdm-stream -r pyocd --tool-opt=-Oreset_type=hardware
 west debugserver -d build/app-frdm-stream -r pyocd --no-rebuild
 "$ZEPHYR_SDK_INSTALL_DIR/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb" build/app-frdm-stream/zephyr/zephyr.elf -ex 'target remote :3333'
 ```
+
+On December 5, `west debug` loaded the CDC image. A temporary breakpoint on `cmd_stats`, followed by
+`continue` and a VCOM `kws stats` request, stopped CPU0 in the shell handler. The ring and decoder counts
+were zero. After `detach`, eight normal audio frames sent over USB1 advanced both VCOM counters
+(`rx` and `proc`) to 8. [GDB](../results/debug-guide/10c-cdc-gdb.log) · [VCOM](../results/debug-guide/10c-cdc-console.log)
+
+The separate server then accepted GDB on port 3333 with the same ELF. At the same breakpoint, ring head and
+tail, decoder `wire.ok` and scheduler `proc` all read 8. After detaching and stopping the server, another
+eight frames advanced both VCOM counters to 16, with zero drops and an empty ring.
+[Server](../results/debug-guide/11e-cdc-server.log) · [GDB](../results/debug-guide/11e-cdc-gdb.log) ·
+[VCOM](../results/debug-guide/11e-cdc-console.log) · [Image, commands and USB1 access checks](../results/debug-guide/README.md#usb1-debugger-checks)
 
 **Board streamed clip over VCOM (`frdm-stream-vcom`).** Keep the manual VCOM logger from section 3.3
 running. After it captures this boot's ready line, connect with the pair below. Arm the probes, continue,
