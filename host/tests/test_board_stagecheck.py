@@ -80,6 +80,7 @@ def console(
     skip_w: int | None = None,
     advance_skip: bool = False,
     u_after_w: int | None = None,
+    u_lines: tuple[str, ...] = (U_LINE,),
     swap_w: int | None = None,
     ring_drop_w: int | None = None,
 ) -> list[str]:
@@ -143,8 +144,9 @@ def console(
                 # Report-thread time is the record, not a shell prefix glued in front of it.
                 printed_us += _line_us(clean)
                 if u_after_w is not None and w == u_after_w:
-                    out.append(U_LINE)
-                    printed_us += _line_us(U_LINE)
+                    for line in u_lines:
+                        out.append(line)
+                        printed_us += _line_us(line)
                 if held is not None and w == swap_w + 1:
                     out.append(held)
                     held = None
@@ -706,10 +708,14 @@ def test_paired_capture_requires_clean_revision(tmp_path, revision):
         _paired_capture(tmp_path, lines)
 
 
-@pytest.mark.parametrize("verdict", [None, "fail", "running"])
-def test_paired_capture_requires_passing_selftest(tmp_path, verdict):
-    lines = console(windows=240, u_after_w=29 if verdict else None)
-    if verdict:
-        lines = [line.replace("st=pass", f"st={verdict}") for line in lines]
+@pytest.mark.parametrize("u_lines", [
+    pytest.param((), id="missing"),
+    pytest.param((U_LINE.replace("st=pass", "st=fail"),), id="fail"),
+    pytest.param((U_LINE.replace("st=pass", "st=running"),), id="running"),
+    pytest.param((U_LINE, U_LINE), id="duplicate-pass"),
+    pytest.param((U_LINE.replace("act=none err=0", "act=confirm_failed err=-5"),), id="nonzero-err"),
+])
+def test_paired_capture_requires_passing_selftest(tmp_path, u_lines):
+    lines = console(windows=240, u_after_w=29, u_lines=u_lines)
     with pytest.raises(AssertionError, match="self-test verdict"):
         _paired_capture(tmp_path, lines)
