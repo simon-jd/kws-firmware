@@ -2,8 +2,8 @@ STATE: WAITING-USER
 REFACTOR: DONE 2026-12-02 (docs/review/refactor.md)
 
 The [hands-on debugging episode](docs/review/debug-episode-guide.md) is still open.
-The guide records which commands ran on the FRDM-MCXN947 and which CDC stream and
-LinkServer commands remain unverified.
+The guide records the USB1 sender, VCOM snapshots and host checks exercised on
+the FRDM-MCXN947. The CDC debugger and LinkServer commands remain unverified.
 
 The MCU-Link stopped enumerating during upgrade testing on December 2. After the
 December 3 replug, the attach check found the M3 upgrade image (0.1.1) running.
@@ -19,9 +19,14 @@ The [board results](docs/review/h2.md) also cover continuous timer and VCOM
 input, CPU inference latency, overload recovery and M3 upgrade recovery.
 M3 passed an SMP upgrade confirmed by self-test, rollback of a faulty image,
 and probe resets during an upload and an MCUboot swap. Physical power loss
-during an upgrade still needs a board operator. The host now has a udev rule for
-the USB CDC ACM stream port. Tty access with the stream image, throughput and
-M1 on that port still need a board check.
+during an upgrade still needs a board operator.
+
+Over [USB1 CDC](docs/results/m1.md#usb1-cdc-stream), the board received and
+processed all 60,000 frames in ten minutes at 1×, with zero skipped windows
+or deadline misses. At 2× it processed all 2,000 frames in ten seconds
+(67,655 wire B/s) and skipped 61 inference windows. In a separate
+[unpaced ten-second run](docs/results/m0.md), the host wrote 50,828 frames,
+18,073 reached the ring and the consumer processed 64.
 
 [M4](docs/results/m4.md) compared CMSIS-NN with the Neutron backend built
 with eIQ Neutron SDK 3.3.1 on the FRDM-MCXN947. Over the same 200 timer-fed
