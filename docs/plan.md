@@ -655,21 +655,14 @@ work-branch commit, `dce5e72` on main, whose firmware differs from it only in tw
 
 ### Task 13: Milestone 4 — CPU vs Neutron NPU [board]
 
-- [ ] Convert the INT8 model with `neutron-converter` (eIQ Toolkit, NXP download; if not available on the server →
-  note it in STATUS.md and continue with what is possible); build the NPU variant (`CONFIG_TFLM_NXP_NEUTRON=y`).
-- [ ] Same clip on CPU and NPU: output agreement, end-to-end latency, CPU busy time (idle-thread cycle counter),
+- [x] Convert the shipped INT8 model with eIQ Neutron SDK 3.3.1 (`neutron-compiler --target mcxn94x`);
+  build `frdm-mcuboot-npu` with `CONFIG_TFLM_NXP_NEUTRON=y` and the matching driver and firmware.
+- [x] Same clip on CPU and NPU: output agreement, end-to-end latency, CPU busy time (idle-thread cycle counter),
   per-stage timing (features, invoke, report). `docs/results/m4.md`. Commit `h2: milestone 4 NPU comparison`.
 
-As built before the board: there is no NPU build of the app. `neutron-converter` is not installed on the build host
-(a download behind an NXP login), so there is no converted model; `scripts/build.sh` has no NPU target, and
-`tests/board/test_m4_npu.py` skips without `--npu-build-dir`. The only Neutron build is the upstream
-`tflm_neutron` sample (`scripts/build-refs.sh neutron`, Task 7). Without the converter, M4 is the CPU side only:
-end-to-end latency, CPU busy time and per-stage timing from the S line (`t_up`, `t_busy`, `t_fe`, `t_inf`, `t_rep`,
-see Interfaces), with the NPU rows of `docs/results/m4.md` marked not measured.
-
-As run (details and logs in `docs/results/m4.md`; checkout `9ef9c69`, `frdm-mcuboot`, timer input, 150 MHz): the CPU
-side only. Neither box is ticked: `neutron-converter` was still not on the build host, so there is no converted model,
-no NPU build and no comparison; `test_m4_npu` skipped.
+As run on December 3 (details and logs in `docs/results/m4.md`; checkout `9ef9c69`,
+`frdm-mcuboot`, timer input, 150 MHz). Both tasks were still open. There was no converted model and no comparison; `test_m4_npu` skipped.
+The separate upstream `tflm_neutron` sample had already run on the board (Task 7).
 - `bash scripts/board-test.sh m4 -m m4`: `test_cpu_stage_timing` passed in each of three sessions (two on `9ef9c69`, one
   earlier on `e8cd4b5`). Over 200 windows after 20 warm-up results: CPU busy 70.96 %; per window, inference 57,799.9 µs,
   report printing 10,600.3 µs (0.968 of the UART line time at 115200 Bd), front end 2,448.3 µs, rest 111.3 µs. Last
@@ -677,6 +670,10 @@ no NPU build and no comparison; `test_m4_npu` skipped.
 - Against the same 200 windows of M2's run (`3cc1d38`): `e8cd4b5` gives the same R lines and stage times except the
   report thread's; `9ef9c69`, which adds the flash-cache restore, has the front end 39.1 µs per window lower and the
   last frame to result 1 to 4 µs higher per window. The cause of each difference is not broken down.
+
+On December 5 the paired signed builds completed 200 aligned windows. Top-1 agreement was 195/200.
+Median end-to-end latency was 58.449 ms on CMSIS-NN and 4.625 ms on Neutron. CPU busy shares were
+70.96% and 17.15%. [Stage times, differences, commands and captures](results/m4.md#paired-cpu-and-neutron-run)
 
 ### Task 14: User debugging episode preparation and review page [host, last]
 

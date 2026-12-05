@@ -315,6 +315,14 @@ def test_flash_sh_programs_after_a_hardware_reset(tmp_path):
 _TIMEOUT = "0006946 C flash init timed out [__main__]"
 
 
+def test_frozen_images_pass_no_rebuild_to_west(tmp_path):
+    build = tmp_path / "img"
+    _write(build, "sysbuild", _dts("0x194000"))
+    result, calls = _run_flash(tmp_path, ["--no-rebuild", str(build)])
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "--no-rebuild" in shlex.split(_west(calls)[0])
+
+
 def test_flash_sh_repeats_a_clip_programming_after_flash_init_timeout(tmp_path):
     """The hardware reset does not always stop the core early enough (2 of about 25 programming calls on the board
     still hit the flash init timeout). That error, and only that one, repeats the call, at most three calls."""

@@ -1,0 +1,8 @@
+clip positions: [13, 16, 75, 118]
+dscnn_int8.tflite [(1, -49), (1, -54), (4, 6), (5, 47)]
+pass_000_RemoveIdentityRelu.tflite [(1, -49), (1, -54), (4, 6), (5, 47)]
+pass_001_UnfusePadding.tflite [(1, -49), (1, -54), (4, 6), (5, 47)]
+pass_002_PadConvInput.tflite [(1, -49), (1, -54), (4, 6), (5, 47)]
+pass_003_FoldPadIntoConstant.tflite [(1, -49), (1, -54), (4, 6), (5, 47)]
+pass_004_ConvertAvgPoolToMean.tflite [(1, -49), (1, -59), (4, 6), (5, 47)]
+pass_005_ReduceMean.tflite [(1, -49), (1, -52), (4, 6), (5, 47)]

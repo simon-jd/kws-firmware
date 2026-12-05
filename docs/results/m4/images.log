@@ -1,0 +1,21 @@
+Sat Dec  5 04:41:24 UTC 2026
+5debb1c1e93aa80b65a7c46a89569eaa4cb535c0
+Bus 001 Device 020: ID 1fc9:0143 NXP Semiconductors MCU-LINK FRDM-MCXN947 (r0E7) CMSIS-DAP V3.128
+2661513c7388a14cb01805b2730e5266303771b24291bf3d6e1afc8013b850fa  app/audio/clip.bin
+37e2b691221ef798fcb11701b46d78c6723a2dce5344b3569361914a8f91a168  build/app-frdm-mcuboot/app/zephyr/zephyr.signed.bin
+7e1b61d638d5ee45cf0c60394e998ae986046759b7b054cf04dcdeee3095ebbc  build/app-frdm-mcuboot/mcuboot/zephyr/zephyr.bin
+10cb24acba8f514ee6f618e742857a2b3877f1e691e7d654573e56dcba48fade  build/app-frdm-mcuboot-npu/app/zephyr/zephyr.signed.bin
+7e1b61d638d5ee45cf0c60394e998ae986046759b7b054cf04dcdeee3095ebbc  build/app-frdm-mcuboot-npu/mcuboot/zephyr/zephyr.bin
+build/app-frdm-mcuboot-npu/app/zephyr/.config:CONFIG_KWS_INPUT_TIMER=y
+build/app-frdm-mcuboot-npu/app/zephyr/.config:CONFIG_KWS_RING_SLOTS=32
+build/app-frdm-mcuboot-npu/app/zephyr/.config:CONFIG_KWS_STAGE_TIMING=y
+build/app-frdm-mcuboot-npu/app/zephyr/.config:CONFIG_KWS_FLASH_CACHE_RESTORE=y
+build/app-frdm-mcuboot-npu/app/zephyr/.config:CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC=150000000
+build/app-frdm-mcuboot-npu/app/zephyr/.config:CONFIG_TENSORFLOW_LITE_MICRO_CMSIS_NN_KERNELS=y
+build/app-frdm-mcuboot-npu/app/zephyr/.config:CONFIG_TFLM_NXP_NEUTRON=y
+build/app-frdm-mcuboot/app/zephyr/.config:CONFIG_KWS_INPUT_TIMER=y
+build/app-frdm-mcuboot/app/zephyr/.config:CONFIG_KWS_RING_SLOTS=32
+build/app-frdm-mcuboot/app/zephyr/.config:CONFIG_KWS_STAGE_TIMING=y
+build/app-frdm-mcuboot/app/zephyr/.config:CONFIG_KWS_FLASH_CACHE_RESTORE=y
+build/app-frdm-mcuboot/app/zephyr/.config:CONFIG_SYS_CLOCK_HW_CYCLES_PER_SEC=150000000
+build/app-frdm-mcuboot/app/zephyr/.config:CONFIG_TENSORFLOW_LITE_MICRO_CMSIS_NN_KERNELS=y

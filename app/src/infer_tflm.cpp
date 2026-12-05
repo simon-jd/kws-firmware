@@ -8,6 +8,10 @@
 #include <tensorflow/lite/micro/system_setup.h>
 #include <tensorflow/lite/schema/schema_generated.h>
 
+#ifdef CONFIG_TFLM_NXP_NEUTRON
+#include <tensorflow/lite/micro/kernels/neutron/neutron.h>
+#endif
+
 #include "kws_app.h"
 #include "labels.h"
 #include "model_data.h"
@@ -28,6 +32,11 @@ extern "C" int kws_infer_init(void)
 		printk("KWS E model schema %u != %d\n", (unsigned int)model->version(), TFLITE_SCHEMA_VERSION);
 		return -EINVAL;
 	}
+#ifdef CONFIG_TFLM_NXP_NEUTRON
+	static tflite::MicroMutableOpResolver<3> resolver;
+	resolver.AddPad();
+	resolver.AddCustom(tflite::GetString_NEUTRON_GRAPH(), tflite::Register_NEUTRON_GRAPH());
+#else
 	/* The ops ml/tests/test_model.py allows; RESHAPE is folded away by the converter but kept for safety. */
 	static tflite::MicroMutableOpResolver<6> resolver;
 	resolver.AddConv2D();
@@ -35,6 +44,7 @@ extern "C" int kws_infer_init(void)
 	resolver.AddAveragePool2D();
 	resolver.AddReshape();
 	resolver.AddFullyConnected();
+#endif
 	resolver.AddSoftmax();
 
 	static tflite::MicroInterpreter interpreter(model, resolver, arena, sizeof(arena));

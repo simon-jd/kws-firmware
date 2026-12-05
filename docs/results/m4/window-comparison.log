@@ -1,0 +1,17 @@
+6d36665f {'windows': 200, 'up_us': 19999972, 'busy_us': 14191724, 'fe_us': 489456, 'inf_us': 11559962, 'rep_us': 2119895, 'rest_us': 22411, 'idle_us': 5808248, 'busy_share': 0.7095871934220708, 'per_window_us': {'fe': 2447.28, 'inf': 57799.81, 'rep': 10599.475, 'rest': 112.055}, 'inf_us_sum': 11559865, 'r_count': 200, 'rep_lost': 0} {'n': 200, 'lat_p50_us': 58449, 'lat_p99_us': 58460, 'lat_max_us': 58460, 'inf_p50_us': 57803, 'inf_max_us': 57813, 'miss_ratio': 0.0, 'gap_windows': 0}
+input 256 490 7b6bd7ba7498db01c447db761e6fcf374ad80a84de55def935eec66deccef433
+input 315 490 aecf9f13330a59a9c84fd75d01c2084266dfbed6340be51f69f677c25e51c682
+input 358 490 24a88c716b20b742282b5eb74e4acbd36af79022c2969d77100137a4d7835a26
+input 373 490 26ae300158e926a00be526342db9b0a89496568435f2b77ee16a73fef8496e10
+8322bf51 {'windows': 200, 'up_us': 19999973, 'busy_us': 3429670, 'fe_us': 498705, 'inf_us': 794822, 'rep_us': 2109009, 'rest_us': 27134, 'idle_us': 16570303, 'busy_share': 0.17148373150303753, 'per_window_us': {'fe': 2493.525, 'inf': 3974.11, 'rep': 10545.045, 'rest': 135.67}, 'inf_us_sum': 794730, 'r_count': 200, 'rep_lost': 0} {'n': 200, 'lat_p50_us': 4625, 'lat_p99_us': 4633, 'lat_max_us': 4634, 'inf_p50_us': 3979, 'inf_max_us': 3987, 'miss_ratio': 0.0, 'gap_windows': 0}
+input 256 490 7b6bd7ba7498db01c447db761e6fcf374ad80a84de55def935eec66deccef433
+input 315 490 aecf9f13330a59a9c84fd75d01c2084266dfbed6340be51f69f677c25e51c682
+input 358 490 24a88c716b20b742282b5eb74e4acbd36af79022c2969d77100137a4d7835a26
+input 373 490 26ae300158e926a00be526342db9b0a89496568435f2b77ee16a73fef8496e10
+mismatch rows (window, clip position, CPU label and score, NPU label and score):
+75 75 up 6 on 0
+118 118 down 47 _silence_ 23
+133 13 _unknown_ -49 yes -27
+136 16 _unknown_ -54 yes -31
+195 75 up 6 on 0
+max score delta on matching labels 71

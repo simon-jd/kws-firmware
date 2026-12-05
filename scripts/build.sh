@@ -11,8 +11,7 @@
 #   frdm-mcuboot  sysbuild: MCUboot + signed app for frdm_mcxn947/mcxn947/cpu0
 #   frdm-mcuboot-next   the same, version from app/upgrade/VERSION.next (the good upgrade, M3)
 #   frdm-mcuboot-fault  VERSION.fault (0.1.2) + CONFIG_KWS_SELFTEST_FAULT: signed, boots, fails its self-test (M3 revert)
-# No NPU target: an NPU build of the app needs the model converted with NXP's neutron-converter, which is not
-# installed (docs/plan.md Task 13). scripts/build-refs.sh neutron builds the upstream tflm_neutron sample only.
+#   frdm-mcuboot-npu  same signed timer app, compiled KWS model and runtime from NEUTRON_SDK_ROOT (3.3.1)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 # shellcheck source=env.sh
@@ -35,6 +34,11 @@ case "$t" in
       -DEXTRA_CONF_FILE="stream.conf;stream_vcom.conf" \
       -DEXTRA_DTC_OVERLAY_FILE=boards/frdm_mcxn947_mcxn947_cpu0_stream_vcom.overlay "$@" > "$log" 2>&1 ;;
   frdm)     west build -p always -b frdm_mcxn947/mcxn947/cpu0 -d build/app-frdm app "$@" > "$log" 2>&1 ;;
+  frdm-mcuboot-npu)
+    : "${NEUTRON_SDK_ROOT:?set NEUTRON_SDK_ROOT to the eIQ Neutron SDK 3.3.1 directory}"
+    west build -p always --sysbuild -b frdm_mcxn947/mcxn947/cpu0 -d "build/app-$t" app \
+      -DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE="\"$KEY\"" -DEXTRA_CONF_FILE=mcuboot.conf \
+      -Dapp_CONFIG_TFLM_NXP_NEUTRON=y "$@" > "$log" 2>&1 ;;
   frdm-mcuboot)
     west build -p always --sysbuild -b frdm_mcxn947/mcxn947/cpu0 -d build/app-frdm-mcuboot app \
       -DSB_CONFIG_BOOT_SIGNATURE_KEY_FILE="\"$KEY\"" -DEXTRA_CONF_FILE=mcuboot.conf "$@" > "$log" 2>&1 ;;

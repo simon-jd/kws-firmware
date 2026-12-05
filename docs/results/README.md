@@ -75,17 +75,17 @@ Each spelling links to its first use on that page; page names are paths from the
 | `112503f` | `1bca3e45dc41a787fd422281c86b0d9a78dee15f` | [/docs/results/m3.md:70](m3.md?plain=1#L70) |
 | `468829c` | `bf9c5e79263fe0df38558ea46d58628badcf2173` | [/docs/results/m3.md:71](m3.md?plain=1#L71) |
 | `dce5e72` | `d201b653fbbf901dfb6bfa2d55a615f0ab0290cf` | [/docs/results/m3/README.md:17](m3/README.md?plain=1#L17) |
-| `9ef9c69ff5c6` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/docs/results/m4.md:9](m4.md?plain=1#L9) |
-| `e8cd4b5ff85f` | `2e04bfe726854c356c219e670c5f6ca46972be16` | [/docs/results/m4.md:63](m4.md?plain=1#L63) |
-| `9ef9c69` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/docs/results/m4.md:72](m4.md?plain=1#L72) |
-| `3cc1d38e6d42` | `762801a5daba18ca7383651c1864e7cad2f89dcd` | [/docs/results/m4.md:108](m4.md?plain=1#L108) |
+| `9ef9c69ff5c6` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/docs/results/m4.md:13](m4.md?plain=1#L13) |
+| `e8cd4b5ff85f` | `2e04bfe726854c356c219e670c5f6ca46972be16` | [/docs/results/m4.md:65](m4.md?plain=1#L65) |
+| `9ef9c69` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/docs/results/m4.md:74](m4.md?plain=1#L74) |
+| `3cc1d38e6d42` | `762801a5daba18ca7383651c1864e7cad2f89dcd` | [/docs/results/m4.md:110](m4.md?plain=1#L110) |
 | `9ef9c69ff5c6` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/docs/results/m4/README.md:8](m4/README.md?plain=1#L8) |
 | `e8cd4b5ff85f` | `2e04bfe726854c356c219e670c5f6ca46972be16` | [/docs/results/m4/README.md:12](m4/README.md?plain=1#L12) |
 | `9ef9c69` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/README.md:76](../../README.md?plain=1#L76) |
 | `3cc1d38` | `762801a5daba18ca7383651c1864e7cad2f89dcd` | [/docs/plan.md:597](../plan.md?plain=1#L597) |
 | `dce5e72` | `d201b653fbbf901dfb6bfa2d55a615f0ab0290cf` | [/docs/plan.md:644](../plan.md?plain=1#L644) |
-| `9ef9c69` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/docs/plan.md:670](../plan.md?plain=1#L670) |
-| `e8cd4b5` | `2e04bfe726854c356c219e670c5f6ca46972be16` | [/docs/plan.md:674](../plan.md?plain=1#L674) |
+| `9ef9c69` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/docs/plan.md:663](../plan.md?plain=1#L663) |
+| `e8cd4b5` | `2e04bfe726854c356c219e670c5f6ca46972be16` | [/docs/plan.md:667](../plan.md?plain=1#L667) |
 | `9ef9c69` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/docs/review/h2.md:13](../review/h2.md?plain=1#L13) |
 | `c2dbf2a` | `4e21797be9d866806a8586ab62b4577633e8661d` | [/docs/review/h2.md:16](../review/h2.md?plain=1#L16) |
 | `9c2e26b` | `fe76bd06b87d5e24ff3c5fc1aa13d96ff99702e4` | [/docs/review/h2.md:16](../review/h2.md?plain=1#L16) |
@@ -95,3 +95,13 @@ Each spelling links to its first use on that page; page names are paths from the
 | `55b78b666753` | `2f2c6228b53cc7a80167b500ec720a8edcb73afd` | [/docs/review/h2.md:16](../review/h2.md?plain=1#L16) |
 | `be2cb6732e04` | `9623a74d0c3b571857aab84f50da6f4936daabca` | [/docs/review/refactor-review.md:159](../review/refactor-review.md?plain=1#L159) |
 | `d1b8e3ddfb01` | `3e5acee24637b033b7e10431c0b4946d201e22fa` | [/docs/review/refactor-review.md:159](../review/refactor-review.md?plain=1#L159) |
+
+
+## December 5 CPU and Neutron image revisions
+
+The new board banners use the source revisions in this history directly. Earlier firmware can print during
+programming. Use the post-reset banner for each timed capture.
+
+- `5804e5941ec0` was built from `5804e5941ec045bd24d32c47ac008bddbbfdc5a9`. [Board banner](m4/2026-12-05T043720Z-test_cpu_stage_timing.log#L95)
+- `5804e5941ec0-dirty` was built from `5804e5941ec045bd24d32c47ac008bddbbfdc5a9` with local changes at flash time. [Board banner](m4/2026-12-05T043720Z-test_cpu_vs_npu.log#L369)
+- `5debb1c1e93a` was built from `5debb1c1e93aa80b65a7c46a89569eaa4cb535c0`. [Board banner](m4/2026-12-05T044125Z-test_cpu_stage_timing.log#L94)

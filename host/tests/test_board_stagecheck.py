@@ -19,16 +19,17 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tests" / "board"))
 
 import kwsboard  # noqa: E402
+from stagecapture import WARMUP_R  # noqa: E402
 from stagecheck import SLACK_US, STATS_EVERY, check_capture, report_bytes  # noqa: E402
 
 # The m4 mark is registered by the board conftest, which this host run does not load.
 with warnings.catch_warnings():
     warnings.simplefilter("ignore", pytest.PytestUnknownMarkWarning)
     import test_m4_cpu  # noqa: E402
+    import test_m4_npu  # noqa: E402
 
 BAUD = 115200
 INF = 57800
-WARMUP_R = 20
 N = 50  # same window count as the QEMU board test
 
 U_LINE = "KWS U st=pass checked=30 bad=0 first_bad_w=-1 got=0 want=0 act=none err=0"
@@ -572,7 +573,7 @@ def _drive(lines: list[str], log_path: Path, qemu: bool, console_cls=kwsboard.Co
 
 def _stream(qemu: bool, **options) -> list[str]:
     n = 50 if qemu else 200
-    return console(windows=test_m4_cpu.WARMUP_R + n + 20, **options)
+    return console(windows=WARMUP_R + n + 20, **options)
 
 
 @pytest.mark.parametrize("qemu", [True, False])
@@ -622,14 +623,14 @@ def _s_after_warmup(lines: list[str]) -> bool:
     for line in lines:
         if kwsboard.record(line, "R") is not None:
             seen += 1
-        elif seen >= test_m4_cpu.WARMUP_R and kwsboard.record(line, "S") is not None:
+        elif seen >= WARMUP_R and kwsboard.record(line, "S") is not None:
             return True
     return False
 
 
 def _waiting_for_s0(lines: list[str]) -> bool:
     """True from the end of the warm-up until S0 is read: the read for S0 is the next one."""
-    return _r_lines(lines) >= test_m4_cpu.WARMUP_R and not _s_after_warmup(lines)
+    return _r_lines(lines) >= WARMUP_R and not _s_after_warmup(lines)
 
 
 @pytest.mark.parametrize("when", [_waiting_for_s0, _s_after_warmup], ids=["waiting-for-s0", "after-s0"])
@@ -667,3 +668,48 @@ def test_failing_board_capture_still_logs_breakdown_and_uart_notes(tmp_path):
     assert any(
         note.startswith("rep/line=") and "bytes=" in note and f"baud={BAUD}" in note for note in notes
     )
+
+
+def _paired_capture(tmp_path, lines, model="6d36665f", clip="9f9772db"):
+    q = queue.Queue()
+    for line in lines:
+        q.put(line)
+    expected = [{"top_index": 2, "score": 127}]
+    con = kwsboard.Console(q, lambda _data: None, tmp_path / "capture.log")
+    try:
+        return test_m4_npu._run(lambda _dir: con, tmp_path, expected, model, clip, BAUD)
+    finally:
+        con.close()
+
+
+@pytest.mark.parametrize(("model", "clip", "skip_w", "passes"), [
+    ("6d36665f", "9f9772db", None, True),
+    ("8322bf51", "9f9772db", None, False),
+    ("6d36665f", "deadbeef", None, False),
+    ("6d36665f", "9f9772db", 0, False),
+])
+def test_paired_capture_checks_image_and_window_identity(tmp_path, model, clip, skip_w, passes):
+    lines = console(windows=240, skip_w=skip_w, advance_skip=skip_w is not None, u_after_w=29)
+    if passes:
+        _, _, records, errors = _paired_capture(tmp_path, lines, model, clip)
+        assert len(records) == 200 and not errors
+    else:
+        with pytest.raises(AssertionError):
+            _paired_capture(tmp_path, lines, model, clip)
+
+
+@pytest.mark.parametrize("revision", ["0123456789ab-dirty", "unknown"])
+def test_paired_capture_requires_clean_revision(tmp_path, revision):
+    lines = console(windows=240, u_after_w=29)
+    lines = [line.replace("git=0123456789ab", f"git={revision}") for line in lines]
+    with pytest.raises(AssertionError, match="clean firmware revision"):
+        _paired_capture(tmp_path, lines)
+
+
+@pytest.mark.parametrize("verdict", [None, "fail", "running"])
+def test_paired_capture_requires_passing_selftest(tmp_path, verdict):
+    lines = console(windows=240, u_after_w=29 if verdict else None)
+    if verdict:
+        lines = [line.replace("st=pass", f"st={verdict}") for line in lines]
+    with pytest.raises(AssertionError, match="self-test verdict"):
+        _paired_capture(tmp_path, lines)

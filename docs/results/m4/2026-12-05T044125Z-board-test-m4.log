@@ -1,0 +1,50 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: <home>
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 26 items / 24 deselected / 2 selected
+
+tests/board/test_m4_cpu.py .                                             [ 50%]
+tests/board/test_m4_npu.py F                                             [100%]
+
+=================================== FAILURES ===================================
+_______________________________ test_cpu_vs_npu ________________________________
+
+ctx = <conftest.Ctx object at 0x71f16a7704a0>
+boot = <function boot.<locals>._boot at 0x71f16a4d3ce0>
+expected = [{'w': '0', 'end_sample': '16000', 'end_seq': '99', 'wraps': '0', ...}, {'w': '1', 'end_sample': '17600', 'end_seq': '...00', 'end_seq': '139', 'wraps': '0', ...}, {'w': '5', 'end_sample': '24000', 'end_seq': '149', 'wraps': '0', ...}, ...]
+
+    def test_cpu_vs_npu(ctx, boot, expected):
+        if ctx.npu_build_dir is None:
+            pytest.skip("pass --npu-build-dir to compare the two images")
+        model_dir = ctx.npu_build_dir / "app/neutron_model"
+        original = (ROOT / "app/model/model.sha256").read_text().split()[0]
+        assert hashlib.sha256((model_dir / "dscnn_int8.tflite").read_bytes()).hexdigest() == original
+        compiled = hashlib.sha256((model_dir / "dscnn_mcxn94x.tflite").read_bytes()).hexdigest()
+        assert compiled[:8] != original[:8]
+        clip_id = f"{zlib.crc32((ROOT / 'app/audio/clip.bin').read_bytes()):08x}"
+        cpu_con, cpu, cpu_results, errors = _run(boot, ctx.build_dir, expected, original[:8], clip_id, ctx.target.baud)
+        assert not errors, errors
+>       cpu_features = _diagnostic_features(cpu_con)
+                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/board/test_m4_npu.py:57:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+con = <kwsboard.Console object at 0x71f16a4b4fb0>
+
+    def _diagnostic_features(con):
+        # Replay the four clip positions with top-1 differences in the first run.
+        # "features" prints the next input tensor. Keep UART requests outside the timed interval.
+        samples = {}
+        for phase in (13, 16, 75, 118):
+            w = 2 * CLIP_WINDOWS + phase
+            con.read_until(lambda line: f"KWS R w={w - 1} " in line, timeout=20)
+            got, values = con.features()
+>           assert got == w and len(values) == FE_COEFFS * FE_COLUMNS, (got, w, len(values))
+E           AssertionError: (258, 256, 490)
+E           assert (258 == 256)
+
+tests/board/test_m4_npu.py:41: AssertionError
+============ 1 failed, 1 passed, 24 deselected in 79.37s (0:01:19) =============

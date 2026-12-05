@@ -55,8 +55,28 @@ target_sources(app PRIVATE
   src/consumer.c
   src/report.c
   src/infer_tflm.cpp
-  model/model_data.c
 )
+if(CONFIG_TFLM_NXP_NEUTRON)
+  # The compiler, headers, driver and firmware are an ABI-matched SDK release.
+  set(NEUTRON_SDK_ROOT "$ENV{NEUTRON_SDK_ROOT}" CACHE PATH "eIQ Neutron SDK 3.3.1")
+  set(mcxn ${NEUTRON_SDK_ROOT}/target/mcxn94x)
+  set_target_properties(neutron_driver PROPERTIES IMPORTED_LOCATION ${mcxn}/mcxn/libNeutronDriver.a)
+  set_target_properties(neutron_firmware PROPERTIES IMPORTED_LOCATION ${mcxn}/mcxn/libNeutronFirmware.a)
+  target_include_directories(tflm_nxp_neutron BEFORE PUBLIC ${mcxn}/driver/include ${mcxn}/common/include)
+  target_compile_options(tflm_nxp_neutron PRIVATE -include ${CMAKE_CURRENT_SOURCE_DIR}/src/neutron_error_compat.h)
+
+  set(compiled ${CMAKE_CURRENT_BINARY_DIR}/neutron_model)
+  set(convert ${CMAKE_CURRENT_SOURCE_DIR}/../scripts/convert_neutron.py)
+  set(compiler ${NEUTRON_SDK_ROOT}/bin/neutron-compiler)
+  add_custom_command(OUTPUT ${compiled}/model_data.c ${compiled}/model_data.h
+    BYPRODUCTS ${compiled}/dscnn_int8.tflite ${compiled}/dscnn_mcxn94x.tflite
+    COMMAND ${PYTHON_EXECUTABLE} ${convert} ${compiler} ${CMAKE_CURRENT_SOURCE_DIR}/model ${compiled}
+    DEPENDS ${compiler} ${convert} model/model_data.c model/model.sha256 VERBATIM)
+  target_include_directories(app BEFORE PRIVATE ${compiled})
+  target_sources(app PRIVATE ${compiled}/model_data.c)
+else()
+  target_sources(app PRIVATE model/model_data.c)
+endif()
 target_sources_ifdef(CONFIG_SHELL app PRIVATE src/shell_cmds.c)
 target_sources_ifdef(CONFIG_KWS_FLASH_CACHE_RESTORE app PRIVATE src/flash_cache.c)
 target_sources_ifdef(CONFIG_KWS_INPUT_TIMER app PRIVATE src/producer_timer.c src/clip.c)

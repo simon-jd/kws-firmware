@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Flash the FRDM-MCXN947 through the on-board MCU-Link.
-#   bash scripts/flash.sh [-r pyocd|linkserver] [--clip] <build dir>   west flash (sysbuild: MCUboot + signed app)
+#   bash scripts/flash.sh [-r pyocd|linkserver] [--clip] [--no-rebuild] <build dir>   west flash (sysbuild: MCUboot + signed app)
 #   bash scripts/flash.sh [-r pyocd|linkserver] --clip-only [build dir]  only the known clip -> audio partition
 #   bash scripts/flash.sh [-r pyocd|linkserver] --reset                   reset, no programming
 # The clip (app/audio/clip.bin, raw int16) lives in the 'audio' partition. --clip and --clip-only take its
@@ -11,13 +11,14 @@ cd "$(dirname "$0")/.."
 . scripts/env.sh
 . scripts/lib/clip_addr.sh
 
-runner=pyocd clip=0 clip_only=0 reset=0 dir=
+runner=pyocd clip=0 clip_only=0 reset=0 rebuild=1 dir=
 while [ $# -gt 0 ]; do
   case "$1" in
     -r) runner="$2"; shift ;;
     --clip) clip=1 ;;
     --clip-only) clip_only=1 ;;
     --reset) reset=1 ;;
+    --no-rebuild) rebuild=0 ;;
     *) dir="$1" ;;
   esac
   shift
@@ -93,9 +94,10 @@ if [ "$reset" = 1 ]; then
 elif [ "$clip_only" = 1 ]; then
   flash_clip || rc=1
 else
-  [ -n "$dir" ] || { echo "usage: flash.sh [-r runner] [--clip] <build dir> | --clip-only [build dir] | --reset"; exit 2; }
+  [ -n "$dir" ] || { echo "usage: flash.sh [-r runner] [--clip] [--no-rebuild] <build dir> | --clip-only [build dir] | --reset"; exit 2; }
   if [ "$clip" = 1 ]; then flash_clip || rc=1; fi
   west_opts=()
+  [ "$rebuild" = 0 ] && west_opts+=(--no-rebuild)
   [ "$runner" = pyocd ] && for o in "${PYOCD_PROG_OPTS[@]}"; do west_opts+=("--flash-opt=$o"); done
   prog=run
   [ "$runner" = pyocd ] && prog=run_prog
