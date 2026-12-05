@@ -7,6 +7,7 @@ import zlib
 import pytest
 from checks import labels, timing
 from kwsboard import ROOT
+from kwshost.constants import CLIP_WINDOWS, FE_COEFFS, FE_COLUMNS
 from kwshost.results import parse_lines
 from stagecapture import WARMUP_R, capture
 
@@ -29,6 +30,19 @@ def _run(boot, build_dir, expected, model_id, clip_id, baud):
     return con, banner, records, errors
 
 
+def _diagnostic_features(con):
+    # Replay the four clip positions with top-1 differences in the first run.
+    # "features" prints the next input tensor. Keep UART requests outside the timed interval.
+    samples = {}
+    for phase in (13, 16, 75, 118):
+        w = 2 * CLIP_WINDOWS + phase
+        con.read_until(lambda line: f"KWS R w={w - 1} " in line, timeout=20)
+        got, values = con.features()
+        assert got == w and len(values) == FE_COEFFS * FE_COLUMNS, (got, w, len(values))
+        samples[phase] = values
+    return samples
+
+
 def test_cpu_vs_npu(ctx, boot, expected):
     if ctx.npu_build_dir is None:
         pytest.skip("pass --npu-build-dir to compare the two images")
@@ -38,11 +52,14 @@ def test_cpu_vs_npu(ctx, boot, expected):
     compiled = hashlib.sha256((model_dir / "dscnn_mcxn94x.tflite").read_bytes()).hexdigest()
     assert compiled[:8] != original[:8]
     clip_id = f"{zlib.crc32((ROOT / 'app/audio/clip.bin').read_bytes()):08x}"
-    _, cpu, cpu_results, errors = _run(boot, ctx.build_dir, expected, original[:8], clip_id, ctx.target.baud)
+    cpu_con, cpu, cpu_results, errors = _run(boot, ctx.build_dir, expected, original[:8], clip_id, ctx.target.baud)
     assert not errors, errors
+    cpu_features = _diagnostic_features(cpu_con)
     con, npu, npu_results, _ = _run(boot, ctx.npu_build_dir, expected, compiled[:8], clip_id, ctx.target.baud)
     for field in ("git", "clk", "slots", "slot", "img", "fw"):
         assert cpu[field] == npu[field], (cpu, npu)
+    assert _diagnostic_features(con) == cpu_features
+    con.note("identical CPU/NPU input tensors at clip positions 13, 16, 75, 118")
     agree = sum(a["top"] == b["top"] for a, b in zip(cpu_results, npu_results, strict=True))
     con.note(f"top-1 agreement {agree}/{N}")
     assert agree >= 0.95 * N

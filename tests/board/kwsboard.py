@@ -606,7 +606,8 @@ class BoardTarget:
     kind = "board"
 
     def __init__(self, port: str, runner: str, build_dir: Path, baud: int = 115200, flash: bool = True,
-                 clip: bool = True):
+                 clip: bool = True, rebuild: bool = True):
+        self.rebuild = rebuild
         self.port, self.runner, self.baud, self.do_flash = port, runner, baud, flash
         self.clip_pending = clip  # program the audio partition together with the first image
         self.build_dir = Path(build_dir)
@@ -623,6 +624,8 @@ class BoardTarget:
 
     def flash(self, build_dir: Path, clip: bool = False) -> None:
         args = ["bash", "scripts/flash.sh", "-r", self.runner]
+        if not self.rebuild:
+            args.append("--no-rebuild")
         if clip:
             args.append("--clip")
         args.append(str(build_dir))

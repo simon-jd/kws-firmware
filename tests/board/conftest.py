@@ -126,7 +126,7 @@ class Ctx:
             self.target = None
             return
         self.target = BoardTarget(port, o("--runner"), self.build_dir, o("--baud"), flash=not o("--no-flash"),
-                                  clip=flash_clip_wanted(o))
+                                  clip=flash_clip_wanted(o), rebuild=self.npu_build_dir is None)
         if self.stream_vcom:
             self.target.consoles[self.stream_build_dir] = (o("--stream-baud"), False)
 
