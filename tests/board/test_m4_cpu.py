@@ -3,26 +3,9 @@
 from __future__ import annotations
 
 import pytest
-from kwsboard import record
-from kwshost.results import parse_lines
-from stagecheck import STATS_EVERY, check_capture
+from stagecapture import WARMUP_R, capture
 
 pytestmark = pytest.mark.m4
-
-WARMUP_R = 20
-
-
-def _await_r(n: int):
-    """Predicate: n KWS R lines have arrived since this counter started."""
-    seen = 0
-
-    def pred(line: str) -> bool:
-        nonlocal seen
-        if record(line, "R") is not None:
-            seen += 1
-        return seen >= n
-
-    return pred
 
 
 def test_cpu_stage_timing(ctx, boot):
@@ -38,38 +21,4 @@ def test_cpu_stage_timing(ctx, boot):
     n = 50 if ctx.qemu else 200
     con = boot()
     con.banner()
-    con.read_until(_await_r(WARMUP_R), timeout=60)
-
-    sent = len(con.requests)
-    got = con.read_until(lambda l: record(l, "S", con.note) is not None, timeout=30)
-    s0 = record(got[-1], "S")
-    assert s0 is not None and s0["run"] % STATS_EVERY == 0, got[-1]
-    s0_at = len(con.lines) - 1
-    assert record(con.lines[s0_at], "S") == s0, con.lines[s0_at]
-
-    def _later_s(line: str) -> bool:
-        rec = record(line, "S", con.note)
-        return rec is not None and rec["run"] >= s0["run"] + n
-
-    got = con.read_until(_later_s, timeout=60 + n * 0.5)
-    s1 = record(got[-1], "S")
-    assert s1 is not None and s1["run"] % STATS_EVERY == 0, got[-1]
-    s1_at = len(con.lines) - 1
-    assert record(con.lines[s1_at], "S") == s1, con.lines[s1_at]
-
-    con.note(f"S0 {s0}")
-    con.note(f"S1 {s1}")
-    # A shell echo during the capture can split a report line on the board's shared UART.
-    assert len(con.requests) == sent, con.requests[sent:]
-    device_errors = parse_lines(con.lines).e
-    assert not device_errors, device_errors
-    b, _notes = check_capture(
-        con.lines,
-        s0_at,
-        s1_at,
-        s0,
-        s1,
-        None if ctx.qemu else ctx.target.baud,
-        note=con.note,
-    )
-    assert b["windows"] >= n, b
+    capture(con, n, None if ctx.qemu else ctx.target.baud)
