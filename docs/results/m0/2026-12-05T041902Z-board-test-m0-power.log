@@ -1,0 +1,15 @@
+# board-test.sh m0-power -m m0 --attach (exit 0); the host path after rootdir is shortened to .
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: .
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 21 items / 17 deselected / 4 selected
+
+tests/board/test_m0_boot.py sss.                                         [100%]
+
+=========================== short test summary info ============================
+SKIPPED [1] tests/board/test_m0_boot.py:25: --attach: only the power-cycle check runs (no flash, no reset)
+SKIPPED [1] tests/board/test_m0_boot.py:42: --attach: only the power-cycle check runs (no flash, no reset)
+SKIPPED [1] tests/board/test_m0_boot.py:54: --attach: only the power-cycle check runs (no flash, no reset)
+================= 1 passed, 3 skipped, 17 deselected in 5.16s ==================

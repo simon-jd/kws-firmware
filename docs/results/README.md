@@ -55,10 +55,10 @@ Each spelling links to its first use on that page; page names are paths from the
 | `4bc8897` | `9f665f313ebc0a6cddb430b3875708fa4e69ecda` | [/docs/results/footprint/README.md:11](footprint/README.md?plain=1#L11) |
 | `6fc098b01301` | `2a72ce2983a94418c625e06212994024b641bae1` | [/docs/results/footprint/README.md:15](footprint/README.md?plain=1#L15) |
 | `c2dbf2a7d044` | `4e21797be9d866806a8586ab62b4577633e8661d` | [/docs/results/m0.md:12](m0.md?plain=1#L12) |
-| `226d2986ac3f` | `39caf2cd1a03d8ed65bf33fe74918acfe0a397f1` | [/docs/results/m0.md:30](m0.md?plain=1#L30) |
-| `6fc098b` | `2a72ce2983a94418c625e06212994024b641bae1` | [/docs/results/m0.md:112](m0.md?plain=1#L112) |
-| `55b78b6` | `2f2c6228b53cc7a80167b500ec720a8edcb73afd` | [/docs/results/m0.md:173](m0.md?plain=1#L173) |
-| `55b78b666753` | `2f2c6228b53cc7a80167b500ec720a8edcb73afd` | [/docs/results/m0.md:174](m0.md?plain=1#L174) |
+| `226d2986ac3f` | `39caf2cd1a03d8ed65bf33fe74918acfe0a397f1` | [/docs/results/m0.md:28](m0.md?plain=1#L28) |
+| `6fc098b` | `2a72ce2983a94418c625e06212994024b641bae1` | [/docs/results/m0.md:110](m0.md?plain=1#L110) |
+| `55b78b6` | `2f2c6228b53cc7a80167b500ec720a8edcb73afd` | [/docs/results/m0.md:170](m0.md?plain=1#L170) |
+| `55b78b666753` | `2f2c6228b53cc7a80167b500ec720a8edcb73afd` | [/docs/results/m0.md:181](m0.md?plain=1#L181) |
 | `9c2e26b` | `fe76bd06b87d5e24ff3c5fc1aa13d96ff99702e4` | [/docs/results/m1.md:13](m1.md?plain=1#L13) |
 | `9c2e26b44cbe` | `fe76bd06b87d5e24ff3c5fc1aa13d96ff99702e4` | [/docs/results/m1.md:19](m1.md?plain=1#L19) |
 | `3cc1d38e6d42` | `762801a5daba18ca7383651c1864e7cad2f89dcd` | [/docs/results/m2.md:7](m2.md?plain=1#L7) |
@@ -81,7 +81,7 @@ Each spelling links to its first use on that page; page names are paths from the
 | `3cc1d38e6d42` | `762801a5daba18ca7383651c1864e7cad2f89dcd` | [/docs/results/m4.md:108](m4.md?plain=1#L108) |
 | `9ef9c69ff5c6` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/docs/results/m4/README.md:8](m4/README.md?plain=1#L8) |
 | `e8cd4b5ff85f` | `2e04bfe726854c356c219e670c5f6ca46972be16` | [/docs/results/m4/README.md:12](m4/README.md?plain=1#L12) |
-| `9ef9c69` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/README.md:78](../../README.md?plain=1#L78) |
+| `9ef9c69` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/README.md:76](../../README.md?plain=1#L76) |
 | `3cc1d38` | `762801a5daba18ca7383651c1864e7cad2f89dcd` | [/docs/plan.md:597](../plan.md?plain=1#L597) |
 | `dce5e72` | `d201b653fbbf901dfb6bfa2d55a615f0ab0290cf` | [/docs/plan.md:644](../plan.md?plain=1#L644) |
 | `9ef9c69` | `f37a89d181d38cafad56c3fb478fd4149688945f` | [/docs/plan.md:670](../plan.md?plain=1#L670) |
@@ -92,7 +92,6 @@ Each spelling links to its first use on that page; page names are paths from the
 | `3cc1d38` | `762801a5daba18ca7383651c1864e7cad2f89dcd` | [/docs/review/h2.md:16](../review/h2.md?plain=1#L16) |
 | `dce5e72` | `d201b653fbbf901dfb6bfa2d55a615f0ab0290cf` | [/docs/review/h2.md:17](../review/h2.md?plain=1#L17) |
 | `6fc098b` | `2a72ce2983a94418c625e06212994024b641bae1` | [/docs/review/h2.md:18](../review/h2.md?plain=1#L18) |
-| `55b78b666753` | `2f2c6228b53cc7a80167b500ec720a8edcb73afd` | [/docs/review/h2.md:32](../review/h2.md?plain=1#L32) |
-| `55b78b6` | `2f2c6228b53cc7a80167b500ec720a8edcb73afd` | [/docs/review/h2.md:32](../review/h2.md?plain=1#L32) |
+| `55b78b666753` | `2f2c6228b53cc7a80167b500ec720a8edcb73afd` | [/docs/review/h2.md:16](../review/h2.md?plain=1#L16) |
 | `be2cb6732e04` | `9623a74d0c3b571857aab84f50da6f4936daabca` | [/docs/review/refactor-review.md:159](../review/refactor-review.md?plain=1#L159) |
 | `d1b8e3ddfb01` | `3e5acee24637b033b7e10431c0b4946d201e22fa` | [/docs/review/refactor-review.md:159](../review/refactor-review.md?plain=1#L159) |
