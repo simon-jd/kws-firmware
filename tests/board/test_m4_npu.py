@@ -34,8 +34,10 @@ def _diagnostic_features(con):
     # Replay the four clip positions with top-1 differences in the first run.
     # "features" prints the next input tensor. Keep UART requests outside the timed interval.
     samples = {}
-    for phase in (13, 16, 75, 118):
-        w = 2 * CLIP_WINDOWS + phase
+    # Printing 490 values can delay the queued R lines by several strides.
+    # Take position 13 on the next lap so no two requests are closer than 1.5 s.
+    for w in (256, 315, 358, 373):
+        phase = w % CLIP_WINDOWS
         con.read_until(lambda line: f"KWS R w={w - 1} " in line, timeout=20)
         got, values = con.features()
         assert got == w and len(values) == FE_COEFFS * FE_COLUMNS, (got, w, len(values))
