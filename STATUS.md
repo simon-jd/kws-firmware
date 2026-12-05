@@ -2,8 +2,10 @@ STATE: WAITING-USER
 REFACTOR: DONE 2026-12-02 (docs/review/refactor.md)
 
 The [hands-on debugging episode](docs/review/debug-episode-guide.md) is still open.
-The guide records the USB1 sender, VCOM snapshots and host checks exercised on
-the FRDM-MCXN947. The CDC debugger and LinkServer commands remain unverified.
+On the FRDM-MCXN947 USB1 stream image, both `west debug` and a separate
+`west debugserver` with GDB connected to CPU0 through pyOCD. After detach,
+the VCOM counters showed eight USB1 frames processed after each connection.
+The guide lists the LinkServer commands and individual probes that remain untried.
 
 The MCU-Link stopped enumerating during upgrade testing on December 2. After the
 December 3 replug, the attach check found the M3 upgrade image (0.1.1) running.

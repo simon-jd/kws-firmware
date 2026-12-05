@@ -32,8 +32,9 @@ the MLPerf Tiny DS-CNN-S architecture. [Designed here](#designed-here) · [Reuse
 [Board status](STATUS.md) · [Results and remaining board work](docs/review/h2.md)
 
 The hands-on debugging exercise is pending. Its guide shows how to locate the first missing frame and replay the
-same clip to compare the counters after a fix. It records the USB1 sender and VCOM snapshot checks and identifies
-the CDC debugger commands, LinkServer commands and individual probes still untried.
+same clip to compare the counters after a fix. On the USB1 stream image, both pyOCD methods connected to CPU0.
+After each detach, eight frames sent over USB1 appeared in the VCOM counters. The guide lists the LinkServer
+commands and individual probes that remain untried.
 [Debugging guide](docs/review/debug-episode-guide.md)
 
 ## Designed here
