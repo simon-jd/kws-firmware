@@ -1,0 +1,9 @@
+kwshost send --port /dev/serial/by-id/usb-Zephyr_Project_kws-firmware_stream_<serial>-if00 --clip ../app/audio/clip.bin --rate 2.0 --loops 5
+sent frames=6000 bytes=2028550 duration_s=29.995 bytes_per_s=67629 late_max_ms=0.28
+final rx 6000 lvl 0
+final rx 6000 lvl 0
+kwshost check --log <log-dir>/guide-console.log --sent 6000
+windows=388 skipped=203 gap_windows=0 misaligned=0 restarts=0
+last S: rx=6000 proc=6000 drop=0 lvl=0 lost=0 transport_loss=0 path=stream
+malformed=0
+CHECK OK

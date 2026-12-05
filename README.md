@@ -17,7 +17,7 @@ the MLPerf Tiny DS-CNN-S architecture. [Designed here](#designed-here) · [Reuse
   without another download. After both USB cables were unplugged and power was restored on 2026-12-05, the attach-only check confirmed the signed recovery image booted from flash. [Boot logs and procedure](docs/results/m0.md)
 - **M1 · Continuous input.** In separate 10-minute runs, timer replay from flash and real-time streaming over
   the MCU-Link virtual serial port (VCOM) both recorded zero ring drops and zero skipped windows. The timer run met
-  every deadline and the VCOM run missed two. The USB CDC ACM port enumerates; streaming over it still needs a board test. [Input tests and logs](docs/results/m1.md)
+  every deadline and the VCOM run missed two. In a third 10-minute run, USB1 CDC delivered all 60,000 frames. The consumer processed every frame, with zero skipped windows or missed deadlines. [Input tests and logs](docs/results/m1.md)
 - **M2 · CPU inference and overload.** Across 1,000 timer-fed windows at 150 MHz, median inference took 57.806 ms.
   All 1,000 results met the 100 ms deadline measured from the last frame. In a separate run, adding 250 ms per
   inference filled the ring. The first two windows without the added delay (325 and 326) still missed the deadline.
@@ -32,8 +32,8 @@ the MLPerf Tiny DS-CNN-S architecture. [Designed here](#designed-here) · [Reuse
 [Board status](STATUS.md) · [Results and remaining board work](docs/review/h2.md)
 
 The hands-on debugging exercise is pending. Its guide shows how to locate the first missing frame and replay the
-same clip to compare the counters after a fix; its board commands were checked on the board, except the CDC stream
-and LinkServer ones, and it marks those and the breakpoints and watchpoints not tried there.
+same clip to compare the counters after a fix. It records the USB1 sender and VCOM snapshot checks and identifies
+the CDC debugger commands, LinkServer commands and individual probes still untried.
 [Debugging guide](docs/review/debug-episode-guide.md)
 
 ## Designed here

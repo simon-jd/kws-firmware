@@ -1,0 +1,10 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.15, pytest-9.2.0, pluggy-1.7.0
+rootdir: <host-home>
+configfile: pyproject.toml
+plugins: platformdirs-4.14.8
+collected 26 items / 21 deselected / 5 selected
+
+tests/board/test_m1_input.py .....                                       [100%]
+
+================= 5 passed, 21 deselected in 709.14s (0:11:49) =================

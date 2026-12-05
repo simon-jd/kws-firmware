@@ -15,9 +15,9 @@ Conventions:
   `scripts/board-test.sh` and the Zephyr `west` runners for this board (`pyocd`, `linkserver`, `jlink`). Each
   section says which of them were run on an FRDM-MCXN947 for this guide and what happened, with the board logs in
   `docs/results/debug-guide/` (its README lists them; like the results in section 6, read the logs after the
-  episode). The ones not run need what the build host did not have: the udev rule that `scripts/board-detect.sh`
-  prints for the CDC stream port on the USB1 connector (the cable is connected and the port enumerates), or NXP
-  LinkServer. pyOCD is in the repository's `.venv`; NXP LinkServer is a separate install from NXP.
+  episode). USB1 carries CDC frame data and the MCU-Link VCOM carries the console.
+  Run `getfacl -e` on the tty that the USB1 by-id link resolves to and check the named user's effective read/write
+  permissions before sending. pyOCD is in the repository's `.venv`. NXP LinkServer is a separate install.
 - **(QEMU)** marks a command exercised on the QEMU build (`mps2/an521/cpu0`, `qemu-m33` and `qemu-m33-stream`).
   Use the board for timing measurements. Unmarked commands run on the
   build host alone (building, the host checks on a saved log).
@@ -78,8 +78,8 @@ On the board: the milestone 0 command is the one behind `docs/results/m0.md`. `f
 wrote the clip at 0x194000 and then the image, each in one programmer call, and the image booted with
 `slot=-1 img=none` and `clip=9f9772db` in its V line (`docs/results/debug-guide/02-flash.log`, `02-console.log`).
 `flash.sh build/app-frdm-stream-vcom` was run in section 4.6 (`11b-steps.log`) and by the harness in section 3.3.
-`flash.sh build/app-frdm-stream` was not run: its CDC port needs the USB1 data cable and the udev rule (see the
-conventions above).
+For the December 5 USB1 check, `scripts/flash.sh -r pyocd --no-rebuild build/app-frdm-stream` programmed the
+stream image in one call. The [M0 log](../results/m0/2026-12-05T051943Z-cdc-console.log) shows its banner and ready line.
 
 For timer and USB CDC input, the console is the MCU-Link VCOM at 115200 Bd
 (`scripts/lib/vcom.sh` finds it). Keep a log of every run. For VCOM input, use section 3.3's
@@ -178,8 +178,9 @@ set `kws inject <ms>` on the console first and send at 1x. Leave the counters ru
     --rate 2.0 --loops 5)
 ```
 
-This CDC send, its final snapshot and its `kwshost check --sent` were not run on the board for this guide: the
-`kws-firmware_stream` port needs the USB1 data cable and the udev rule. The VCOM recipe below was run.
+On December 5 this CDC command sent 6,000 frames in 29.995 s. Two `kws stats` replies more than one second apart
+showed `rx=proc=6000` and `lvl=0`. The checker with `--sent 6000` reported zero transport loss, ring drops or
+misaligned windows. The scheduler skipped 203 windows at this rate. [Sender and check](../results/debug-guide/07c-cdc-host.log) · [VCOM snapshots](../results/debug-guide/07c-cdc-console.log)
 
 **Final snapshot (frdm-stream and QEMU).** Once the sender returns, keep its `sent frames=` count (`N`) and stop
 sending. Type `kws stats` on the firmware console and wait for a new `KWS S` line. Request another at least one
@@ -261,8 +262,7 @@ bash scripts/board-test.sh m1 -m m1 --stream-transport vcom -k test_stream_2x
 ```
 
 The `--stream-transport vcom` run passed on the board, and its log has the `2x: sent` note and the final S line
-(`docs/results/debug-guide/07h-board-test-m1.log`, `07h-test_stream_2x.log`). The CDC run (the line without
-`--stream-transport`) and the `--sent` check of a CDC log were not run: no udev rule for the CDC port.
+(`docs/results/debug-guide/07h-board-test-m1.log`, `07h-test_stream_2x.log`). The same 2× test passed in the [five-test CDC run](../results/m1.md#usb1-cdc-stream) with explicit CDC selection and a reset of the flashed image. The host check used `--sent 2000` on that test’s own log.
 
 On QEMU, start the stream image in terminal 1. In terminal 2, use the pty named in
 `char device redirected to /dev/pts/<n> (label hostS0)`. Run `. scripts/env.sh` in both terminals.
@@ -484,7 +484,7 @@ and `continue` booted it (`10b-west-debug.log`, `10b-console.log`). The separate
 well; see the reconnect paragraph below.
 
 **Board streamed clip over USB CDC (`frdm-stream`).** Choose one method for the CDC image flashed in section 2.
-These were not run on the board for this guide (no udev rule for the CDC port).
+The following CDC-image debugger commands have not been exercised on the board for this guide. The USB1 sender and VCOM shell use the procedure in section 3.3.
 
 ```bash
 # (board) attach with LinkServer

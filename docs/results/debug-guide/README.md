@@ -8,7 +8,7 @@ the guide refers to.
 These logs record the counters of overloaded runs, and some gdb logs print the frames dropped under that overload.
 Like the earlier results named in section 6 of the guide, read them after the debugging episode.
 
-All images were built from commit `3243967` (banner `git=324396779995`): `bash scripts/build.sh frdm-mcuboot`, `frdm`
+The original guide checks used images built from commit `3243967` (banner `git=324396779995`): `bash scripts/build.sh frdm-mcuboot`, `frdm`
 and `frdm-stream-vcom` in a clean checkout. The firmware, the scripts and `tests/board/` are the same at the commit
 that adds this directory; only documents and host tests changed in between. The board was an FRDM-MCXN947 on its
 MCU-Link (CMSIS-DAP), pyOCD 0.46.1 from the repository's `.venv`. Commands were run from scripts on the build host:
@@ -29,6 +29,7 @@ the capture measured with a monotonic clock and wrote as durations.
 | `04-steps.log`, `04-run-before.log`, `04-kwshost-check.log` | `port=$(. scripts/lib/vcom.sh && kws_vcom_port)` and `screen -L -Logfile run-before.log "$port" 115200`, started detached (`screen -dmS`); a reset with `bash scripts/flash.sh --reset`; `kws version` and `kws stats` typed through screen; `kwshost check` on that log |
 | `05-board-test-m2.log` | `bash scripts/board-test.sh m2 -m m2 --build-dir build/app-frdm-mcuboot -k "test_slow_consumer or test_dropped_seq_range"`: pytest output |
 | `07-steps.log`, `07-run-before.log`, `07-gdb.log`, `07-producer-before.log`, `07-send.log`, `07-kwshost-check.log` | the manual VCOM recipe of section 3.3 on `frdm-stream-vcom`: the 921600 Bd reader, `flash.sh --reset`, the VCOM server and GDB pair of section 4.6 with the first-missing-frame probes armed, the sender at `--rate 2.0`; at the first watch stop the prints of section 4.6, then the probes deleted and the run resumed; `kwshost check` on the log |
+| `07c-cdc-host.log`, `07c-cdc-console.log` | December 5 USB1 send of five clip loops at 2×, two VCOM shell snapshots, then the host check with all 6,000 frames. The [USB1 image](../README.md#december-5-usb1-cdc-image) was built separately. |
 | `07h-board-test-m1.log`, `07h-test_stream_2x.log` | `bash scripts/board-test.sh m1 -m m1 --stream-transport vcom -k test_stream_2x`: pytest output and the test's console log |
 | `08-gdb-cmds.log`, `08-attach.log`, `08-console.log` | `west attach -d build/app-frdm-mcuboot --domain app -r pyocd --no-rebuild` with the commands in `08-gdb-cmds.log`; the console for 75 s across the attach |
 | `10-steps.log`, `10-west-debug.log`, `10-console.log` | `west debug -d build/app-frdm -r pyocd` |
@@ -49,7 +50,7 @@ after the stop belong to that stop.
 
 ## The one change: absolute paths
 
-Absolute paths of the build host are replaced, and nothing else in the files is changed: the capture's log directory
+The two paths in `07c-cdc-host.log` have the USB serial number and local capture directory replaced. Its VCOM console log is unchanged. In the original checks only absolute paths of the build host are replaced: the capture's log directory
 becomes `<log-dir>`, the checkout `<checkout>`, the west workspace whose `external/` the debug information points
 into `<workspace>`, any other path under the home directory starts with `<home>`, and screen's socket directory
 `/run/screen/S-<user>`. SHA-256 of the files before the replacement, for comparison with the build host's archive:
@@ -68,6 +69,8 @@ into `<workspace>`, any other path under the home directory starts with `<home>`
 | `07-producer-before.log` | 11 | `e5aafc7967a219a9bfd9461d1a7c1d78162562502a4ef1d30ee3f01eae0a8873` |
 | `07-send.log` | 0 | `830c8801ae4ed8138ab5834f4e419d0eb60f0f4b649c79117d83a43d27f691a4` |
 | `07-kwshost-check.log` | 0 | `623e6e000a883132664edfe98da7e4c5743cb16d26086c13647e2148fc4abe6a` |
+| `07c-cdc-host.log` | 2 | `3a55b8c592c21b8f3af8f447a61c3266a3c2783085973d4a0390ba7b41507de5` |
+| `07c-cdc-console.log` | 0 | `0dedc2d76da2fc360edd6aba0ece2f9f5d0ddb85405801d0e2e900bff1416053` |
 | `07h-board-test-m1.log` | 1 | `cd7085372ca5560a5efa86b8f50914d1d000c729478184e8e695cfeb687b6443` |
 | `07h-test_stream_2x.log` | 0 | `7e8d78a7e8762b436354b3f38f2859eab20fa8c07cbaf24cdfaed2282b3434dc` |
 | `08-gdb-cmds.log` | 0 | `c700a60257c181c300fc0be4b6951c6acdfc51f35dcc0092b447c11ab959cb3f` |

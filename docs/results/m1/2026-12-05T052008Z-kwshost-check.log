@@ -1,0 +1,43 @@
+2026-12-05T052008Z-test_stream_2x.log --sent 2000
+windows=130 skipped=61 gap_windows=0 misaligned=0 restarts=0
+last S: rx=2000 proc=2000 drop=0 lvl=0 lost=0 transport_loss=0 path=stream
+malformed=0
+CHECK OK
+R lines 130 S lines 14 last {'rx': 2000, 'proc': 2000, 'drop': 0, 'lvl': 0, 'lost': 0, 'hwm': 28, 'run': 130, 'skip': 61, 'miss': 45, 'ram_arena': 23028, 'stack_min': 1976, 'rx_bad': 0, 'rx_ovr': 0, 'old': 0, 'rst': 0, 'rep_lost': 0, 'dfirst': 0, 'dlast': 0, 't_up': 14063423, 't_busy': 10042383, 't_fe': 505259, 't_inf': 8057403, 't_rep': 1357042}
+scored=130 matches=130 gaps=0 seq_errors=0 max_score_diff=2
+report errors []
+strict per-S accounting errors []
+
+2026-12-05T052008Z-test_stream_alignment.log
+windows=151 skipped=10 gap_windows=10 misaligned=0 restarts=2
+last S: rx=1801 proc=1801 drop=0 lvl=0 lost=101 path=stream
+malformed=0
+CHECK OK
+R lines 151 S lines 16 last {'rx': 1801, 'proc': 1801, 'drop': 0, 'lvl': 0, 'lost': 101, 'hwm': 8, 'run': 151, 'skip': 10, 'miss': 0, 'ram_arena': 23028, 'stack_min': 2084, 'rx_bad': 0, 'rx_ovr': 0, 'old': 0, 'rst': 2, 'rep_lost': 0, 'dfirst': 0, 'dlast': 0, 't_up': 22045333, 't_busy': 11372800, 't_fe': 455615, 't_inf': 9024930, 't_rep': 1566896}
+strict per-S accounting errors []
+
+2026-12-05T052008Z-test_stream_path.log --sent 60000
+windows=5991 skipped=0 gap_windows=0 misaligned=0 restarts=0
+last S: rx=60000 proc=60000 drop=0 lvl=0 lost=0 transport_loss=0 path=stream
+malformed=0
+CHECK OK
+R lines 5991 S lines 600 last {'rx': 60000, 'proc': 60000, 'drop': 0, 'lvl': 0, 'lost': 0, 'hwm': 6, 'run': 5991, 'skip': 0, 'miss': 0, 'ram_arena': 23028, 'stack_min': 1976, 'rx_bad': 0, 'rx_ovr': 0, 'old': 0, 'rst': 0, 'rep_lost': 0, 'dfirst': 0, 'dlast': 0, 't_up': 604133101, 't_busy': 447053395, 't_fe': 14828810, 't_inf': 357882844, 't_rep': 66216093}
+scored=5991 matches=5991 gaps=0 seq_errors=0 max_score_diff=2
+report errors []
+strict per-S accounting errors []
+
+2026-12-05T052008Z-test_stream_restart_and_garbage.log --sent 1800
+windows=162 skipped=0 gap_windows=0 misaligned=0 restarts=1
+last S: rx=1800 proc=1800 drop=0 lvl=0 lost=0 transport_loss=0 path=stream
+malformed=0
+CHECK OK
+R lines 162 S lines 17 last {'rx': 1800, 'proc': 1800, 'drop': 0, 'lvl': 0, 'lost': 0, 'hwm': 7, 'run': 162, 'skip': 0, 'miss': 0, 'ram_arena': 23028, 'stack_min': 1976, 'rx_bad': 2, 'rx_ovr': 0, 'old': 0, 'rst': 1, 'rep_lost': 0, 'dfirst': 0, 'dlast': 0, 't_up': 22051006, 't_busy': 12104460, 't_fe': 440877, 't_inf': 9674865, 't_rep': 1684695}
+strict per-S accounting errors []
+
+2026-12-05T052008Z-test_timestamps_after_idle.log
+windows=21 skipped=0 gap_windows=0 misaligned=0 restarts=0
+last S: rx=296 proc=290 drop=0 lvl=6 lost=0 path=stream
+malformed=0
+CHECK OK
+R lines 21 S lines 2 last {'rx': 296, 'proc': 290, 'drop': 0, 'lvl': 6, 'lost': 0, 'hwm': 6, 'run': 20, 'skip': 0, 'miss': 0, 'ram_arena': 23028, 'stack_min': 2084, 'rx_bad': 0, 'rx_ovr': 0, 'old': 0, 'rst': 0, 'rep_lost': 0, 'dfirst': 0, 'dlast': 0, 't_up': 37657867, 't_busy': 1528566, 't_fe': 68653, 't_inf': 1195635, 't_rep': 181427}
+strict per-S accounting errors []
