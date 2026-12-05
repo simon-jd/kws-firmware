@@ -670,6 +670,18 @@ def test_failing_board_capture_still_logs_breakdown_and_uart_notes(tmp_path):
     )
 
 
+def _paired_capture(tmp_path, lines, model="6d36665f", clip="9f9772db"):
+    q = queue.Queue()
+    for line in lines:
+        q.put(line)
+    expected = [{"top_index": 2, "score": 127}]
+    con = kwsboard.Console(q, lambda _data: None, tmp_path / "capture.log")
+    try:
+        return test_m4_npu._run(lambda _dir: con, tmp_path, expected, model, clip, BAUD)
+    finally:
+        con.close()
+
+
 @pytest.mark.parametrize(("model", "clip", "skip_w", "passes"), [
     ("6d36665f", "9f9772db", None, True),
     ("8322bf51", "9f9772db", None, False),
@@ -677,18 +689,27 @@ def test_failing_board_capture_still_logs_breakdown_and_uart_notes(tmp_path):
     ("6d36665f", "9f9772db", 0, False),
 ])
 def test_paired_capture_checks_image_and_window_identity(tmp_path, model, clip, skip_w, passes):
-    q = queue.Queue()
-    for line in console(windows=240, skip_w=skip_w, advance_skip=skip_w is not None):
-        q.put(line)
-    expected = [{"top_index": 2, "score": 127}]
-    con = kwsboard.Console(q, lambda _data: None, tmp_path / "capture.log")
-    try:
-        args = (lambda _dir: con, tmp_path, expected, model, clip, BAUD)
-        if passes:
-            _, _, records, errors = test_m4_npu._run(*args)
-            assert len(records) == 200 and not errors
-        else:
-            with pytest.raises(AssertionError):
-                test_m4_npu._run(*args)
-    finally:
-        con.close()
+    lines = console(windows=240, skip_w=skip_w, advance_skip=skip_w is not None, u_after_w=29)
+    if passes:
+        _, _, records, errors = _paired_capture(tmp_path, lines, model, clip)
+        assert len(records) == 200 and not errors
+    else:
+        with pytest.raises(AssertionError):
+            _paired_capture(tmp_path, lines, model, clip)
+
+
+@pytest.mark.parametrize("revision", ["0123456789ab-dirty", "unknown"])
+def test_paired_capture_requires_clean_revision(tmp_path, revision):
+    lines = console(windows=240, u_after_w=29)
+    lines = [line.replace("git=0123456789ab", f"git={revision}") for line in lines]
+    with pytest.raises(AssertionError, match="clean firmware revision"):
+        _paired_capture(tmp_path, lines)
+
+
+@pytest.mark.parametrize("verdict", [None, "fail", "running"])
+def test_paired_capture_requires_passing_selftest(tmp_path, verdict):
+    lines = console(windows=240, u_after_w=29 if verdict else None)
+    if verdict:
+        lines = [line.replace("st=pass", f"st={verdict}") for line in lines]
+    with pytest.raises(AssertionError, match="self-test verdict"):
+        _paired_capture(tmp_path, lines)

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import zlib
 
 import pytest
@@ -19,7 +20,13 @@ def _run(boot, build_dir, expected, model_id, clip_id, baud):
     con = boot(build_dir)
     banner = con.banner()
     assert banner["model"] == model_id and banner["clip"] == clip_id, banner
+    assert re.fullmatch(r"[0-9a-f]{12,40}", banner["git"]), f"expected clean firmware revision: {banner}"
+    after_banner = len(con.lines)
     lines, breakdown = capture(con, N, baud)
+    verdicts = parse_lines(con.lines[after_banner:]).u
+    assert len(verdicts) == 1 and (verdicts[0]["st"], verdicts[0].get("err")) == ("pass", 0), (
+        f"expected one passing self-test verdict from {banner}: {verdicts}"
+    )
     records = parse_lines(lines).r
     assert [r["w"] for r in records] == list(range(WARMUP_R, WARMUP_R + N))
     comparison, errors = labels(lines, expected)
