@@ -57,8 +57,8 @@ Each spelling links to its first use on that page; page names are paths from the
 | `c2dbf2a7d044` | `4e21797be9d866806a8586ab62b4577633e8661d` | [/docs/results/m0.md:12](m0.md?plain=1#L12) |
 | `226d2986ac3f` | `39caf2cd1a03d8ed65bf33fe74918acfe0a397f1` | [/docs/results/m0.md:28](m0.md?plain=1#L28) |
 | `6fc098b` | `2a72ce2983a94418c625e06212994024b641bae1` | [/docs/results/m0.md:110](m0.md?plain=1#L110) |
-| `55b78b6` | `2f2c6228b53cc7a80167b500ec720a8edcb73afd` | [/docs/results/m0.md:168](m0.md?plain=1#L168) |
-| `55b78b666753` | `2f2c6228b53cc7a80167b500ec720a8edcb73afd` | [/docs/results/m0.md:179](m0.md?plain=1#L179) |
+| `55b78b6` | `2f2c6228b53cc7a80167b500ec720a8edcb73afd` | [/docs/results/m0.md:170](m0.md?plain=1#L170) |
+| `55b78b666753` | `2f2c6228b53cc7a80167b500ec720a8edcb73afd` | [/docs/results/m0.md:181](m0.md?plain=1#L181) |
 | `9c2e26b` | `fe76bd06b87d5e24ff3c5fc1aa13d96ff99702e4` | [/docs/results/m1.md:13](m1.md?plain=1#L13) |
 | `9c2e26b44cbe` | `fe76bd06b87d5e24ff3c5fc1aa13d96ff99702e4` | [/docs/results/m1.md:19](m1.md?plain=1#L19) |
 | `3cc1d38e6d42` | `762801a5daba18ca7383651c1864e7cad2f89dcd` | [/docs/results/m2.md:7](m2.md?plain=1#L7) |
