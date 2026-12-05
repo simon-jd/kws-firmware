@@ -81,6 +81,7 @@ def console(
     advance_skip: bool = False,
     u_after_w: int | None = None,
     u_lines: tuple[str, ...] = (U_LINE,),
+    img: str = "confirmed",
     swap_w: int | None = None,
     ring_drop_w: int | None = None,
 ) -> list[str]:
@@ -97,7 +98,7 @@ def console(
     """
     out = [
         "*** Booting Zephyr OS build probe ***",
-        "KWS V fw=0.1.0 git=0123456789ab slot=0 img=confirmed clk=150000000 "
+        f"KWS V fw=0.1.0 git=0123456789ab slot=0 img={img} clk=150000000 "
         "model=6d36665f clip=9f9772db slots=32",
     ]
     printed_us = 0.0
@@ -713,9 +714,24 @@ def test_paired_capture_requires_clean_revision(tmp_path, revision):
     pytest.param((U_LINE.replace("st=pass", "st=fail"),), id="fail"),
     pytest.param((U_LINE.replace("st=pass", "st=running"),), id="running"),
     pytest.param((U_LINE, U_LINE), id="duplicate-pass"),
-    pytest.param((U_LINE.replace("act=none err=0", "act=confirm_failed err=-5"),), id="nonzero-err"),
 ])
 def test_paired_capture_requires_passing_selftest(tmp_path, u_lines):
     lines = console(windows=240, u_after_w=29, u_lines=u_lines)
     with pytest.raises(AssertionError, match="self-test verdict"):
         _paired_capture(tmp_path, lines)
+
+
+@pytest.mark.parametrize(("action", "err"), [
+    pytest.param("confirmed", 0, id="confirmed-on-test-boot"),
+    pytest.param("confirm_failed", -5, id="nonzero-err"),
+])
+def test_paired_capture_on_test_boot(tmp_path, action, err):
+    verdict = U_LINE.replace("act=none err=0", f"act={action} err={err}")
+    lines = console(img="test", windows=240, u_after_w=29, u_lines=(verdict,))
+    if err:
+        with pytest.raises(AssertionError, match="self-test verdict"):
+            _paired_capture(tmp_path, lines)
+    else:
+        _, banner, records, errors = _paired_capture(tmp_path, lines)
+        assert banner["img"] == "test"
+        assert len(records) == 200 and not errors
