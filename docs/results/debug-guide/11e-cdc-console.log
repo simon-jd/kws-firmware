@@ -1,0 +1,5 @@
+kws stats
+KWS S rx=8 proc=8 drop=0 lvl=0 lost=0 hwm=1 run=0 skip=0 miss=0 ram_arena=23028 stack_min=2084 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=15954194 t_busy=64485 t_fe=1400 t_inf=0 t_rep=35138
+[1;32mkws> [mkws stats
+KWS S rx=16 proc=16 drop=0 lvl=0 lost=0 hwm=1 run=0 skip=0 miss=0 ram_arena=23028 stack_min=2084 rx_bad=0 rx_ovr=0 old=0 rst=0 rep_lost=0 dfirst=0 dlast=0 t_up=16711881 t_busy=87954 t_fe=3196 t_inf=0 t_rep=53179
+[1;32mkws> [m

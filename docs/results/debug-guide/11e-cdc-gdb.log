@@ -1,0 +1,79 @@
+GNU gdb (Zephyr SDK 1.0.1) 16.2
+Copyright (C) 2024 Free Software Foundation, Inc.
+License GPLv3+: GNU GPL version 3 or later <http://gnu.org/licenses/gpl.html>
+This is free software: you are free to change and redistribute it.
+There is NO WARRANTY, to the extent permitted by law.
+Type "show copying" and "show warranty" for details.
+This GDB was configured as "--host=x86_64-build_pc-linux-gnu --target=arm-zephyr-eabi".
+Type "show configuration" for configuration details.
+For bug reporting instructions, please see:
+<https://github.com/zephyrproject-rtos/sdk-ng/issues>.
+Find the GDB manual and other documentation resources online at:
+    <http://www.gnu.org/software/gdb/documentation/>.
+
+For help, type "help".
+Type "apropos word" to search for commands related to "word"...
+Reading symbols from build/app-frdm-stream/zephyr/zephyr.elf...
+Remote debugging using :3333
+__enable_irq ()
+    at <workspace>/external/modules/hal/cmsis_6/CMSIS/Core/Include/cmsis_gcc.h:803
+803	    __ASM volatile ("cpsie i" : : : "memory");
+(gdb) (gdb) (gdb) Temporary breakpoint 1 at 0x1002420c: file <checkout>/app/src/shell_cmds.c, line 10.
+Note: automatically using hardware breakpoints for read-only addresses.
+(gdb) Continuing.
+
+Temporary breakpoint 1, cmd_stats (sh=0x1002ce74 <shell_uart>, argc=1, 
+    argv=0x30012df0 <shell_uart_stack+1656>)
+    at <checkout>/app/src/shell_cmds.c:10
+10		kws_ctl_request_stats();
+(gdb) Last stopped for thread 1 (Thread 1).
+	`<checkout>/build/app-frdm-stream/zephyr/zephyr.elf', file type elf32-littlearm.
+	Entry point: 0x10007378
+	0x10000000 - 0x100002b0 is rom_start
+	0x100002b0 - 0x1002c468 is text
+	0x1002c468 - 0x1002c470 is .ARM.exidx
+	0x1002c470 - 0x1002c578 is initlevel
+	0x1002c578 - 0x1002c898 is device_area
+	0x1002c898 - 0x1002cd78 is sw_isr_table
+	0x1002cd78 - 0x1002cd7c is k_kernel_init_pre_entry_area
+	0x1002cd7c - 0x1002cd80 is k_kernel_init_post_entry_area
+	0x1002cd80 - 0x1002ce74 is device_api_area
+	0x1002ce74 - 0x1002cea0 is shell_area
+	0x1002cea0 - 0x1002ced4 is shell_root_cmds_area
+	0x1002ced4 - 0x1002cfd8 is shell_subcmds_area
+	0x1002cfd8 - 0x1002cfe0 is shell_dynamic_subcmds_area
+	0x1002cfe0 - 0x1002cfe8 is tbss
+	0x1002cfe0 - 0x100564c4 is rodata
+	0x30000000 - 0x30000508 is datas
+	0x30000508 - 0x3000053c is device_states
+	0x3000053c - 0x3000055c is k_mem_slab_area
+	0x3000055c - 0x3000058c is k_heap_area
+	0x3000058c - 0x300005e4 is k_msgq_area
+	0x300005e4 - 0x30000604 is k_sem_area
+	0x30000604 - 0x3000067c is net_buf_pool_area
+	0x3000067c - 0x300006fc is usbd_context_area
+	0x300006fc - 0x30000714 is usbd_class_fs_area
+	0x30000714 - 0x3000072c is usbd_class_hs_area
+	0x10056bf0 - 0x10056bf4 is .last_section
+	0x30000800 - 0x3000f875 is bss
+	0x3000f878 - 0x30016e80 is noinit
+Program stopped at 0x1002420c.
+It stopped at a breakpoint that has since been deleted.
+Type "info stack" or "info registers" for more information.
+(gdb) $1 = {slots = 0x3000b764 <slots>, mask = 31, head = 8, tail = 8, rx = 8, 
+  drop = 0, drop_first_seq = 0, drop_last_seq = 0, hwm = 1, tail_base = 0, 
+  producing = false, consuming = false}
+(gdb) $2 = 0
+(gdb) $3 = {proc = 8, lost_seq = 0, seq_old = 0, restarts = 0, gaps = 0, 
+  win_run = 0, win_skip = 0, win_miss = 0}
+(gdb) $4 = 0
+(gdb) $5 = 0
+(gdb) $6 = 0
+(gdb) $7 = {
+  buf = "\006KF\001\001\a\001\001\004p\021\001\002\240", '\001' <repeats 320 times>..., len = 0, overflow = false, ok = 8, crc = 0, proto = 0, size = 0, 
+  cobs = 0, overrun = 0}
+(gdb) $8 = 0
+(gdb) Detaching from program: <checkout>/build/app-frdm-stream/zephyr/zephyr.elf, Remote target
+Ending remote debugging.
+[Inferior 1 (Remote target) detached]
+(gdb) 

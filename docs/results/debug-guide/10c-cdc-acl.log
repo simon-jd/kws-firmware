@@ -1,0 +1,9 @@
+# file: /dev/ttyACM1
+# owner: root
+# group: plugdev
+user::rw-
+user:<user>:rw-	#effective:rw-
+group::rw-	#effective:rw-
+mask::rw-
+other::---
+

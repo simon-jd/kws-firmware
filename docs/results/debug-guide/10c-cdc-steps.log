@@ -1,0 +1,23 @@
+2026-12-05T06:07:31.247+00:00 VCOM /dev/serial/by-id/usb-NXP_Semiconductors_MCU-LINK_FRDM-MCXN947__r0E7__CMSIS-DAP_V3.128_<probe-serial>-if02 -> /dev/ttyACM0 at 115200 Bd
+2026-12-05T06:07:31.247+00:00 west debug -d build/app-frdm-stream -r pyocd --tool-opt=-Oreset_type=hardware
+2026-12-05T06:07:43.912+00:00 GDB > set pagination off
+2026-12-05T06:07:43.912+00:00 GDB > set confirm off
+2026-12-05T06:07:43.912+00:00 GDB > tbreak cmd_stats
+2026-12-05T06:07:43.912+00:00 GDB > continue
+2026-12-05T06:07:44.292+00:00 VCOM > kws stats
+2026-12-05T06:07:44.372+00:00 GDB > info program
+2026-12-05T06:07:44.372+00:00 GDB > print kws_ring
+2026-12-05T06:07:44.372+00:00 GDB > print kws_ring.head - kws_ring.tail
+2026-12-05T06:07:44.372+00:00 GDB > print 'consumer.c'::sched.st
+2026-12-05T06:07:44.372+00:00 GDB > print 'consumer.c'::sched.inflight_seq
+2026-12-05T06:07:44.372+00:00 GDB > print inject_ms
+2026-12-05T06:07:44.372+00:00 GDB > print report_q.used_msgs
+2026-12-05T06:07:44.372+00:00 GDB > print wire
+2026-12-05T06:07:44.372+00:00 GDB > print 'producer_stream.c'::rx_ovr
+2026-12-05T06:07:44.372+00:00 GDB > detach
+2026-12-05T06:07:44.372+00:00 GDB > quit
+2026-12-05T06:07:44.436+00:00 debugger exit 0
+2026-12-05T06:07:44.437+00:00 CDC /dev/serial/by-id/usb-Zephyr_Project_kws-firmware_stream_<usb-serial>-if00 -> /dev/ttyACM1, effective user ACL rw-
+2026-12-05T06:07:44.522+00:00 CDC wrote 8 normal audio frames, seq 0..7, 2704 wire bytes
+2026-12-05T06:07:44.922+00:00 VCOM > kws stats
+2026-12-05T06:07:45.003+00:00 post-detach VCOM counters verified

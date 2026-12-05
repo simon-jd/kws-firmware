@@ -11,12 +11,12 @@ Like the earlier results named in section 6 of the guide, read them after the de
 The original guide checks used images built from commit `3243967` (banner `git=324396779995`): `bash scripts/build.sh frdm-mcuboot`, `frdm`
 and `frdm-stream-vcom` in a clean checkout. The firmware, the scripts and `tests/board/` are the same at the commit
 that adds this directory; only documents and host tests changed in between. The board was an FRDM-MCXN947 on its
-MCU-Link (CMSIS-DAP), pyOCD 0.46.1 from the repository's `.venv`. Commands were run from scripts on the build host:
+MCU-Link (CMSIS-DAP), pyOCD 0.46.1 from the repository's `.venv`. For those original checks, scripts on the build host ran the commands.
 GDB commands went in on standard input, and the `*-steps.log` files hold each command with its UTC time. Console logs
 written by that capture prefix each line with the host's UTC time; `04-run-before.log` and `07-run-before.log` are
 written by the guide's own commands (`screen`, and the 921600 Bd reader of section 3.3) and have no times.
 
-The milliseconds in the `*-steps.log` times are not reliable. They come from the build host's `date +%T.%3N`, which
+The millisecond fields in the original checks’ `*-steps.log` files are unreliable. They come from the build host's `date +%T.%3N`, which
 prints the first three digits of the nanoseconds without zero padding, so a time 0.0773 s past the second is written
 `.773`; whenever the fraction was under 0.1 s the time is off by up to almost 1 s, and a steps log can appear to go back
 in time (`07-steps.log` has `04:18:11.989` and then `04:18:11.100`). The console logs' times are correct. The figures
@@ -37,6 +37,8 @@ the capture measured with a monotonic clock and wrote as durations.
 | `11a-steps.log`, `11a-server1.log`, `11a-gdb1.log`, `11a-gdb2.log` | `west debugserver -d build/app-frdm -r pyocd --no-rebuild` and the `frdm` GDB command; detach; a second `target remote :3333` without restarting the server; the server's listening ports after each step |
 | `11b-steps.log`, `11b-gdb1.log` | the same with `build/app-frdm-stream-vcom`, flashed with `bash scripts/flash.sh build/app-frdm-stream-vcom` |
 | `11c-steps.log`, `11c-server1.log`, `11d-steps.log` | the server on a terminal of its own (`frdm`, then `frdm-stream-vcom` for 11d): GDB connects and detaches, Ctrl-C typed in the server's terminal, the server restarted and connected again |
+| `10c-cdc-acl.log`, `10c-cdc-console.log`, `10c-cdc-gdb.log`, `10c-cdc-steps.log` | CDC image programmed by GDB, stopped on a VCOM stats request, followed by an eight-frame USB1 check after detach |
+| `11e-cdc-acl.log`, `11e-cdc-console.log`, `11e-cdc-gdb.log`, `11e-cdc-server.log`, `11e-cdc-steps.log` | CPU0 connection with the separate pyOCD server and matching CDC ELF, followed by another eight frames after detach |
 | `12a-steps.log`, `12a-gdb.log`, `12a-console.log` | the first-missing-frame trace of section 4.6 on `frdm-mcuboot` (separate server with `--domain app`), then `kws inject 250` sent to the console one character every 0.3 s |
 | `12a-try2-steps.log`, `12a-try2-console.log` | an earlier try of the same trace, in which `kws inject 250`, sent one character every 5 ms, lost characters both times it was sent |
 | `12b-steps.log`, `12b-server.log`, `12b-gdb.log` | six watchpoints at once; then, under `kws inject 250`, the breakpoints, watchpoints and `dprintf` of the table in section 4.6 one at a time |
@@ -48,7 +50,7 @@ does not show what Ctrl-C does; `11c-steps.log` and `11d-steps.log` do. `12a-ste
 line that the board never printed, so the core stayed halted for about four minutes after the watch stop; the prints
 after the stop belong to that stop.
 
-## The one change: absolute paths
+## The one change in the earlier captures: absolute paths
 
 The two paths in `07c-cdc-host.log` have the USB serial number and local capture directory replaced. Its VCOM console log is unchanged. In the original checks only absolute paths of the build host are replaced: the capture's log directory
 becomes `<log-dir>`, the checkout `<checkout>`, the west workspace whose `external/` the debug information points
@@ -101,3 +103,39 @@ into `<workspace>`, any other path under the home directory starts with `<home>`
 | `12b-gdb.log` | 54 | `495ff6228c2585511c382e402e35c0ea623d826af1e4631f0449e002615cda84` |
 | `12c-steps.log` | 0 | `0e444cdcc163d67beb229dcd6d4fd96ed11b4a02296f468f035e366fbe060cba` |
 | `12c-console.log` | 0 | `b626248b6771f5c1ff8ef7221a3b44b3d8d103832dafbb6e027971e222f8d5fa` |
+
+## USB1 debugger checks
+
+On December 5, `bash scripts/build.sh frdm-stream` built the CPU0 image from the clean revision
+`4d34d7612379cd9c95128511c03bbda1400d8ef2`. The [boot banner](10c-cdc-console.log#L2) identifies that revision.
+The binary SHA-256 was `ef9ef0fc6a32068e41ca4af11f7c8790796615b7853692e5daac0430e6b705d5` and
+the ELF SHA-256 was `52bb334cf2296d98b6b62d0b5c6da0c3de8e8a4e34131212227de800fab15f12`.
+Both files matched their pre-debug hashes after `west debug` and again after the separate server check.
+
+The `10c` files cover programming and debugging with `west debug`. The `11e` files cover the separate
+server and GDB on the same boot. In each group, the steps log pairs the GDB commands with the numbered
+values in the GDB log and records the USB1 writes after detach. The ACL log shows the effective named-user
+permissions on the resolved data tty before those writes. The console log is the separate 115200 Bd MCU-Link
+VCOM capture. Both USB1 steps logs timestamp commands with Python's
+`datetime.now(timezone.utc).isoformat(timespec='milliseconds')`. Both console logs contain raw serial bytes
+without host timestamps. The steps logs join command arguments with spaces and omit shell quoting.
+To rerun GDB, copy the command in section 4 of the guide, including the quotes in `-ex 'target remote :3333'`.
+
+The first capture setup stopped before opening VCOM because the serial library required a string
+port name. Both debugger connections then completed without a timeout. The separate server was stopped with
+SIGINT after GDB exited. Ports 3333 and 3334 were free afterward.
+
+The table gives the SHA-256 of each original. The published files replace the checkout and workspace paths,
+USB device serial numbers and the named ACL user. The two VCOM captures are byte-for-byte copies.
+
+| File | Replacements | Original SHA-256 |
+|---|---:|---|
+| `10c-cdc-steps.log` | 2 | `b3a027cb8d83ff0bb671b3972d80375c0a11ff7c3d782e45af6dd21ed27d0e49` |
+| `10c-cdc-gdb.log` | 5 | `dc2df14a57ebb8fada098f76273aa582c58dac8088cb5f2a6c7e95945d6a1b76` |
+| `10c-cdc-console.log` | 0 | `652f281338a09f55eb42827ff4ba209951a56450f96ec4c16074443dd79986e2` |
+| `10c-cdc-acl.log` | 1 | `93d293471500366e0bbe88b7e2b2ae150e78f7ec602f2ac2f8824176bb29926f` |
+| `11e-cdc-steps.log` | 3 | `0f7554975d4f8e64499e1e20e60dacb0ec6b4df8a7e17e789446961bfada7bee` |
+| `11e-cdc-gdb.log` | 5 | `e79fe6abf44487df74c14226c84a08a9c795bf21f15344d0ad2a4b4795ce48a0` |
+| `11e-cdc-console.log` | 0 | `31fc7915ae3689031bf2cf5fa52d1f13220badb080da5842140b2c67423691c3` |
+| `11e-cdc-acl.log` | 1 | `93d293471500366e0bbe88b7e2b2ae150e78f7ec602f2ac2f8824176bb29926f` |
+| `11e-cdc-server.log` | 0 | `b83f6d38e53849fec1472cf3c540b6c1870f3c07b621b95cbe447acdbf5f05ed` |
