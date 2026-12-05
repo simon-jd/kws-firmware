@@ -524,8 +524,8 @@ As built:
   (power-cycle via `pyocd reset` is not enough: also ask the probe to reset with no flash and read the banner; record
   that the banner reports the expected version). Note whether a true unplug was done (done by hand). Ticked for
   the start from flash after probe resets; the start after a physical power cycle is the next box.
-- [ ] Cold start after a physical power cycle (unplug and replug by hand, then `board-test.sh m0-power -m m0
-  --attach`); needs a person at the board.
+- [x] Cold start after a physical power cycle (unplug and replug by hand, then `board-test.sh m0-power -m m0
+  --attach`). The signed M0 recovery image passed on 2026-12-05.
 - [ ] USB CDC ACM: does the board enumerate as CDC ACM with `usbd`? Measure host→board throughput with
   `kwshost throughput`; if < 64,000 B/s or not working, test MCU-Link VCOM at increasing baud and record the result.
 - [x] Write `docs/results/m0.md` (conclusions, layout as flashed). Commit `h2: milestone 0 on board`.
@@ -533,10 +533,10 @@ As built:
 As run (details and logs in `docs/results/m0.md`):
 - The tflm_neutron sample prints no time: `scripts/invoke_cycles.py` reads the DWT cycle counter at the entry and
   return of `MicroInterpreter::Invoke()` through the debugger (5.62 ms on the NPU at 150 MHz).
-- Started from flash with resets only (pyocd's default reset and nRESET). After an unplug by hand,
-  `board-test.sh ... --attach` checks the running image without flashing or resetting, and passes only if the image
-  started when the probe's VCOM enumerated on the host (a reset fails it). The one unplug so far (2026-12-03) did not
-  pass: another image was running.
+- The reset checks passed. After the 2026-12-03 replug the check found the M3 upgrade image and failed.
+  After both USB cables were disconnected and power restored on 2026-12-05, the attach-only check found the
+  signed M0 recovery image in confirmed slot 0. Frame timing put startup within one second of VCOM enumeration.
+  [Cold-start measurements and logs](results/m0.md#physical-cold-start)
 - CDC ACM box open: the high-speed USB1 connector was not cabled until 2026-12-03; since then the `frdm-stream`
   image enumerates as CDC ACM, and a throughput run waits for a udev rule that gives the host user access.
   The VCOM fallback carries 91,451 B/s at 921600 Bd with no loss, and up to 193,857 B/s at 2,000,000 Bd; 3,000,000 Bd

@@ -14,7 +14,7 @@ the MLPerf Tiny DS-CNN-S architecture. [Designed here](#designed-here) · [Reuse
 ## On the FRDM-MCXN947
 
 - **M0 · Boot from flash.** After programming, two probe resets brought back the signed KWS image in slot 0
-  without another download. A physical power-cycle check is still pending (the first replug, on 2026-12-03, found another image running). [Boot logs and procedure](docs/results/m0.md)
+  without another download. After both USB cables were unplugged and power was restored on 2026-12-05, the attach-only check confirmed the signed recovery image booted from flash. [Boot logs and procedure](docs/results/m0.md)
 - **M1 · Continuous input.** In separate 10-minute runs, timer replay from flash and real-time streaming over
   the MCU-Link virtual serial port (VCOM) both recorded zero ring drops and zero skipped windows. The timer run met
   every deadline and the VCOM run missed two. The USB CDC ACM port enumerates; streaming over it still needs a board test. [Input tests and logs](docs/results/m1.md)
@@ -29,9 +29,7 @@ the MLPerf Tiny DS-CNN-S architecture. [Designed here](#designed-here) · [Reuse
   uninterrupted swap took about 7.75 s. Power loss during an upgrade still needs a board operator. [Upgrade logs
   and reboot times](docs/results/m3.md)
 
-On the next physical power cycle, run the attach-only M0 check before any reset or flash: the replug on 2026-12-03
-found the M3 upgrade image running, so the cold-start check is still open. [Board status](STATUS.md) · [Results and
-remaining board work](docs/review/h2.md)
+[Board status](STATUS.md) · [Results and remaining board work](docs/review/h2.md)
 
 The hands-on debugging exercise is pending. Its guide shows how to locate the first missing frame and replay the
 same clip to compare the counters after a fix; its board commands were checked on the board, except the CDC stream
