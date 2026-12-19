@@ -105,3 +105,5 @@ final counter reading. The checker reports `transport_loss=0` and `CHECK OK`.
 For a board run, choose the image for the input path. Each milestone page gives the build and
 `scripts/board-test.sh` commands used to collect its logs. [Build targets](scripts/build.sh) ·
 [Signed boot](docs/results/m0.md) · [Timer and VCOM](docs/results/m1.md) · [CPU measurements](docs/results/m2.md)
+
+[Host FFT profiling, paired replay and label audit](PERF_REPORT.md)

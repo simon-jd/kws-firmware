@@ -108,3 +108,36 @@ def test_c_features_match_python():
     d = np.abs(np.stack(a).astype(int) - np.stack(c).astype(int))
     assert (d <= 1).mean() >= 0.99
     assert d.max() <= 2
+
+
+def test_twiddle_grid_reproduces_reference_angles():
+    """Every butterfly and real split coefficient keeps the old binary32 value."""
+    import math
+    import re
+    import struct
+
+    text = (data.ROOT / "lib/kwscore/src/features_tables.h").read_text()
+    for suffix, fn in (("re", math.cos), ("im", math.sin)):
+        body = text.split(f"kws_fe_twiddle_{suffix}[", 1)[1].split("{", 1)[1].split("}", 1)[0]
+        table = [struct.pack("f", float(v)) for v in re.findall(r"(-?\d+\.\d+e[+-]\d+)f", body)]
+        assert len(table) == F.NFFT // 2
+        for length in (2, 4, 8, 16, 32, 64, 128, 256, 512):
+            for k in range(length // 2):
+                angle = -2 * math.pi / length * k
+                assert table[k * (F.NFFT // length)] == struct.pack("f", fn(angle))
+
+
+@pytest.mark.parametrize("kind", ["impulse", "alternating", "clipped", "noise"])
+def test_extreme_pcm_through_reference_fft(kind):
+    x = np.zeros(16000, dtype=np.int16)
+    if kind == "impulse":
+        x[::257] = -32768
+    elif kind == "alternating":
+        x[::2], x[1::2] = 32767, -32768
+    elif kind == "clipped":
+        x[:] = 32767
+    else:
+        x = np.random.default_rng(288).integers(-32768, 32768, x.shape, dtype=np.int16)
+    actual = cfe.window(x)
+    assert np.isfinite(actual).all()
+    np.testing.assert_allclose(actual, F.mfcc(x), atol=2e-3, rtol=0)
