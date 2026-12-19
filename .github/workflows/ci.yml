@@ -26,8 +26,8 @@ jobs:
       - name: Workspace, host venv and SDK
         run: |
           git config --global --add safe.directory "$PWD"
-          python3 -m pip install --user --break-system-packages uv==0.13.5
-          export PATH="$HOME/.local/bin:$PATH"
+          python3 -m pip install --no-deps --target "$RUNNER_TEMP/kws-bootstrap" uv==0.13.5
+          export PATH="$RUNNER_TEMP/kws-bootstrap/bin:$PATH"
           bash scripts/setup-tools.sh venv
           bash scripts/setup-tools.sh west
           mkdir -p .tools && ln -sfn /opt/toolchains/zephyr-sdk-1.0.1 .tools/zephyr-sdk-1.0.1
