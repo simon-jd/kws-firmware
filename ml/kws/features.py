@@ -11,6 +11,7 @@ hop boundary. A 1 s window (16000 samples) has 49 columns, the first starting at
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 import numpy as np
@@ -134,6 +135,14 @@ def write_c_tables(path: Path) -> None:
     for k in range(NMFCC):
         out.append(f"\t{{{arr(_DCT[:, k].tolist(), per=40)}}},")
     out.append("};")
+    # All radix-2 stages are strided views of one half-circle. Match the
+    # former double-precision angle evaluation, then round once to float.
+    angles = [-2.0 * math.pi * k / NFFT for k in range(NFFT // 2)]
+    out.append("#ifndef KWS_FE_USE_CMSIS_DSP")
+    for suffix, fn in (("re", math.cos), ("im", math.sin)):
+        values = [float(np.float32(fn(t))) for t in angles]
+        out.append(f"static const float kws_fe_twiddle_{suffix}[{len(values)}] = {{\n\t{arr(values)}\n}};")
+    out.append("#endif")
     path.write_text("\n".join(out) + "\n")
 
 

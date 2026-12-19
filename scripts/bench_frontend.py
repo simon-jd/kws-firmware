@@ -125,6 +125,8 @@ def main():
     if model_hash != (ROOT / "app/model/model.sha256").read_text().split()[0]:
         raise RuntimeError("model digest mismatch")
     digest = hashlib.sha256(pcm.tobytes() + labels.tobytes()).hexdigest()
+    if digest != "6d576dc3f218a1bab482191938dfb21ca48fb5ba628e8a010610395a79438ab2":
+        raise RuntimeError("unexpected PCM or label order")
     revs = [BASE] if args.before_only else [BASE, git("rev-parse", "HEAD").decode().strip()]
     print(json.dumps(dict(revisions=revs, os=platform.platform(), python=platform.python_version(),
                           compiler=subprocess.check_output(["cc", "--version"], text=True).splitlines()[0],

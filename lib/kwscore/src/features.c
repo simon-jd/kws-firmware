@@ -6,10 +6,6 @@
 
 #include "features_tables.h"
 
-#ifndef M_PI
-#define M_PI 3.14159265358979323846
-#endif
-
 #if KWS_FE_WIN != KWS_FE_WINDOW || KWS_FE_HOP != KWS_FE_HOPLEN || KWS_FE_NMFCC != KWS_FE_COEFFS
 #error "features_tables.h does not match features.h; regenerate with uv run --locked --directory ml python -m kws.features"
 #endif
@@ -38,11 +34,13 @@ static void cfft_ref(float *re, float *im)
 		}
 	}
 	for (unsigned int len = 2; len <= CN; len <<= 1) {
-		double ang = -2.0 * M_PI / len;
+		/* len divides NFFT. k < len/2 keeps the index below NFFT/2. */
+		unsigned int stride = KWS_FE_NFFT / len;
 
 		for (unsigned int i = 0; i < CN; i += len) {
 			for (unsigned int k = 0; k < len / 2; k++) {
-				float wr = (float)cos(ang * k), wi = (float)sin(ang * k);
+				float wr = kws_fe_twiddle_re[k * stride];
+				float wi = kws_fe_twiddle_im[k * stride];
 				unsigned int a = i + k, b = i + k + len / 2;
 				float xr = re[b] * wr - im[b] * wi;
 				float xi = re[b] * wi + im[b] * wr;
@@ -72,8 +70,7 @@ static void rfft_ref(const float *x, float *out)
 		float zr = re[k], zi = im[k], cr = re[CN - k], ci = -im[CN - k];
 		float er = 0.5f * (zr + cr), ei = 0.5f * (zi + ci); /* even part */
 		float orr = 0.5f * (zi - ci), oi = -0.5f * (zr - cr); /* odd part (times -j) */
-		double ang = -2.0 * M_PI * k / KWS_FE_NFFT;
-		float wr = (float)cos(ang), wi = (float)sin(ang);
+		float wr = kws_fe_twiddle_re[k], wi = kws_fe_twiddle_im[k];
 
 		out[2 * k] = er + (orr * wr - oi * wi);
 		out[2 * k + 1] = ei + (orr * wi + oi * wr);
